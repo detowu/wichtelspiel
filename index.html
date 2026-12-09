@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wichtel-Roguelike · Büro in der Europaallee</title>
+  <link rel="stylesheet" href="./kampflayout.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Wichtel-Roguelike</h1>
+      <div class="game-tools">
+        <button id="open-log" class="log-button" type="button" hidden>Protokoll</button>
+        <details class="run-settings">
+          <summary>Durchlauf</summary>
+          <form id="new-game">
+            <label>Zufalls-Seed <input id="seed" name="seed" inputmode="numeric" pattern="[0-9]+" required></label>
+            <button type="submit">Seed spielen</button>
+            <button type="button" id="random-game">Neuer Zufallsdurchlauf</button>
+            <label class="sound-setting"><input type="checkbox" id="speech-sound" checked> Stimmen und Spieltöne</label>
+          </form>
+        </details>
+      </div>
+    </header>
+    <section id="game" class="panel" aria-label="Spiel"></section>
+    <noscript>Für das Spiel muss JavaScript aktiviert sein.</noscript>
+  </main>
+  <script src="./figurenstimmen.js"></script>
+  <script type="module" src="./spiel.mjs"></script>
+</body>
+</html>
