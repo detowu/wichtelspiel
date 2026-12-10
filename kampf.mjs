@@ -134,7 +134,7 @@ const REACTION_LINES = {
   },
 };
 
-function randomSource(seed) {
+export function randomSource(seed) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -153,7 +153,7 @@ function formatTime(minutes) {
   return [hour, minutes % 60].map(value => String(value).padStart(2, "0")).join(":");
 }
 
-function officeRoute(seed, character, branch) {
+export function officeRoute(seed, character, branch) {
   const random = randomSource(seed ^ 0x59d1763c);
   const occupant = ids => {
     const weighted = ids.flatMap(id =>

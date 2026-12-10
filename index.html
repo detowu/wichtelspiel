@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wichtel-Roguelike · Büro in der Europaallee</title>
   <link rel="stylesheet" href="./kampflayout.css">
+  <link rel="stylesheet" href="./bueroweg.css">
 </head>
 <body>
   <main>
@@ -18,7 +19,8 @@
             <label>Zufalls-Seed <input id="seed" name="seed" inputmode="numeric" pattern="[0-9]+" required></label>
             <button type="submit">Seed spielen</button>
             <button type="button" id="random-game">Neuer Zufallsdurchlauf</button>
-            <label class="sound-setting"><input type="checkbox" id="speech-sound" checked> Stimmen und Spieltöne</label>
+            <label class="sound-setting"><input type="checkbox" id="speech-sound" checked> Spieltöne</label>
+            <a href="?klassisch=1">Klassischer Prototyp</a>
           </form>
         </details>
       </div>
@@ -27,6 +29,9 @@
     <noscript>Für das Spiel muss JavaScript aktiviert sein.</noscript>
   </main>
   <script src="./figurenstimmen.js"></script>
-  <script type="module" src="./spiel.mjs"></script>
+  <script type="module">
+    const classic = new URLSearchParams(location.search).has("klassisch");
+    await import(classic ? "./spiel.mjs" : "./bueroweg-ui.mjs");
+  </script>
 </body>
 </html>
