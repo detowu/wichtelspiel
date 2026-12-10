@@ -30,26 +30,1194 @@
     </section>
     <noscript>Für das Spiel muss JavaScript aktiviert sein.</noscript>
   </main>
-  <script src="./figurenstimmen.js"></script>
   <script>
     (function () {
       var status = document.getElementById("game-start-status");
-      var game = document.createElement("script");
-      function showFailure() {
-        if (status.isConnected) {
-          status.textContent = "Das Spiel konnte nicht geladen werden. Lade die Seite neu oder öffne sie direkt in Safari, Chrome oder Firefox.";
+      try {
+        if (new URLSearchParams(location.search).has("klassisch")) {
+          var voices = document.createElement("script");
+          voices.src = "./figurenstimmen.js";
+          voices.onload = voices.onerror = function () {
+            var classic = document.createElement("script");
+            classic.type = "module";
+            classic.src = "./spiel.mjs";
+            document.body.appendChild(classic);
+          };
+          document.body.appendChild(voices);
+          return;
+        }
+(() => {
+  // prototyp/kampf.mjs
+  var START_MINUTE = 10 * 60 + 45;
+  var LUNCH_START = 12 * 60;
+  var LUNCH_END = 13 * 60;
+  var ALARM_END = 15 * 60;
+  var ROOM_OPPONENTS = {
+    samira: { name: "Samira", hp: 14, attack: 3, reward: "monster" },
+    olli: { name: "Olli", hp: 14, attack: 3, reward: "handy" },
+    stephie: { name: "Stephie", hp: 13, attack: 3, reward: "goennrgy" },
+    viktorib: { name: "ViktoriB", hp: 14, attack: 3, reward: "kekse" },
+    katha: { name: "Katha", hp: 14, attack: 3, reward: "handy" },
+    tirsa: { name: "Tirsa", hp: 15, attack: 4, reward: "goennrgy" },
+    kim: { name: "Kim", hp: 14, attack: 3, reward: "monster" },
+    victoria: { name: "VictoriA", hp: 16, attack: 4, reward: "handy" },
+    hermann: { name: "Hermann", hp: 14, attack: 3, reward: "kekse" },
+    daniel: { name: "Daniel", hp: 15, attack: 4, reward: "tfg", ranged: true },
+    julian: { name: "Julian", hp: 15, attack: 3, reward: "monster", ranged: true },
+    christoph: { name: "Christoph", hp: 16, attack: 4, reward: "tfg", ranged: true },
+    melissa: { name: "Melissa", hp: 15, attack: 4, reward: "handy" },
+    sabrina: { name: "Sabrina", hp: 15, attack: 4, reward: "handy", encounterWeight: 1 }
+  };
+  function randomSource(seed2) {
+    let state = seed2 >>> 0;
+    return () => {
+      state = state + 1831565813 >>> 0;
+      let bits = Math.imul(state ^ state >>> 15, state | 1);
+      bits ^= bits + Math.imul(bits ^ bits >>> 7, bits | 61);
+      return ((bits ^ bits >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function pick(items, random) {
+    return items[Math.floor(random() * items.length)];
+  }
+  function officeRoute(seed2, character, branch) {
+    const random = randomSource(seed2 ^ 1506899516);
+    const occupant = (ids) => {
+      const weighted = [].concat(...ids.map((id) => {
+        var _a, _b;
+        return Array((_b = (_a = ROOM_OPPONENTS[id]) == null ? void 0 : _a.encounterWeight) != null ? _b : 2).fill(id);
+      }));
+      const selected2 = pick(weighted, random);
+      return selected2 === character ? pick(weighted.filter((id) => id !== character), randomSource(seed2 ^ 1149333280)) : selected2;
+    };
+    const rooms = [
+      occupant(["rappl", "wuerger", "philip", "samira"]),
+      occupant(["olli", "stephie", "viktorib", "katha"]),
+      occupant(["tirsa", "kim", "victoria", "hermann"]),
+      "robin"
+    ];
+    if (branch === "hardware") {
+      return [...rooms, occupant(["christoph", "melissa", "sabrina"]), "hardwareFaul", "finale"];
+    }
+    const it = [].concat(...["stephan", "gabriel", "david", "julian"].map((id) => Array(3).fill(id)));
+    it.push("daniel", "angi");
+    const selected = pick(it, random);
+    const opponent = selected === character ? pick(it.filter((id) => id !== character), randomSource(seed2 ^ 1149333280)) : selected;
+    return [...rooms, opponent, "micha", "finale"];
+  }
+
+  // prototyp/spielwerte.mjs
+  var GROUPS = { it: "IT", project: "Projektleitung", art: "Artists" };
+  function special(name, cost, effects) {
+    const descriptions = [
+      effects.damage && `${effects.damage} Grundschaden`,
+      effects.guard && `${effects.guard} Schutz in dieser Runde`,
+      effects.heal && `${effects.heal} LP Heilung`,
+      effects.miss && `+${effects.miss} Prozentpunkte gegnerische MISS-Chance`,
+      effects.recoil && `${effects.recoil} LP R\xFCcksto\xDF bei Treffer`,
+      effects.critical && `+${effects.critical} Prozentpunkte CRITICAL`,
+      effects.lock && "sperrt den ausger\xFCsteten Gegenstand in dieser Runde"
+    ];
+    return { name, cost, ...effects, description: descriptions.filter(Boolean).join(" \xB7 ") };
+  }
+  function figure(name, group, portrait2, hp, attack, guard, fail, parry, miss, critical, note, specials, coffee = true) {
+    return { name, group, portrait: portrait2, hp, attack, guard, fail, parry, miss, critical, note, specials, coffee };
+  }
+  function placeholder(name, group, portrait2, style, note, labels2, coffee = true) {
+    const stats = {
+      power: [43, 7, 5, 12, 19, 13, 14],
+      guard: [45, 5, 7, 7, 27, 8, 8],
+      quick: [40, 6, 5, 9, 29, 5, 16],
+      support: [42, 5, 6, 8, 25, 7, 11]
+    };
+    const attacks = [
+      [2, { damage: style === "power" ? 11 : 9 }],
+      [3, { damage: 6, guard: style === "guard" ? 8 : 5 }],
+      [4, { damage: 8, heal: style === "support" ? 9 : 5 }]
+    ];
+    return figure(
+      name,
+      group,
+      portrait2,
+      ...stats[style],
+      note,
+      labels2.map((label, index) => special(label, ...attacks[index])),
+      coffee
+    );
+  }
+  var FIGURES = {
+    katha: figure("Katha", "project", null, 43, 5, 6, 8, 26, 7, 10, "Katha h\xF6rt selbst leises Spulenfiepen und reagiert schnell auf Ablenkung.", [
+      special("Kindergebr\xFCll", 2, { damage: 7, miss: 35 }),
+      special("K\xFCchenruf", 3, { heal: 10, guard: 4 }),
+      special("Zwei auf einmal", 4, { damage: 13, guard: 5 })
+    ]),
+    samira: figure("Samira", "project", "samira-proegler", 41, 6, 5, 10, 23, 9, 12, "Die Propellerkappe gibt Samira einen schnellen Auftakt. Lange B\xFCrotage kosten sie Kraft.", [
+      special("Propellerkappe", 2, { damage: 11 }),
+      special("Powernap", 3, { heal: 9, guard: 7 }),
+      special("Abheben", 4, { damage: 14, miss: 25 })
+    ]),
+    angi: figure("Angi", "art", "angela-schiemann", 39, 6, 5, 6, 34, 4, 17, "Ihre Gaming-Reflexe machen Angis Abwehr schnell und pr\xE4zise.", [
+      special("Blitzreaktion", 2, { damage: 7, guard: 6 }),
+      special("Tastatur-Kombo", 3, { damage: 12, critical: 20 }),
+      special("Perfektes Timing", 4, { damage: 11, miss: 50 })
+    ], false),
+    rappl: figure("Rappl", "art", "rappl", 46, 7, 5, 13, 19, 11, 14, "Rappl setzt auf viel Kraft und tr\xE4gt selbst im Winter kurze Hosen.", [
+      special("Holzhammer-Methode", 2, { damage: 12 }),
+      special("Kekspause", 3, { heal: 10, guard: 4 }),
+      special("Einmal richtig", 4, { damage: 16, recoil: 2 })
+    ]),
+    david: figure("David", "it", "david-blunk", 45, 8, 5, 11, 20, 13, 15, "Davids Krafttraining macht seine Angriffe stark. Beim Armdr\xFCcken kann er sich \xFCberfordern.", [
+      special("Armdr\xFCck-Notfall", 2, { damage: 13, recoil: 3 }),
+      special("Stabile Haltung", 3, { damage: 8, guard: 8 }),
+      special("Letzte Wiederholung", 4, { damage: 16, critical: 12 })
+    ], false),
+    philip: figure("Philip", "project", "philip-greiner-petter", 43, 5, 6, 8, 29, 5, 15, "Philip arbeitet im Liegen und reagiert beim Spielen blitzschnell.", [
+      special("Gaming-Kombo", 2, { damage: 9, critical: 15 }),
+      special("Im Liegen arbeiten", 3, { heal: 10, guard: 8 }),
+      special("Letzte Runde", 4, { damage: 13, guard: 5 })
+    ], false),
+    wuerger: placeholder("W\xFCrger", "project", "dennis-toni-wuerger", "power", "W\xFCrger kennt f\xFCr jede Pause den passenden Snack.", ["Kuchen ist fertig", "Siggi, komm!", "Monsterpause"]),
+    olli: placeholder("Olli", "project", "oliver-queck", "support", "Olli beh\xE4lt Termine und \xDCbergaben im Blick.", ["Kurzes Update", "Umplanung", "Deadline gerettet"]),
+    stephie: placeholder("Stephie", "art", "stefanie-haupt", "support", "Stephie nimmt sich Zeit f\xFCr einen soliden Entwurf.", ["Erster Entwurf", "Saubere Kanten", "Letzte Korrektur"]),
+    viktorib: placeholder("ViktoriB", "art", "viktoria-krieger", "quick", "ViktoriB arbeitet als Unity Artist und bringt ihre eigenen Saucen mit.", ["Unity-Vorschau", "Materialwechsel", "Extra Ketchup"], false),
+    tirsa: placeholder("Tirsa", "art", "tirsa-reeh", "quick", "Tirsa reagiert schnell auf \xC4nderungen.", ["Schnellskizze", "Perspektivwechsel", "Finaler Export"]),
+    kim: placeholder("Kim", "art", "kim-michelle-treib", "guard", "Kim arbeitet ruhig und sorgf\xE4ltig.", ["Farbprobe", "Zweite Ebene", "Sauberes Finish"], false),
+    victoria: placeholder("VictoriA", "project", "victoria-herrmann", "guard", "VictoriAs Laufhobby erkl\xE4rt ihre Ausdauer.", ["Zwischenspurt", "Gleichm\xE4\xDFiger Schritt", "Endspurt"], false),
+    hermann: placeholder("Hermann", "art", "hermann-fuchs", "guard", "Hermann bleibt auch in unruhigen Situationen gelassen.", ["Solide Basis", "Sicherer Aufbau", "Feinschliff"]),
+    stephan: placeholder("Stephan", "it", "stephan-kazek", "guard", "Stephan kennt die IT-Infrastruktur seit Jahren.", ["Verbindungstest", "Firewall", "Wiederherstellung"]),
+    gabriel: placeholder("Gabriel", "it", "gabriel-schneider", "support", "Gabriel arbeitet ruhig und kann sich auf Luke verlassen.", ["Kurzer Eingriff", "Luke passt auf", "Sicherer Neustart"]),
+    daniel: placeholder("Daniel", "it", "daniel-hilpert", "quick", "Daniel kennt Unity gut und ger\xE4t bei Gaussian Splats ins Erz\xE4hlen.", ["Unity-Shortcut", "Gaussian Splats", "Lichttechnik"], false),
+    julian: placeholder("Julian", "it", "julian-herbold", "support", "Julian l\xF6st Fehler Schritt f\xFCr Schritt.", ["Fehlersuche", "Abgesicherter Modus", "Update fertig"]),
+    christoph: placeholder("Christoph", "it", "christoph-marchetti", "power", "Christoph k\xFCmmert sich um Hardware und Inbetriebnahmen.", ["Hardware-Test", "Solides Geh\xE4use", "Inbetriebnahme"]),
+    melissa: placeholder("Melissa", "project", "melissa-marie-dannewitz", "support", "Melissa beh\xE4lt Lieferungen und \xDCbergaben im Blick.", ["Lieferschein", "Doppelt gepr\xFCft", "Paket angekommen"], false),
+    sabrina: placeholder("Sabrina", "project", "sabrina-arslantepe", "power", "Sabrina greift schnell ein, wenn im B\xFCro etwas schiefl\xE4uft.", ["Kurzer Anruf", "Zust\xE4ndigkeit gekl\xE4rt", "Rage Mode"]),
+    leon: placeholder("Leon", "art", "leon-beckmann", "quick", "Leon probiert neue Varianten schnell aus.", ["Erster Versuch", "Variantenvergleich", "Trefferquote"]),
+    dennisG: placeholder("Dennis Gordt", "it", null, "guard", "Dennis pr\xFCft Dinge lieber einmal am Test-Laptop.", ["Testlauf", "Test-Laptop", "Stabiler Build"]),
+    michaelM: placeholder("Michael Mack", "project", "michael-mack", "support", "Eine kurze Freigabe kann viel in Bewegung setzen.", ["Kurze Freigabe", "Neue Priorit\xE4t", "Projekt freigegeben"]),
+    elke: placeholder("Elke", "project", null, "guard", "Elke schafft Ordnung, auch wenn gerade viel los ist.", ["Platz da", "Freie Bahn", "Alles sauber"], false),
+    christian: placeholder("Christian", "art", "christian-roder", "support", "Christian erscheint als Andenken und modelliert etwas f\xFCr dich.", ["Skizze", "Low-Poly-Modell", "Kleines Andenken"]),
+    robin: figure("Robin", "project", null, 47, 7, 6, 8, 25, 9, 12, "Robin setzt seine Kampfsporterfahrung ein.", [
+      special("Knockout-Konter", 2, { damage: 7, guard: 4 }),
+      special("Lindt-Erpressungsnachricht", 3, { damage: 12 }),
+      special("Letzter Konter", 4, { damage: 12, guard: 6 })
+    ]),
+    micha: figure("Micha Heyse", "it", "michael-heyse", 48, 7, 6, 8, 25, 8, 12, "Micha kennt jede Admin-Sperre im B\xFCro.", [
+      special("Admin-Sperre", 2, { damage: 7, lock: true }),
+      special("Systempr\xFCfung", 3, { damage: 10, guard: 5 }),
+      special("Harter Neustart", 4, { damage: 14 })
+    ]),
+    hardwareFaul: figure("Thomas Faul", "it", "thomas-faul", 49, 7, 7, 7, 22, 10, 10, "Faul pr\xFCft Hardware doppelt und hat immer einen alten Spruch parat.", [
+      special("Boomer-Humor", 2, { damage: 7, miss: 20 }),
+      special("Hardwarepr\xFCfung", 3, { damage: 10, guard: 5 }),
+      special("Versandbereit", 4, { damage: 14, guard: 3 })
+    ]),
+    finale: figure("Thomas Wagner", "project", "thomas-wagner", 51, 8, 6, 8, 24, 9, 12, "Thomas dreht den Heizl\xFCfter auf, wenn es im Raum zu kalt wird.", [
+      special("Heizl\xFCfter auf Anschlag", 2, { damage: 10 }),
+      special("Zweite Hitzewelle", 3, { damage: 12, miss: 15 }),
+      special("Feierabendansage", 4, { damage: 14, guard: 4 })
+    ])
+  };
+  var PLAYABLE = Object.keys(FIGURES).filter((id) => !["christian", "robin", "micha", "hardwareFaul", "finale"].includes(id));
+  var ITEMS = {
+    karton: { name: "Karton", description: "Baut einen Karton Deckung auf. Maximal drei.", effect: { carton: 1 } },
+    energy: { name: "Energydose", description: "+2 Fokus. In der n\xE4chsten Runde \u221210 Prozentpunkte Parade.", effect: { focus: 2, later: { parry: -10 } } },
+    kekse: { name: "Kekse", description: "+7 LP. In dieser Runde kein Fokus durch Abwehr.", effect: { heal: 7, noGuardFocus: true } },
+    linzer: { name: "Linzer Torte", description: "+10 LP. In dieser Runde +8 Prozentpunkte eigener MISS.", effect: { heal: 10, miss: 8 } },
+    wasser: { name: "Wasser", description: "+2 Schutz in dieser Runde. Standardangriff \u22121 Schaden.", effect: { guard: 2, attack: -1 } },
+    snack: { name: "Pausensnack", description: "Nach zwei Runden +12 LP. Jetzt +8 Prozentpunkte eigener MISS.", effect: { miss: 8, delayedHeal: 12 } },
+    tfg: { name: "TFG", kind: "active", description: "Gegnerischer MISS +25, eigener MISS +8 Prozentpunkte.", effect: { enemyMiss: 25, miss: 8 } },
+    tuer: { name: "T\xFCr\xF6ffner", kind: "active", description: "+3 Schutz, +10 Prozentpunkte eigener MISS in dieser Runde.", effect: { guard: 3, miss: 10 } },
+    handy: { name: "Handy", kind: "active", description: "+1 Fokus. In der n\xE4chsten Runde \u22121 Abwehrst\xE4rke.", effect: { focus: 1, later: { block: -1 } } },
+    hantel: { name: "Hantel", kind: "passive", description: "Standardangriff +1, Abwehrst\xE4rke \u22121.", passive: { attack: 1, block: -1 } },
+    stift: { name: "Kugelschreiber", kind: "passive", description: "Eigener MISS \u22124, Parade \u22124 Prozentpunkte.", passive: { miss: -4, parry: -4 } },
+    handschuh: { name: "Robins Trainingshandschuh", kind: "passive", description: "+1 Abwehrst\xE4rke, \u22124 Prozentpunkte CRITICAL.", passive: { block: 1, critical: -4 } },
+    handschuhSelten: { name: "Robins Wettkampfhandschuh", kind: "passive", rare: true, description: "+2 Abwehrst\xE4rke, \u22128 Prozentpunkte CRITICAL.", passive: { block: 2, critical: -8 } },
+    admin: { name: "Admin-Schl\xFCssel", kind: "active", description: "+2 Fokus, in der n\xE4chsten Runde \u22121 Abwehrst\xE4rke.", effect: { focus: 2, later: { block: -1 } } },
+    tester: { name: "Fauls Testger\xE4t", kind: "active", description: "Gegnerischer MISS +32, eigener MISS +12 Prozentpunkte.", effect: { enemyMiss: 32, miss: 12 } },
+    thermostat: { name: "Wagners Thermostat", kind: "active", description: "+2 Schutz f\xFCr diese Runde, danach \u22121 Abwehrst\xE4rke.", effect: { guard: 2, later: { block: -1 } } }
+  };
+  var START_ITEMS = ["energy", "kekse", "karton", "snack", "tfg", "tuer", "hantel", "stift"];
+  var CONSUMABLES = Object.keys(ITEMS).filter((id) => !ITEMS[id].kind);
+  var BOSSES = {
+    robin: { equipment: "tuer", loot: "handschuh", rare: "handschuhSelten", schedule: { 2: 0, 3: 1 } },
+    micha: { equipment: "admin", loot: "admin", schedule: { 2: 0, 4: 1 } },
+    hardwareFaul: { equipment: "tester", loot: "tester", schedule: { 2: 0, 4: 1 } },
+    finale: { equipment: "thermostat", loot: "thermostat", schedule: { 2: 0, 4: 1, 6: 2 } }
+  };
+  var MEALS = [
+    { name: "Bowl", description: "+9 LP.", heal: 9 },
+    { name: "Burrito", description: "+15 LP, beim n\xE4chsten Auftakt +10 Prozentpunkte MISS.", heal: 15, opening: { miss: 10 } },
+    { name: "Etwas aus Trudie", description: "+2 Fokus beim n\xE4chsten Kampf.", openingFocus: 2 },
+    { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
+  ];
+
+  // prototyp/bueroweg.mjs?v=2
+  var MAX_FOCUS = 5;
+  var INVENTORY_SIZE = 4;
+  var ROOMS = {
+    it: ["Raum 1", "Raum 2", "Raum 3", "Raum 6", "Raum 9 \xB7 IT", "Raum 7", "Raum 4"],
+    hardware: ["Raum 1", "Raum 2", "Raum 3", "Raum 6", "Lager und Versand", "Hardware", "Raum 4"]
+  };
+  var BRANCH_NAMES = { it: "IT", hardware: "Lager" };
+  var CLIMATE = {
+    Sommer: { "Raum 1": "Hitze", "Raum 2": "Hitze", "Raum 7": "Hitze" },
+    Winter: { "Raum 2": "K\xE4lte", "Raum 3": "K\xE4lte", "Raum 4": "K\xE4lte", "Lager und Versand": "K\xE4lte" }
+  };
+  var limit = (value, min, max) => Math.min(max, Math.max(min, value));
+  var pick2 = (items, random) => items[Math.floor(random() * items.length)];
+  var roll = (random) => Math.floor(random() * 100);
+  var copyState = (state) => typeof structuredClone === "function" ? structuredClone(state) : JSON.parse(JSON.stringify(state));
+  var clock = (stage) => {
+    const minutes = 540 + Math.round(540 * stage / 7);
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  };
+  function itemOptions(state, locked) {
+    var _a;
+    const options = state.inventory.map((id, index) => ({ id, index })).filter((option) => option.id !== "karton" || state.cartons < 3);
+    if (!locked && !state.gearUsed && ((_a = ITEMS[state.gear]) == null ? void 0 : _a.kind) === "active") {
+      options.push({ id: state.gear, index: "gear" });
+    }
+    return options;
+  }
+  function actionPower(action, traits, modifiers) {
+    var _a, _b;
+    if (action.type === "special") return (_a = action.special.damage) != null ? _a : 0;
+    if (action.type !== "attack") return 0;
+    return Math.max(1, traits.attack + ((_b = modifiers.attack) != null ? _b : 0) + Number(action.boost));
+  }
+  function chanceSheet(actor, opponent, action, opposingAction, own, other, climate, opening) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+    const traits = FIGURES[actor.id];
+    const opponentTraits = FIGURES[opponent.id];
+    const passive = (_b = (_a = ITEMS[actor.gear]) == null ? void 0 : _a.passive) != null ? _b : {};
+    const attackMiss = [
+      [traits.miss, "Grundwert"],
+      [passive.miss, "Ausr\xFCstung"],
+      [own.miss, "Eigener Einsatz"],
+      [other.enemyMiss, "Gegnerischer Einsatz"],
+      [(_c = opposingAction.special) == null ? void 0 : _c.miss, "Gegnerische Spezialattacke"],
+      [opponent.cartons * 5, "Kartondeckung"],
+      [opening == null ? void 0 : opening.miss, "Auftakt"],
+      [climate === "K\xE4lte" ? 6 : 0, "K\xE4lte"],
+      [traits.group === "project" && opponentTraits.group === "it" ? 8 : 0, "IT-Vorteil"]
+    ];
+    const criticalFactors = [
+      [traits.critical, "Grundwert"],
+      [passive.critical, "Ausr\xFCstung"],
+      [(_d = action.special) == null ? void 0 : _d.critical, "Spezialattacke"],
+      [traits.group === "art" && opponentTraits.group === "it" ? 8 : 0, "Artists-Vorteil"]
+    ];
+    const parryFactors = [
+      [traits.parry, "Grundwert"],
+      [passive.parry, "Ausr\xFCstung"],
+      [own.parry, "Voriger Einsatz"],
+      [traits.group === "project" && opponentTraits.group === "art" ? 8 : 0, "Projektleitungs-Vorteil"]
+    ];
+    const total = (factors) => factors.reduce((sum, [value]) => sum + (value != null ? value : 0), 0);
+    const fail = traits.fail;
+    const parry = limit(total(parryFactors), 0, 100 - fail);
+    const miss = limit(total(attackMiss), 0, 95);
+    const critical = limit(total(criticalFactors), 0, 100 - miss);
+    const block = Math.max(0, traits.guard + ((_e = passive.block) != null ? _e : 0) + ((_f = own.block) != null ? _f : 0) - Number(climate === "Hitze") + Number(action.type === "guard" && action.boost));
+    const damage = actionPower(action, traits, {
+      attack: ((_g = own.attack) != null ? _g : 0) + ((_h = passive.attack) != null ? _h : 0) - ((_i = actor.attackPenalty) != null ? _i : 0)
+    });
+    return {
+      miss,
+      critical,
+      hit: 100 - miss - critical,
+      fail,
+      parry,
+      guard: 100 - fail - parry,
+      block,
+      damage: damage ? Math.max(1, damage - Number(opponent.cartons === 3)) : 0,
+      influences: {
+        miss: attackMiss.filter(([value]) => value),
+        critical: criticalFactors.filter(([value]) => value),
+        parry: parryFactors.filter(([value]) => value)
+      }
+    };
+  }
+  function effectivePlayer(player, selection) {
+    var _a, _b, _c, _d;
+    const effect = (_b = (_a = ITEMS[selection == null ? void 0 : selection.id]) == null ? void 0 : _a.effect) != null ? _b : {};
+    return {
+      ...player,
+      focus: limit(player.focus + ((_c = effect.focus) != null ? _c : 0), 0, MAX_FOCUS),
+      cartons: player.cartons + ((_d = effect.carton) != null ? _d : 0)
+    };
+  }
+  function mergeEffects(active, itemEffect) {
+    var _a;
+    const merged = { ...active };
+    for (const [effect, value] of Object.entries(itemEffect != null ? itemEffect : {})) {
+      merged[effect] = typeof value === "number" ? ((_a = merged[effect]) != null ? _a : 0) + value : value;
+    }
+    return merged;
+  }
+  function roundPreview(step, command = {}) {
+    var _a, _b, _c;
+    const selection = step.options.find((option) => option.index === command.item);
+    const player = effectivePlayer(step.player, selection);
+    const enemy = effectivePlayer(step.enemy, step.intent.item);
+    const type = ["attack", "guard", "special"].includes(command.type) ? command.type : "attack";
+    const boost = type !== "special" && !!command.boost && player.focus >= 1;
+    const action = { type, boost, special: type === "special" ? FIGURES[player.id].specials[player.special] : void 0 };
+    const own = mergeEffects(step.player.active, (_a = ITEMS[selection == null ? void 0 : selection.id]) == null ? void 0 : _a.effect);
+    const other = mergeEffects(step.enemy.active, (_c = ITEMS[(_b = step.intent.item) == null ? void 0 : _b.id]) == null ? void 0 : _c.effect);
+    const enemyAction = step.intent.action;
+    return {
+      action,
+      enemyAction,
+      selection,
+      player,
+      enemy,
+      own,
+      other,
+      allowed: type !== "special" || player.focus >= action.special.cost,
+      outgoing: chanceSheet(player, enemy, action, enemyAction, own, other, step.climate, step.opening),
+      incoming: chanceSheet(enemy, player, enemyAction, action, other, own, step.climate)
+    };
+  }
+  function applyHeal(actor, amount) {
+    actor.hp = Math.min(actor.maxHP, actor.hp + (amount != null ? amount : 0));
+  }
+  function useItem(actor, selection, effect, round, notes) {
+    if (!selection) return;
+    if (selection.index === "gear") actor.gearUsed = true;
+    else actor.inventory.splice(selection.index, 1);
+    applyHeal(actor, effect.heal);
+    if (effect.delayedHeal) actor.pending.push({ round: round + 2, heal: effect.delayedHeal });
+    actor.next = { ...actor.next, ...effect.later };
+    notes.push(`${FIGURES[actor.id].name} nutzt ${ITEMS[selection.id].name}.`);
+  }
+  function intentFor(enemy, round, random) {
+    var _a, _b, _c, _d;
+    const boss = BOSSES[enemy.id];
+    const specials = FIGURES[enemy.id].specials;
+    const item = boss && round >= 2 && !enemy.gearUsed ? { id: enemy.gear, index: "gear" } : void 0;
+    const index = (_a = boss == null ? void 0 : boss.schedule[round]) != null ? _a : 0;
+    const special2 = specials[index];
+    const focus = limit(enemy.focus + ((_d = (_c = (_b = ITEMS[item == null ? void 0 : item.id]) == null ? void 0 : _b.effect) == null ? void 0 : _c.focus) != null ? _d : 0), 0, MAX_FOCUS);
+    if (((boss == null ? void 0 : boss.schedule[round]) !== void 0 || round % 3 === 0) && focus >= special2.cost) {
+      return { action: { type: "special", special: special2, boost: false }, item };
+    }
+    return { action: { type: round % 4 === 0 || random() < 0.12 ? "guard" : "attack", boost: false }, item };
+  }
+  function strike(attacker, defender, attack, defend, odds, defense, effects, random) {
+    var _a, _b, _c, _d, _e;
+    const attackRoll = odds.damage ? roll(random) : null;
+    const defenseRoll = attackRoll !== null && defend.type === "guard" ? roll(random) : null;
+    const miss = attackRoll !== null && attackRoll < odds.miss;
+    const critical = attackRoll !== null && !miss && attackRoll < odds.miss + odds.critical;
+    const guarded = defenseRoll !== null && defenseRoll >= defense.fail;
+    const parried = guarded && !miss && defenseRoll < defense.fail + defense.parry;
+    const protection = (guarded ? defense.block : 0) + (parried ? 2 : 0) + ((_b = (_a = defend.special) == null ? void 0 : _a.guard) != null ? _b : 0) + ((_c = effects.guard) != null ? _c : 0);
+    const damage = odds.damage && !miss ? Math.max(0, odds.damage + (critical ? 2 : 0) - protection) : 0;
+    const focus = effects.noGuardFocus ? 0 : parried ? 3 : guarded ? 1 : 0;
+    return {
+      attacker: attacker.id,
+      defender: defender.id,
+      attackRoll,
+      defenseRoll,
+      miss,
+      critical,
+      guarded,
+      parried,
+      damage,
+      focus,
+      recoil: attackRoll !== null && !miss ? (_e = (_d = attack.special) == null ? void 0 : _d.recoil) != null ? _e : 0 : 0
+    };
+  }
+  function activatePending(actor, round, notes) {
+    actor.active = actor.next;
+    actor.next = {};
+    for (const effect of actor.pending.filter((entry) => entry.round === round)) {
+      const before = actor.hp;
+      applyHeal(actor, effect.heal);
+      notes.push(`Pausensnack wirkt. +${actor.hp - before} LP f\xFCr ${FIGURES[actor.id].name}.`);
+    }
+    actor.pending = actor.pending.filter((entry) => entry.round > round);
+  }
+  function randomCombatEvent(player, enemy, random) {
+    var _a, _b, _c, _d;
+    switch (roll(random) % 4) {
+      case 0:
+        player.active.miss = ((_a = player.active.miss) != null ? _a : 0) + 10;
+        enemy.active.miss = ((_b = enemy.active.miss) != null ? _b : 0) + 10;
+        enemy.next.miss = 10;
+        player.next.miss = 10;
+        return "Rauchalarm \xB7 Beide haben zwei Runden lang +10 Prozentpunkte MISS.";
+      case 1:
+        if (player.id !== "gabriel") player.active.miss = ((_c = player.active.miss) != null ? _c : 0) + 12;
+        return player.id === "gabriel" ? "Siggi schaut rein. Luke h\xE4lt ihn auf Abstand." : "Siggi schaut rein \xB7 Deine MISS-Chance steigt diese Runde um 12 Prozentpunkte.";
+      case 2:
+        enemy.active.miss = ((_d = enemy.active.miss) != null ? _d : 0) + 18;
+        return "Elke saugt im B\xFCro \xB7 Der Gegner wird abgelenkt.";
+      default:
+        player.focus = Math.min(MAX_FOCUS, player.focus + 1);
+        return "Kurze Freigabe von Michael Mack \xB7 +1 Fokus.";
+    }
+  }
+  function* fight(state, encounter, context, random) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+    const { stage, id, room, climate } = encounter;
+    const boss = BOSSES[id];
+    const enemyHP = boss ? id === "finale" ? 32 : 21 + stage : 13 + stage * 2;
+    const enemy = {
+      id,
+      hp: enemyHP,
+      maxHP: enemyHP,
+      focus: boss ? MAX_FOCUS : 0,
+      gear: boss == null ? void 0 : boss.equipment,
+      inventory: [],
+      pending: [],
+      special: 0,
+      attackPenalty: 1
+    };
+    const player = state;
+    const startCartons = () => pick2([0, 0, 1, 1, 2], random);
+    for (const actor of [player, enemy]) {
+      Object.assign(actor, { cartons: startCartons(), gearUsed: false, next: {}, active: {}, pending: [] });
+    }
+    player.focus = limit(player.openingFocus, 0, MAX_FOCUS);
+    const opening = player.opening;
+    player.openingFocus = 0;
+    player.opening = {};
+    const targetRounds = boss ? 6 : 4;
+    const eventRound = random() < 0.38 ? pick2([2, 3, 4], random) : 0;
+    const rounds = [];
+    let damageTaken = 0;
+    const MAX_ROUNDS = 40;
+    for (let round = 1; round <= MAX_ROUNDS && player.hp && enemy.hp; round++) {
+      const notes = [];
+      activatePending(player, round, notes);
+      activatePending(enemy, round, notes);
+      if (round === eventRound) notes.push(randomCombatEvent(player, enemy, random));
+      const intent = intentFor(enemy, round, random);
+      const snapshot = {
+        type: "round",
+        ...context,
+        ...encounter,
+        position: stage + 1,
+        round,
+        targetRounds,
+        opening: round === 1 ? opening : void 0,
+        player: copyState(player),
+        enemy: copyState(enemy),
+        intent,
+        options: itemOptions(player, (_a = intent.action.special) == null ? void 0 : _a.lock),
+        notes,
+        previous: rounds[rounds.length - 1],
+        time: clock(stage)
+      };
+      let command = (_b = yield snapshot) != null ? _b : {};
+      let plan = roundPreview(snapshot, command);
+      while (!plan.allowed) {
+        command = (_c = yield { ...snapshot, error: "F\xFCr diese Spezialattacke fehlt Fokus." }) != null ? _c : {};
+        plan = roundPreview(snapshot, command);
+      }
+      const { action, enemyAction, outgoing, incoming, selection, own, other } = plan;
+      player.cartons = plan.player.cartons;
+      player.focus = plan.player.focus - ((_e = (_d = action.special) == null ? void 0 : _d.cost) != null ? _e : Number(action.boost));
+      enemy.focus = plan.enemy.focus - ((_g = (_f = enemyAction.special) == null ? void 0 : _f.cost) != null ? _g : 0);
+      useItem(player, selection, own, round, notes);
+      useItem(enemy, intent.item, other, round, notes);
+      applyHeal(player, (_h = action.special) == null ? void 0 : _h.heal);
+      applyHeal(enemy, (_i = enemyAction.special) == null ? void 0 : _i.heal);
+      const dealt = strike(player, enemy, action, enemyAction, outgoing, incoming, other, random);
+      const received = strike(enemy, player, enemyAction, action, incoming, outgoing, own, random);
+      damageTaken += received.damage + dealt.recoil;
+      player.hp = Math.max(0, player.hp - received.damage - dealt.recoil);
+      enemy.hp = Math.max(0, enemy.hp - dealt.damage - received.recoil);
+      player.focus = Math.min(MAX_FOCUS, player.focus + received.focus);
+      enemy.focus = Math.min(MAX_FOCUS, enemy.focus + dealt.focus);
+      rounds.push({
+        round,
+        action: (_k = (_j = action.special) == null ? void 0 : _j.name) != null ? _k : action.type,
+        enemyAction: (_m = (_l = enemyAction.special) == null ? void 0 : _l.name) != null ? _m : enemyAction.type,
+        item: selection == null ? void 0 : selection.id,
+        enemyItem: (_n = intent.item) == null ? void 0 : _n.id,
+        notes,
+        outgoing,
+        incoming,
+        dealt,
+        received,
+        boost: action.boost,
+        playerHP: player.hp,
+        enemyHP: enemy.hp,
+        focus: player.focus
+      });
+    }
+    return {
+      won: enemy.hp === 0 && player.hp > 0,
+      rounds,
+      damageTaken,
+      targetRounds,
+      cartons: player.cartons,
+      timedOut: player.hp > 0 && enemy.hp > 0,
+      ...encounter
+    };
+  }
+  function shopOffers(state, stage, random) {
+    if (stage < 3) {
+      return [
+        { station: "Trudie", item: "kekse", price: 8 },
+        { station: "Trudie", item: pick2(["linzer", "snack"], random), price: 12 },
+        { station: "Getr\xE4nkeschrank", item: "wasser", price: 6 },
+        { station: "Getr\xE4nkeschrank", item: "energy", price: 10 }
+      ];
+    }
+    return [
+      FIGURES[state.id].coffee ? { station: "Kaffeemaschine", name: "Kaffee", description: "+2 Startfokus", openingFocus: 2, price: 10 } : { station: "Kaffeemaschine", name: "Tee", description: "+1 Startfokus und \u22124 Prozentpunkte MISS beim Auftakt", openingFocus: 1, opening: { miss: -4 }, price: 9 },
+      { station: "Kaffeemaschine", name: "Wasser", description: "+5 LP sofort", heal: 5, price: 7 }
+    ];
+  }
+  function take(state, id, replace) {
+    if (ITEMS[id].kind) {
+      state.gear = id;
+      return true;
+    }
+    if (state.inventory.length < INVENTORY_SIZE) {
+      state.inventory.push(id);
+      return true;
+    }
+    if (!Number.isInteger(replace) || !state.inventory[replace]) return false;
+    state.inventory[replace] = id;
+    return true;
+  }
+  function lootFor(id, random) {
+    const boss = BOSSES[id];
+    const first = boss ? boss.rare && random() < 0.18 ? boss.rare : boss.loot : pick2(CONSUMABLES, random);
+    const other = pick2([...CONSUMABLES, "tfg", "tuer", "handy", "hantel", "stift"].filter((item) => item !== first), random);
+    return [first, other];
+  }
+  function betweenEvent(stage, random) {
+    if (stage === 1) return { ...pick2(MEALS, random), title: "Mittagessen" };
+    if (random() >= 0.28) return void 0;
+    return pick2([
+      { title: "1857 Burger ist da", name: "Smashburger", description: "+8 LP.", heal: 8 },
+      { title: "Ein ruhiger Moment", name: "Christians Low-Poly-Modell", description: "Ein Modell als Andenken. +1 Startfokus.", openingFocus: 1 }
+    ], random);
+  }
+  function applyOffer(state, offer) {
+    var _a, _b, _c, _d;
+    applyHeal(state, offer.heal);
+    state.openingFocus += (_a = offer.openingFocus) != null ? _a : 0;
+    state.opening.miss = ((_b = state.opening.miss) != null ? _b : 0) + ((_d = (_c = offer.opening) == null ? void 0 : _c.miss) != null ? _d : 0);
+  }
+  function* playOffice(seed2, { recovery = 8 } = {}) {
+    var _a, _b, _c, _d, _e;
+    const random = randomSource(seed2);
+    const season = pick2(["Sommer", "Winter"], random);
+    const branch = pick2(["it", "hardware"], random);
+    const context = { seed: seed2, season };
+    const choice = (_a = yield { type: "setup", figures: PLAYABLE, items: START_ITEMS, ...context, time: clock(0) }) != null ? _a : {};
+    const id = PLAYABLE.includes(choice.character) ? choice.character : PLAYABLE[0];
+    const item = START_ITEMS.includes(choice.item) ? choice.item : START_ITEMS[0];
+    const special2 = [0, 1, 2].includes(choice.special) ? choice.special : 0;
+    const state = {
+      id,
+      hp: FIGURES[id].hp,
+      maxHP: FIGURES[id].hp,
+      focus: 0,
+      special: special2,
+      hours: 0,
+      inventory: [],
+      gear: void 0,
+      openingFocus: 0,
+      opening: {}
+    };
+    take(state, item);
+    const route = officeRoute(seed2, id, branch);
+    const encounters = route.map((opponent, stage) => {
+      var _a2;
+      return { id: opponent, stage, room: ROOMS[branch][stage], climate: (_a2 = CLIMATE[season][ROOMS[branch][stage]]) != null ? _a2 : "Angenehm" };
+    });
+    const fights = [];
+    let complete = false;
+    for (const encounter of encounters) {
+      const { stage, id: opponent } = encounter;
+      const result = yield* fight(state, encounter, context, random);
+      const total = result.rounds.length;
+      const noDamage = result.damageTaken === 0;
+      const fast = total <= result.targetRounds;
+      const awards = [];
+      if (result.won) {
+        awards.push({ name: "Sieg", value: 10 });
+        if (noDamage || fast) {
+          const reasons = [noDamage && "Ohne Schaden", fast && `Innerhalb von ${result.targetRounds} Runden`];
+          awards.push({ name: reasons.filter(Boolean).join(" und "), value: 5 });
+        }
+        if (result.cartons === 3) awards.push({ name: "Kartonpyramide fertiggestellt", value: 3 });
+      }
+      const previousHours = state.hours;
+      state.hours += awards.reduce((total2, award) => total2 + award.value, 0);
+      const loot = result.won ? lootFor(opponent, random) : [];
+      const finished2 = stage === encounters.length - 1;
+      const reward = (_b = yield {
+        type: "result",
+        ...context,
+        result,
+        awards,
+        loot,
+        previousHours,
+        finished: finished2,
+        player: copyState(state),
+        time: clock(stage + Number(result.won))
+      }) != null ? _b : {};
+      result.awards = awards;
+      result.loot = loot;
+      result.taken = loot.includes(reward.item) && take(state, reward.item, reward.replace) ? reward.item : null;
+      fights.push(result);
+      if (!result.won || finished2) {
+        complete = result.won;
+        break;
+      }
+      applyHeal(state, recovery);
+      const next = encounters[stage + 1];
+      if (opponent === "robin") {
+        const change = (_c = yield {
+          type: "route",
+          branch,
+          branchName: BRANCH_NAMES[branch],
+          next,
+          player: copyState(state),
+          ...context,
+          time: clock(stage + 1)
+        }) != null ? _c : {};
+        if ([0, 1, 2].includes(change.special)) state.special = change.special;
+      }
+      const event = betweenEvent(stage, random);
+      const offers = shopOffers(state, stage, random);
+      const purchase = (_d = yield { type: "pause", next, event, offers, player: copyState(state), ...context, time: clock(stage + 1) }) != null ? _d : {};
+      if (event && purchase.acceptEvent) applyOffer(state, event);
+      const offer = offers[purchase.offer];
+      if (offer && state.hours >= offer.price && (!offer.item || take(state, offer.item, purchase.replace))) {
+        state.hours -= offer.price;
+        applyOffer(state, offer);
+        result.purchase = (_e = offer.item) != null ? _e : offer.name;
+      }
+      if (purchase.acceptEvent && event) result.event = event.name;
+    }
+    return {
+      ...context,
+      branch,
+      route,
+      start: { character: id, item, special: special2 },
+      summary: { won: complete, remainingHP: state.hp, hours: state.hours, time: clock(fights.filter((entry) => entry.won).length) },
+      fights
+    };
+  }
+
+  // prototyp/bueroweg-ui.mjs
+  var panel = document.querySelector("#game");
+  var seedInput = document.querySelector("#seed");
+  var logButton = document.querySelector("#open-log");
+  var sound = document.querySelector("#speech-sound");
+  var paths = {
+    "Raum 1": "raum-1",
+    "Raum 2": "raum-2",
+    "Raum 3": "raum-3",
+    "Raum 4": "raum-4",
+    "Raum 6": "raum-6",
+    "Raum 7": "raum-7",
+    "Raum 9 \xB7 IT": "raum-9",
+    "Lager und Versand": "lager",
+    Hardware: "hardware",
+    K\u00FCche: "kueche"
+  };
+  var labels = { attack: "Angriff", guard: "Abwehr", special: "Spezialattacke" };
+  var hours = (tenths) => (tenths / 10).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  var game;
+  var screen;
+  var log = [];
+  var currentTimers = [];
+  var audio;
+  function el(parent, tag, content = "", className) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = content;
+    parent.append(node);
+    return node;
+  }
+  function button(parent, text, click, options = {}) {
+    const node = el(parent, "button", text, options.primary ? "office-primary" : "");
+    node.type = "button";
+    node.disabled = !!options.disabled;
+    if (options.pressed !== void 0) node.setAttribute("aria-pressed", options.pressed);
+    node.addEventListener("click", click);
+    return node;
+  }
+  function clearTimers() {
+    for (const id of currentTimers) clearTimeout(id);
+    currentTimers = [];
+  }
+  function later(time, work) {
+    currentTimers.push(setTimeout(work, time));
+  }
+  function cue(reward = false) {
+    if (!sound.checked || !window.AudioContext) return;
+    audio != null ? audio : audio = new AudioContext();
+    void audio.resume().catch(() => {
+    });
+    const now = audio.currentTime;
+    for (const [index, frequency] of (reward ? [523, 659, 784] : [392]).entries()) {
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      const start2 = now + index * 0.06;
+      tone.frequency.value = frequency;
+      gain.gain.value = 0.018;
+      gain.gain.exponentialRampToValueAtTime(1e-3, start2 + 0.16);
+      tone.connect(gain).connect(audio.destination);
+      tone.start(start2);
+      tone.stop(start2 + 0.17);
+    }
+  }
+  function status(step, location2) {
+    const row = el(panel, "div", "", "office-status");
+    el(row, "span", [location2, step.season].filter(Boolean).join(" \xB7 "));
+    el(row, "time", step.time);
+    if (step.player) el(row, "span", `${hours(step.player.hours)} \xDCberstunden`);
+  }
+  function heading(step, title, location2) {
+    status(step, location2);
+    el(panel, "h2", title, "office-heading");
+  }
+  function portrait(parent, figure2) {
+    if (figure2.portrait) {
+      const img = el(parent, "img", "", "office-portrait");
+      img.src = `./grafik/${figure2.portrait}-kopf.png`;
+      img.alt = "";
+      return img;
+    }
+    const face = el(parent, "span", figure2.name.split(/\s+/).slice(0, 2).map((name) => name[0]).join(""), "office-initial");
+    face.setAttribute("aria-hidden", "true");
+    return face;
+  }
+  function radar(parent, figure2) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 292 220");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `Figurenwerte von ${figure2.name}`);
+    parent.append(svg);
+    const axes = [
+      ["LP", figure2.hp, 55],
+      ["Angriff", figure2.attack, 10],
+      ["Abwehr", figure2.guard, 9],
+      ["Zuverl\xE4ssigkeit", 100 - figure2.fail, 100],
+      ["Parade", figure2.parry, 45],
+      ["Pr\xE4zision", 100 - figure2.miss, 100]
+    ];
+    const point = (index, radius) => [
+      146 + Math.sin(index * Math.PI / 3) * radius,
+      109 - Math.cos(index * Math.PI / 3) * radius
+    ];
+    function shape(tag, attributes, text = "") {
+      const node = document.createElementNS(svgNS, tag);
+      for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+      node.textContent = text;
+      svg.append(node);
+    }
+    for (const radius of [18, 36, 54, 72]) {
+      shape("circle", { cx: 146, cy: 109, r: radius, class: "radar-grid" });
+    }
+    for (const [index, [name, value]] of axes.entries()) {
+      const [x, y] = point(index, 103);
+      shape("line", { x1: 146, y1: 109, x2: x, y2: y, class: "radar-grid" });
+      shape("text", { x, y: y + (index ? 10 : 9), "text-anchor": "middle" }, `${name} ${value}`);
+    }
+    shape("polygon", {
+      points: axes.map(([, value, maximum], index) => point(index, 72 * value / maximum).join(",")).join(" "),
+      class: "radar-shape"
+    });
+  }
+  function specialChoices(parent, figure2, value, onSelect) {
+    const row = el(parent, "div", "", "office-choices");
+    for (const [index, special2] of figure2.specials.entries()) {
+      const card = button(row, `${special2.name} \xB7 ${special2.cost} Fokus`, () => onSelect(index), { pressed: value === index });
+      el(card, "small", special2.description);
+    }
+  }
+  function setup(step) {
+    heading(step, "Figur und Ausr\xFCstung w\xE4hlen");
+    let character = step.figures[0];
+    let item = step.items[0];
+    let special2 = 0;
+    const label = el(panel, "label", "Spielfigur ", "office-select");
+    const select = el(label, "select");
+    for (const id of step.figures) {
+      const figure2 = FIGURES[id];
+      el(select, "option", `${figure2.name} \xB7 ${GROUPS[figure2.group]}`).value = id;
+    }
+    const content = el(panel, "div");
+    function update() {
+      content.textContent = "";
+      const figure2 = FIGURES[character];
+      const profile = el(content, "div", "", "office-profile");
+      const bio = el(profile, "div");
+      portrait(bio, figure2);
+      el(bio, "h3", figure2.name);
+      el(bio, "p", figure2.note);
+      el(bio, "small", `MISS ${figure2.miss} % \xB7 CRITICAL ${figure2.critical} % \xB7 Abwehrfehler ${figure2.fail} %`);
+      radar(profile, figure2);
+      el(content, "h3", "Spezialattacke");
+      specialChoices(content, figure2, special2, (index) => {
+        special2 = index;
+        update();
+      });
+      const itemLabel = el(content, "label", "Startgegenstand ", "office-select");
+      const itemSelect = el(itemLabel, "select");
+      for (const id of step.items) el(itemSelect, "option", ITEMS[id].name).value = id;
+      itemSelect.value = item;
+      itemSelect.addEventListener("change", () => {
+        item = itemSelect.value;
+        description.textContent = ITEMS[item].description;
+      });
+      const description = el(content, "p", ITEMS[item].description, "office-muted");
+      button(content, "Durchlauf starten", () => {
+        cue();
+        advance({ character, item, special: special2 });
+      }, { primary: true });
+    }
+    select.addEventListener("change", () => {
+      character = select.value;
+      special2 = 0;
+      update();
+    });
+    update();
+  }
+  function arena(parent, step, room) {
+    const scene = el(parent, "div", "", `office-arena ${step.season === "Winter" ? "office-winter" : "office-summer"}`);
+    const path = paths[room];
+    if (path) scene.style.setProperty("--room", `url("./grafik/raeume/${path}.jpg")`);
+    return scene;
+  }
+  function fighter(parent, state) {
+    const figure2 = FIGURES[state.id];
+    const card = el(parent, "div", "", "office-fighter");
+    portrait(card, figure2);
+    el(card, "strong", figure2.name);
+    el(card, "small", `${state.hp}/${state.maxHP} LP \xB7 Fokus ${state.focus}/${MAX_FOCUS}`);
+    const meter = el(card, "meter");
+    meter.max = state.maxHP;
+    meter.value = state.hp;
+    meter.setAttribute("aria-label", `Lebenspunkte von ${figure2.name}`);
+    if (state.cartons) {
+      const stack = el(card, "div", "", "office-cartons");
+      stack.setAttribute("aria-label", `${state.cartons} Kartons`);
+      for (let index = 0; index < state.cartons; index++) el(stack, "i");
+    }
+  }
+  function outcome(strike2) {
+    if (strike2.attackRoll === null) return "";
+    if (strike2.miss) return strike2.focus ? `MISS \xB7 Abwehr +${strike2.focus} Fokus` : "MISS";
+    const tokens = [
+      strike2.critical && "CRITICAL",
+      strike2.parried && "Parade",
+      strike2.guarded && !strike2.parried && "Abwehr",
+      `${strike2.damage} Schaden`,
+      strike2.recoil && `${strike2.recoil} LP R\xFCcksto\xDF`,
+      strike2.focus && `+${strike2.focus} Fokus durch Abwehr`
+    ];
+    return tokens.filter(Boolean).join(" \xB7 ");
+  }
+  function roundReport(parent, step) {
+    for (const note of step.notes) el(parent, "p", note);
+    for (const [name, strike2] of [["Ausgeteilt", step.dealt], ["Eingesteckt", step.received]]) {
+      const text = outcome(strike2);
+      if (text) el(parent, "p", `${name} \xB7 ${text}`);
+    }
+  }
+  function roundScreen(step) {
+    var _a, _b, _c;
+    heading(step, `${step.room} \xB7 Runde ${step.round}`, `Kampf ${step.position}/7`);
+    const scene = arena(panel, step, step.room);
+    const pair = el(scene, "div", "", "office-fighters");
+    fighter(pair, step.player);
+    fighter(pair, step.enemy);
+    const announced = (_b = (_a = step.intent.action.special) == null ? void 0 : _a.name) != null ? _b : labels[step.intent.action.type];
+    const extra = step.intent.item ? ` \xB7 nutzt ${ITEMS[step.intent.item.id].name}` : "";
+    el(panel, "p", `${FIGURES[step.enemy.id].name} k\xFCndigt ${announced} an${extra}.`, "office-intent");
+    el(panel, "p", (_c = { K\u00E4lte: "K\xE4lte \xB7 +6 Prozentpunkte MISS auf beiden Seiten.", Hitze: "Hitze \xB7 \u22121 Abwehrst\xE4rke auf beiden Seiten." }[step.climate]) != null ? _c : "Angenehme Raumtemperatur", "office-muted");
+    for (const note of step.notes) el(panel, "p", note, "office-event");
+    for (const pending of step.player.pending) el(panel, "p", `Pausensnack wirkt in Runde ${pending.round}.`, "office-muted");
+    if (step.previous) {
+      const previous = el(panel, "details", "", "office-last");
+      el(previous, "summary", `Runde ${step.previous.round} \xB7 Ergebnis`);
+      roundReport(previous, step.previous);
+    }
+    if (step.error) el(panel, "p", step.error, "office-event");
+    const consumables = el(panel, "div", "", "office-choices office-inventory");
+    const actions = el(panel, "div", "", "office-actions");
+    let selectedItem;
+    let boost = false;
+    function draw() {
+      consumables.textContent = "";
+      actions.textContent = "";
+      const addItem = (id, index, enabled, title) => {
+        const card = button(
+          consumables,
+          title,
+          () => {
+            selectedItem = selectedItem === index ? void 0 : index;
+            draw();
+          },
+          { pressed: selectedItem === index, disabled: !enabled }
+        );
+        if (id) el(card, "small", ITEMS[id].description);
+      };
+      for (let index = 0; index < INVENTORY_SIZE; index++) {
+        const id = step.player.inventory[index];
+        addItem(id, index, step.options.some((option) => option.index === index), id ? ITEMS[id].name : "Freier Slot");
+      }
+      const gear = step.player.gear;
+      addItem(
+        gear,
+        "gear",
+        step.options.some((option) => option.index === "gear"),
+        gear ? `Ausr\xFCstung \xB7 ${ITEMS[gear].name}` : "Kein Gegenstand ausger\xFCstet"
+      );
+      const preview = roundPreview(step, { item: selectedItem });
+      button(
+        actions,
+        "1 Fokus f\xFCr Angriff oder Abwehr einsetzen",
+        () => {
+          boost = !boost;
+          draw();
+        },
+        { pressed: boost && preview.player.focus > 0, disabled: preview.player.focus < 1 }
+      );
+      for (const type of ["attack", "guard", "special"]) {
+        const action = { type, boost, item: selectedItem };
+        const plan = roundPreview(step, action);
+        const { outgoing, incoming } = plan;
+        const special2 = plan.action.special;
+        const card = button(
+          actions,
+          special2 ? `${special2.name} \xB7 ${special2.cost} Fokus` : labels[type],
+          () => {
+            cue();
+            advance(action);
+          },
+          { primary: type === "attack", disabled: !plan.allowed }
+        );
+        if (special2) el(card, "small", special2.description);
+        if (outgoing.damage) el(card, "small", `${outgoing.damage} Grundschaden \xB7 MISS ${outgoing.miss} % \xB7 CRITICAL ${outgoing.critical} %`);
+        if (type === "guard") el(card, "small", `${outgoing.block} Schutz \xB7 Fehler ${outgoing.fail} % \xB7 Parade ${outgoing.parry} %`);
+        if (incoming.damage) el(card, "small", `Gegner ${incoming.damage} Grundschaden \xB7 MISS ${incoming.miss} % \xB7 CRITICAL ${incoming.critical} %`);
+      }
+    }
+    draw();
+  }
+  function offerCard(parent, label, description, activate, disabled) {
+    const card = button(parent, label, activate, { disabled });
+    el(card, "small", description);
+    return card;
+  }
+  function chooseReplacement(parent, items, item, callback) {
+    if (!item || ITEMS[item].kind || items.length < INVENTORY_SIZE) {
+      callback();
+      return;
+    }
+    const dialog = el(parent, "dialog", "", "office-dialog");
+    el(dialog, "h3", "Inventar voll");
+    el(dialog, "p", `Platz schaffen f\xFCr ${ITEMS[item].name}`);
+    for (const [index, id] of items.entries()) {
+      button(dialog, `${ITEMS[id].name} ersetzen`, () => {
+        dialog.remove();
+        callback(index);
+      });
+    }
+    button(dialog, "Zur\xFCck", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove());
+    dialog.showModal();
+  }
+  function resultScreen(step) {
+    log.push(step.result);
+    logButton.hidden = false;
+    heading(step, step.result.won ? step.finished ? "Feierabend!" : "Kampf gewonnen" : "Ausgeschieden", step.result.room);
+    const scene = arena(panel, step, step.result.room);
+    const defeated = el(scene, "div", "", "office-defeated");
+    const opponent = FIGURES[step.result.id];
+    portrait(defeated, opponent);
+    if (step.result.won) {
+      const dizzy = el(defeated, "span", "\u2726 \u2727 \u2726", "office-dizzy");
+      dizzy.setAttribute("aria-hidden", "true");
+    }
+    el(defeated, "strong", opponent.name);
+    const count = el(panel, "div", `${hours(step.previousHours)} \xDCberstunden`, "office-counter");
+    const summary = el(panel, "p", `${step.result.rounds.length} Runden \xB7 ${step.result.damageTaken} Schaden erlitten \xB7 ${step.player.hp} LP \xFCbrig`);
+    if (step.result.timedOut) el(summary, "small", " \xB7 Das Kampflimit wurde erreicht.");
+    const reasons = el(panel, "ul", "", "office-awards");
+    const choices = el(panel, "div", "", "office-choices office-loot");
+    choices.hidden = true;
+    const after = el(panel, "div", "", "office-after");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let revealed = false;
+    function reveal() {
+      if (revealed) return;
+      revealed = true;
+      clearTimers();
+      skip == null ? void 0 : skip.remove();
+      scene.querySelectorAll(".loot-star").forEach((star) => star.remove());
+      reasons.textContent = "";
+      for (const award of step.awards) el(reasons, "li", `+${hours(award.value)} \xB7 ${award.name}`);
+      count.textContent = `${hours(step.player.hours)} \xDCberstunden`;
+      if (step.awards.length) {
+        el(reasons, "li", `In diesem Kampf verdient \xB7 +${hours(step.player.hours - step.previousHours)}`);
+      }
+      choices.hidden = false;
+      for (const id of step.loot) {
+        const item = ITEMS[id];
+        const suffix = item.rare ? " \xB7 Selten" : item.kind ? " \xB7 Ausr\xFCstung" : "";
+        offerCard(choices, item.name + suffix, item.description, () => chooseReplacement(panel, step.player.inventory, id, (replace) => advance({ item: id, replace })));
+      }
+      button(after, step.finished || !step.result.won ? "Durchlauf ansehen" : "Weitergehen", () => advance({}), { primary: true });
+    }
+    const skip = step.result.won && !reduced ? button(after, "Animation \xFCberspringen", reveal) : void 0;
+    if (!skip) {
+      reveal();
+      return;
+    }
+    let total = step.previousHours;
+    step.awards.forEach((award, index) => later(230 + index * 330, () => {
+      total += award.value;
+      count.textContent = `${hours(total)} \xDCberstunden`;
+      el(reasons, "li", `+${hours(award.value)} \xB7 ${award.name}`);
+      cue();
+    }));
+    later(460 + step.awards.length * 330, () => {
+      for (const side of ["left", "right"]) {
+        const flight = el(scene, "div", "", `loot-star loot-star-${side}`);
+        el(flight, "span", "\u2726");
+        for (let index = 0; index < 6; index++) el(flight, "i", "\u2727").style.setProperty("--particle", index);
+      }
+      later(1120, () => {
+        cue(true);
+        reveal();
+      });
+    });
+  }
+  function routeScreen(step) {
+    heading(step, `Weiter ins ${step.branchName === "IT" ? "IT-B\xFCro" : "Lager"}`);
+    el(panel, "p", `N\xE4chster Kampf \xB7 ${FIGURES[step.next.id].name} \xB7 ${step.next.room}`, "office-intent");
+    let selected = step.player.special;
+    const choices = el(panel, "div");
+    function renderChoices() {
+      choices.textContent = "";
+      specialChoices(choices, FIGURES[step.player.id], selected, (index) => {
+        selected = index;
+        renderChoices();
+      });
+    }
+    renderChoices();
+    button(panel, "Spezialattacke best\xE4tigen", () => advance({ special: selected }), { primary: true });
+  }
+  function pauseScreen(step) {
+    var _a, _b;
+    heading(step, "Pause", `N\xE4chster Kampf \xB7 ${FIGURES[step.next.id].name}`);
+    const scene = arena(panel, step, "K\xFCche");
+    scene.classList.add("office-break");
+    let acceptEvent = false;
+    if (step.event) {
+      el(panel, "h3", step.event.title);
+      const toggle = button(panel, `${step.event.name} \xB7 ${step.event.description}`, () => {
+        acceptEvent = !acceptEvent;
+        toggle.setAttribute("aria-pressed", acceptEvent);
+      }, { pressed: false });
+    }
+    for (const station of new Set(step.offers.map((offer) => offer.station))) {
+      el(panel, "h3", station);
+      const row = el(panel, "div", "", "office-choices");
+      for (const [index, offer] of step.offers.entries()) {
+        if (offer.station !== station) continue;
+        const item = ITEMS[offer.item];
+        offerCard(
+          row,
+          `${(_a = item == null ? void 0 : item.name) != null ? _a : offer.name} \xB7 ${hours(offer.price)} Std.`,
+          (_b = item == null ? void 0 : item.description) != null ? _b : offer.description,
+          () => chooseReplacement(panel, step.player.inventory, offer.item, (replace) => advance({ offer: index, replace, acceptEvent })),
+          step.player.hours < offer.price
+        );
+      }
+    }
+    button(panel, "Weiter ohne Einkauf", () => advance({ acceptEvent }), { primary: true });
+  }
+  function showLog() {
+    var _a, _b, _c;
+    const dialog = el(document.body, "dialog", "", "office-dialog");
+    el(dialog, "h2", "Kampfprotokoll");
+    for (const fight2 of log) {
+      const section = el(dialog, "details");
+      el(section, "summary", `${fight2.room} \xB7 ${FIGURES[fight2.id].name} \xB7 ${fight2.won ? "Gewonnen" : "Ausgeschieden"}`);
+      for (const round of fight2.rounds) {
+        const row = el(section, "div", "", "office-log-round");
+        el(row, "strong", `Runde ${round.round} \xB7 ${(_a = labels[round.action]) != null ? _a : round.action}`);
+        roundReport(row, round);
+        for (const [title, odds, hit, defense] of [
+          ["Dein Angriff", round.outgoing, round.dealt, round.received],
+          ["Gegner", round.incoming, round.received, round.dealt]
+        ]) {
+          const detail = el(row, "details");
+          el(detail, "summary", `${title} \xB7 Chancen und W\xFCrfe`);
+          el(detail, "p", `MISS ${odds.miss} % \xB7 CRITICAL ${odds.critical} % \xB7 Angriffswurf ${(_b = hit.attackRoll) != null ? _b : "\u2013"}`);
+          el(detail, "p", `Abwehrfehler ${odds.fail} % \xB7 Parade ${odds.parry} % \xB7 Abwehrwurf ${(_c = defense.defenseRoll) != null ? _c : "\u2013"}`);
+          for (const [kind, influences] of Object.entries(odds.influences)) {
+            if (influences.length) el(detail, "p", `${{ miss: "MISS", critical: "CRITICAL", parry: "Parade" }[kind]} \xB7 ${influences.map(([value, name]) => `${name} ${value > 0 ? "+" : ""}${value}`).join(", ")}`);
+          }
         }
       }
-      if (!("noModule" in game)) {
-        showFailure();
-        return;
+    }
+    button(dialog, "Schlie\xDFen", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove());
+    dialog.showModal();
+  }
+  function finished(run) {
+    heading(run.summary, run.summary.won ? "Feierabend!" : "Durchlauf beendet");
+    el(panel, "p", `${FIGURES[run.start.character].name} \xB7 ${run.fights.filter((entry) => entry.won).length}/7 Siege`);
+    el(panel, "p", `${run.summary.remainingHP} LP \xB7 ${hours(run.summary.hours)} \xDCberstunden \xB7 Seed ${run.seed}`);
+    button(panel, "Neuer Zufallsdurchlauf", () => start(randomSeed()), { primary: true });
+    button(panel, "Gleichen Seed wiederholen", () => start(run.seed));
+  }
+  var screens = { setup, round: roundScreen, route: routeScreen, pause: pauseScreen, result: resultScreen };
+  function advance(action) {
+    clearTimers();
+    screen = game.next(action);
+    panel.textContent = "";
+    (screen.done ? finished : screens[screen.value.type])(screen.value);
+  }
+  var randomSeed = () => Math.floor(Math.random() * 4294967296);
+  function start(seed2) {
+    game = playOffice(seed2);
+    log = [];
+    logButton.hidden = true;
+    seedInput.value = seed2;
+    document.querySelector(".run-settings").open = false;
+    advance();
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set("seed", seed2);
+      history.replaceState(null, "", url.href);
+    } catch {
+    }
+  }
+  document.querySelector("#new-game").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (/^\d+$/.test(seedInput.value) && Number(seedInput.value) <= 4294967295) start(Number(seedInput.value));
+  });
+  document.querySelector("#random-game").addEventListener("click", () => start(randomSeed()));
+  logButton.addEventListener("click", showLog);
+  panel.classList.add("office");
+  var seed = new URLSearchParams(location.search).get("seed");
+  start(seed && /^\d+$/.test(seed) && Number(seed) <= 4294967295 ? Number(seed) : randomSeed());
+})();
+
+      } catch (error) {
+        status.textContent = "Spielstart fehlgeschlagen: " + error.name + " (" + error.message + ")";
+        console.error(error);
       }
-      var classic = new URLSearchParams(location.search).has("klassisch");
-      game.type = "module";
-      game.src = classic ? "./spiel.mjs" : "./bueroweg-ui.mjs?v=2";
-      game.addEventListener("error", showFailure);
-      game.addEventListener("load", showFailure);
-      document.body.appendChild(game);
     }());
   </script>
 </body>
