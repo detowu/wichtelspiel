@@ -11,6 +11,7 @@ const paths = {
   Hardware: "hardware", Küche: "kueche",
 };
 const labels = { attack: "Angriff", guard: "Abwehr", special: "Spezialattacke" };
+const groupCodes = { it: "IT", project: "PL", art: "ART" };
 const hours = tenths => (tenths / 10).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 let game;
 let screen;
@@ -18,11 +19,13 @@ let log = [];
 let currentTimers = [];
 let audio;
 let previewVoice;
+let leaveSetup;
 const voiceIds = {
   katha: "katha", rappl: "dennis-rappl", philip: "philip", viktorib: "viktorib",
   victoria: "victoria", sabrina: "sabrina", dennisG: "dennis-gordt", elke: "elke",
 };
 const jawCuts = { angi: 84, samira: 73, rappl: 72, philip: 71, david: 76, sabrina: 64 };
+const statValue = (value, index) => index >= 3 ? `${value} %` : String(value);
 
 function el(parent, tag, content = "", className) {
   const node = document.createElement(tag);
@@ -94,41 +97,55 @@ function portrait(parent, figure) {
 
 function figureValues(figure) {
   return [
-    ["LP", figure.hp, 55], ["Angriff", figure.attack, 10], ["Abwehr", figure.guard, 9],
-    ["Zuverlässigkeit", 100 - figure.fail, 100, "Sicherheit"], ["Parade", figure.parry, 45, "Parade"],
-    ["Präzision", 100 - figure.miss, 100, "Präzision"], ["Kritisch", figure.critical, 25, "Kritisch"],
+    ["Arbeitswille", figure.hp, 55, "Maximale Lebenspunkte"],
+    ["Durchsetzungsfähigkeit", figure.attack, 10, "Schaden beim Standardangriff"],
+    ["Nervenkostüm", figure.guard, 9, "Abgefangener Schaden beim Abwehren"],
+    ["Zuverlässigkeit", 100 - figure.fail, 100, "Chance auf gelungene Abwehr"],
+    ["Schlagfertigkeit", figure.parry, 45, "Paradechance für extra Schutz und Fokus"],
+    ["Perfektionismus", 100 - figure.miss, 100, "Trefferchance"],
+    ["Aha-Effekt", figure.critical, 25, "Chance auf einen kritischen Treffer (+2 Schaden)"],
   ];
 }
 
 function radar(parent, axes) {
   const svgNS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("viewBox", "0 0 210 180");
+  svg.setAttribute("viewBox", "0 0 290 152");
   svg.setAttribute("aria-hidden", "true");
   parent.append(svg);
-  const point = (index, radius) => [
-    105 + Math.sin(index * 2 * Math.PI / axes.length) * radius,
-    90 - Math.cos(index * 2 * Math.PI / axes.length) * radius,
+  const cx = 145;
+  const cy = 76;
+  const radius = 51;
+  const point = (index, horizontal, vertical = horizontal) => [
+    cx + Math.sin(index * 2 * Math.PI / axes.length) * horizontal,
+    cy - Math.cos(index * 2 * Math.PI / axes.length) * vertical,
   ];
-  function shape(tag, attributes, text = "") {
+  function shape(layer, tag, attributes, text = "") {
     const node = document.createElementNS(svgNS, tag);
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
     node.textContent = text;
-    svg.append(node);
+    layer.append(node);
+    return node;
   }
-  for (const radius of [14, 28, 42, 56]) {
-    shape("circle", { cx: 105, cy: 90, r: radius, class: "radar-grid" });
+  const plot = shape(svg, "g", { class: "radar-plot" });
+  const labels = shape(svg, "g", { class: "radar-labels" });
+  for (const fraction of [.25, .5, .75, 1]) {
+    shape(plot, "circle", { cx, cy, r: radius * fraction, class: "radar-grid" });
   }
-  for (const [index, [name, , , shortName]] of axes.entries()) {
-    const [x, y] = point(index, 56);
-    shape("line", { x1: 105, y1: 90, x2: x, y2: y, class: "radar-grid" });
-    const [labelX, labelY] = point(index, 77);
-    shape("text", { x: labelX, y: labelY + 4, "text-anchor": "middle" }, shortName ?? name);
+  for (const index of axes.keys()) {
+    const [x, y] = point(index, radius);
+    shape(plot, "line", { x1: cx, y1: cy, x2: x, y2: y, class: "radar-grid" });
   }
-  shape("polygon", {
-    points: axes.map(([, value, maximum], index) => point(index, 56 * value / maximum).join(",")).join(" "),
+  shape(plot, "polygon", {
+    points: axes.map(([, value, maximum], index) => point(index, radius * value / maximum).join(",")).join(" "),
     class: "radar-shape",
   });
+  for (const [index, [name, value]] of axes.entries()) {
+    const [x, y] = point(index, index === 3 || index === 4 ? 128 : 94, 60);
+    const labelClass = name.length > 18 ? "radar-label radar-label-long" : "radar-label";
+    shape(labels, "text", { x, y, "text-anchor": "middle", class: labelClass }, name);
+    shape(labels, "text", { x, y: y + 14, "text-anchor": "middle", class: "radar-value" }, statValue(value, index));
+  }
 }
 
 function stopPreviewVoice() {
@@ -166,32 +183,180 @@ function specialChoices(parent, figure, value, onSelect) {
 }
 
 function setup(step) {
-  heading(step, "Figur und Ausrüstung wählen");
   let position = 0;
   let swipe;
+  let dragged = false;
+  let moving = false;
+  let cards;
   let sprite;
   let voiceId;
   let item = step.items[0];
   let special = 0;
-  const profile = el(panel, "section", "", "office-profile");
+  let radarInFront = false;
+  let notePopup;
+  let noteMotion;
+  let noteClosing = false;
+  let specialsOpen = false;
+  let travel = 0;
+  const deck = el(panel, "div", "", "office-deck");
+  const track = el(deck, "div", "", "office-deck-track");
+  const picker = el(track, "section", "", "office-picker office-deck-card");
+  const profile = el(picker, "section", "", "office-profile");
   profile.setAttribute("aria-label", "Spielfigur wählen");
-  const carousel = el(profile, "div", "", "character-carousel");
-  const previous = button(carousel, "‹", () => change(-1), { disabled: step.figures.length < 2 });
-  previous.setAttribute("aria-label", "Vorherige Spielfigur");
-  const stage = el(carousel, "div", "", "character-preview");
-  const next = button(carousel, "›", () => change(1), { disabled: step.figures.length < 2 });
-  next.setAttribute("aria-label", "Nächste Spielfigur");
-  const quote = el(carousel, "p", "", "speech-bubble");
-  const name = el(profile, "h3", "", "office-figure-name");
+  const identity = el(profile, "div", "", "office-figure-header");
+  const name = el(identity, "h3", "", "office-figure-name");
   name.setAttribute("aria-live", "polite");
-  const replay = button(profile, "Signatursatz abspielen", speak);
-  replay.classList.add("office-replay");
-  const note = el(profile, "p", "", "office-muted");
-  const values = el(profile, "div", "", "office-values");
-  const loadout = el(panel, "section");
-  el(loadout, "h3", "Spezialattacke");
-  el(loadout, "p", "Die Effekte gelten beim Einsatz der Attacke.", "office-muted");
-  const choices = el(loadout, "div");
+  const group = el(identity, "p", "", "office-figure-group office-group-label");
+  const preview = el(profile, "div", "", "office-preview-frame");
+  preview.setAttribute("role", "group");
+  preview.setAttribute("aria-label", `Figurenvorschau · ${step.season}`);
+  const winter = step.season === "Winter";
+  const stage = el(preview, "div", "", `character-preview office-stage ${winter ? "office-preview-snow" : "office-preview-sun"}`);
+  const weatherMark = el(stage, "span", winter ? "❄︎" : "", "office-weather-mark");
+  if (!winter) weatherMark.classList.add("office-weather-temperature");
+  weatherMark.setAttribute("aria-hidden", "true");
+  const navigation = el(stage, "div", "", "office-figure-navigation");
+  const previous = button(navigation, "‹", () => change(-1), { disabled: step.figures.length < 2 });
+  previous.setAttribute("aria-label", "Vorherige Spielfigur");
+  const next = button(navigation, "›", () => change(1), { disabled: step.figures.length < 2 });
+  next.setAttribute("aria-label", "Nächste Spielfigur");
+  const quote = el(preview, "p", "", "speech-bubble");
+  const noteBox = el(profile, "div", "", "office-note-box");
+  const noteToggle = button(noteBox, "", openNote);
+  noteToggle.className = "office-note-toggle";
+  noteToggle.setAttribute("aria-haspopup", "dialog");
+  noteToggle.setAttribute("aria-expanded", "false");
+  const noteWindow = el(noteToggle, "span", "", "office-note-window");
+  const note = el(noteWindow, "span", "", "office-note-text");
+  const noteArrow = el(noteToggle, "span", "⌄", "office-note-arrow");
+  noteArrow.setAttribute("aria-hidden", "true");
+  const values = button(profile, "", swapStatLayers);
+  values.className = "office-values";
+  values.setAttribute("aria-label", "Figurenwerte: Radar anzeigen");
+  const summary = el(profile, "span");
+  summary.id = "office-stat-summary";
+  summary.hidden = true;
+  values.setAttribute("aria-describedby", summary.id);
+  const plot = el(values, "span", "", "office-stat-plot");
+  const list = el(plot, "span", "", "office-stat-list");
+  list.setAttribute("aria-hidden", "true");
+  const stats = figureValues(FIGURES[figureAt(0)]).map(([label, , , description]) => {
+    const row = el(list, "span", "", "office-stat-row");
+    const caption = el(row, "span", "", "office-stat-label");
+    el(caption, "span", label);
+    el(caption, "span", description, "office-stat-description");
+    const number = el(caption, "strong");
+    const track = el(row, "span", "", "office-stat-track");
+    track.setAttribute("aria-hidden", "true");
+    return { number, fill: el(track, "span") };
+  });
+  const chart = el(plot, "span", "", "office-radar-layer");
+  const back = button(picker, "↓ Zurück zur Figur", () => snapDeck(false));
+  back.className = "office-deck-back";
+  const loadout = el(track, "section", "", "office-specials-page office-deck-card");
+  const forward = button(loadout, "", () => snapDeck(true));
+  forward.className = "office-specials-teaser";
+  el(forward, "span", "Spezialattacken", "office-specials-teaser-title");
+  el(forward, "span", "↑", "office-specials-teaser-arrow").setAttribute("aria-hidden", "true");
+  const specialsHeading = el(loadout, "h2", "Spezialattacken", "office-heading");
+  specialsHeading.tabIndex = -1;
+  const loadoutContent = el(loadout, "div", "", "office-loadout");
+  const choices = el(loadoutContent, "div");
+
+  function swapStatLayers() {
+    radarInFront = !radarInFront;
+    values.setAttribute("aria-label", radarInFront ? "Figurenwerte: Balken anzeigen" : "Figurenwerte: Radar anzeigen");
+    values.classList.toggle("office-radar-front", radarInFront);
+  }
+
+  function renderStatRadar(axes) {
+    chart.textContent = "";
+    radar(chart, axes);
+  }
+
+  function deckPosition() {
+    const transform = getComputedStyle(track).transform;
+    return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+  }
+
+  function positionDeck(offset, duration = 0) {
+    track.style.transitionDuration = `${duration}ms`;
+    track.style.transform = `translateY(${offset}px)`;
+  }
+
+  function snapDeck(open, velocity = 0) {
+    const target = open ? -travel : 0;
+    const distance = Math.abs(target - deckPosition());
+    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 0 : Math.min(480, Math.max(230, distance / Math.max(0.85, Math.abs(velocity))));
+    positionDeck(target, duration);
+    if (specialsOpen === open) return;
+    specialsOpen = open;
+    if (open) stopPreviewVoice();
+    deck.classList.toggle("office-deck-specials", open);
+    (open ? specialsHeading : forward).focus({ preventScroll: true });
+    updateDeckAccess();
+  }
+
+  function updateDeckAccess() {
+    profile.inert = specialsOpen;
+    loadoutContent.inert = !specialsOpen;
+    back.hidden = !specialsOpen;
+    forward.tabIndex = specialsOpen ? -1 : 0;
+    forward.setAttribute("aria-expanded", specialsOpen);
+  }
+
+  function openNote() {
+    if (notePopup) return;
+    const figure = FIGURES[figureAt(0)];
+    const source = noteToggle.getBoundingClientRect();
+    notePopup = el(document.body, "dialog", "", "office-note-popup");
+    notePopup.setAttribute("aria-label", `Figureninfo zu ${figure.name}`);
+    const card = button(notePopup, "", closeNote);
+    card.className = "office-note-popup-card";
+    card.setAttribute("aria-label", "Figureninfo schließen");
+    const details = el(card, "span", figure.note, "office-note-popup-text");
+    details.id = "office-note-description";
+    card.setAttribute("aria-describedby", details.id);
+    const title = el(card, "strong", figure.name, "office-note-popup-name");
+    card.prepend(title);
+    el(card, "span", "×", "office-note-popup-close").setAttribute("aria-hidden", "true");
+    notePopup.addEventListener("cancel", event => { event.preventDefault(); closeNote(); });
+    notePopup.addEventListener("click", event => { if (event.target === notePopup) closeNote(); });
+    notePopup.showModal();
+    noteToggle.setAttribute("aria-expanded", "true");
+    noteToggle.classList.add("office-note-away");
+
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const target = notePopup.getBoundingClientRect();
+    const x = source.left + source.width / 2 - target.left - target.width / 2;
+    const y = source.top + source.height / 2 - target.top - target.height / 2;
+    noteMotion = notePopup.animate([
+      { transform: `translate(${x}px, ${y}px) scale(${source.width / target.width}, ${source.height / target.height})` },
+      { transform: "none" },
+    ], { duration: 285, easing: "cubic-bezier(.22, .75, .28, 1)", fill: "both" });
+  }
+
+  function closeNote() {
+    if (!notePopup || noteClosing) return;
+    noteClosing = true;
+    if (noteMotion) {
+      noteMotion.onfinish = removeNote;
+      noteMotion.reverse();
+    } else removeNote();
+  }
+
+  function removeNote() {
+    if (!notePopup) return;
+    noteMotion?.cancel();
+    noteMotion = undefined;
+    noteToggle.classList.remove("office-note-away");
+    noteToggle.setAttribute("aria-expanded", "false");
+    notePopup.close();
+    notePopup.remove();
+    notePopup = undefined;
+    noteClosing = false;
+  }
 
   function speak() {
     stopPreviewVoice();
@@ -208,70 +373,211 @@ function setup(step) {
   }
 
   function showFigure() {
-    const character = step.figures[position];
+    const character = figureAt(0);
     const figure = FIGURES[character];
     voiceId = voiceIds[character] ?? figure.portrait;
-    stage.textContent = "";
-    sprite = previewSprite(stage, figure, character);
+    stage.querySelectorAll(".office-preview-card").forEach(card => card.remove());
+    cards = [-1, 0, 1].map(offset => {
+      const id = figureAt(offset);
+      const neighbor = FIGURES[id];
+      const card = offset ? el(stage, "div") : button(stage, "", speak);
+      card.className = "office-preview-card";
+      if (offset) card.setAttribute("aria-hidden", "true");
+      else card.setAttribute("aria-label", `Signatursatz von ${figure.name} abspielen`);
+      const puppet = previewSprite(card, neighbor, id);
+      if (!offset) sprite = puppet;
+      return card;
+    });
+    placeCards(0);
     quote.textContent = `„${figurenstimmen[voiceId]}“`;
-    name.textContent = `${figure.name} · ${GROUPS[figure.group]}`;
+    name.textContent = "";
+    el(name, "span", figure.name);
+    specialsHeading.setAttribute("aria-label", `Spezialattacken von ${figure.name}`);
+    showGroup(picker, group, figure);
     note.textContent = figure.note;
-    values.textContent = "";
-    const list = el(values, "div", "", "office-stat-list");
+    noteToggle.setAttribute("aria-label", `Figureninfo zu ${figure.name} öffnen`);
     const axes = figureValues(figure);
-    for (const [index, [label, value, max]] of axes.entries()) {
-      const row = el(list, "div");
-      const caption = el(row, "div", "", "office-stat-label");
-      el(caption, "span", label);
-      el(caption, "strong", index >= 3 ? `${value} %` : value);
-      const bar = el(row, "meter");
-      bar.max = max;
-      bar.value = value;
-      bar.setAttribute("aria-hidden", "true");
-    }
-    radar(values, axes);
+    summary.textContent = axes.map(([label, value, , description], index) =>
+      `${label}: ${statValue(value, index)}, ${description}.`).join(" ");
+    axes.forEach(([, value, max], index) => {
+      const { number, fill } = stats[index];
+      number.textContent = statValue(value, index);
+      fill.style.transform = `scaleX(${value / max})`;
+    });
+    renderStatRadar(axes);
     choices.textContent = "";
     specialChoices(choices, figure, special, index => {
       special = index;
       Array.from(choices.querySelectorAll("button")).forEach((card, i) => card.setAttribute("aria-pressed", i === index));
     });
+    updateDeckOverflow();
     speak();
   }
 
-  function change(direction) {
-    if (step.figures.length < 2) return;
-    position = (position + direction + step.figures.length) % step.figures.length;
-    special = 0;
-    showFigure();
+  function figureAt(offset) {
+    return step.figures[(position + offset + step.figures.length) % step.figures.length];
   }
 
-  carousel.addEventListener("keydown", event => {
+  function placeCards(progress) {
+    cards.forEach((card, index) => {
+      const offset = index - 1 + progress;
+      const distance = Math.min(1, Math.abs(offset));
+      card.style.transform = `translateX(-50%) translateX(${offset * stage.clientWidth * .36}px) scale(${1 - distance * .25})`;
+      card.style.opacity = 1 - distance * .58;
+    });
+  }
+
+  function change(direction) {
+    if (step.figures.length < 2 || moving) return;
+    function finish() {
+      position = (position + direction + step.figures.length) % step.figures.length;
+      special = 0;
+      moving = false;
+      stage.classList.remove("office-sliding");
+      showFigure();
+    }
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finish();
+      return;
+    }
+    moving = true;
+    stage.classList.add("office-sliding");
+    placeCards(-direction);
+    later(180, finish);
+  }
+
+  function keydown(event) {
+    if (notePopup) {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+        event.preventDefault();
+        closeNote();
+      }
+      return;
+    }
+    if (specialsOpen) return;
     if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input, select, textarea, [contenteditable]")) return;
     event.preventDefault();
     change(event.key === "ArrowLeft" ? -1 : 1);
-  });
-  stage.addEventListener("pointerdown", event => {
+  }
+  function pointerdown(event) {
+    dragged = false;
     if (!event.isPrimary || event.pointerType !== "touch") return;
-    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    stage.setPointerCapture(event.pointerId);
-  });
-  stage.addEventListener("pointerup", event => {
+    if (notePopup || moving || event.target.closest("input, select, textarea")) return;
+    stage.classList.remove("office-sliding");
+    swipe = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      lastY: event.clientY, lastTime: event.timeStamp, velocity: 0,
+      onStats: !specialsOpen && values.contains(event.target),
+    };
+  }
+  function pointermove(event) {
     if (swipe?.id !== event.pointerId) return;
     const x = event.clientX - swipe.x;
     const y = event.clientY - swipe.y;
+    if (!swipe.axis && Math.max(Math.abs(x), Math.abs(y)) < 10) return;
+    if (!swipe.axis) {
+      swipe.axis = Math.abs(x) > Math.abs(y) ? "horizontal" : "vertical";
+      if (swipe.axis === "vertical") swipe.start = deckPosition();
+    }
+    dragged = true;
+    if (swipe.axis === "vertical") {
+      const elapsed = Math.max(8, event.timeStamp - swipe.lastTime);
+      swipe.velocity = (event.clientY - swipe.lastY) / elapsed;
+      swipe.lastY = event.clientY;
+      swipe.lastTime = event.timeStamp;
+      const offset = swipe.start + y;
+      const bounded = Math.max(-travel, Math.min(0, offset));
+      positionDeck(bounded + Math.max(-24, Math.min(24, (offset - bounded) * .28)));
+      return;
+    }
+    if (specialsOpen) return;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (swipe.onStats) {
+        values.classList.add("office-stats-dragging");
+        values.style.setProperty("--stat-drag", `${Math.max(-24, Math.min(24, x * .26))}px`);
+      } else {
+        placeCards(Math.max(-1, Math.min(1, x / Math.max(1, stage.clientWidth * .36))));
+      }
+    }
+  }
+  function pointerup(event) {
+    if (swipe?.id !== event.pointerId) return;
+    const x = event.clientX - swipe.x;
+    const y = event.clientY - swipe.y;
+    if (swipe.axis === "vertical") {
+      const velocity = event.timeStamp - swipe.lastTime < 85 ? Math.max(-2.6, Math.min(2.6, swipe.velocity)) : 0;
+      const towardNext = specialsOpen ? y : -y;
+      const projected = towardNext + (specialsOpen ? velocity : -velocity) * 145;
+      const switchCard = towardNext >= 24 && projected >= travel * .31;
+      swipe = undefined;
+      snapDeck(switchCard ? !specialsOpen : specialsOpen, velocity);
+      return;
+    }
+    const onStats = swipe.onStats;
     swipe = undefined;
-    if (Math.abs(x) >= 34 && Math.abs(x) > Math.abs(y)) change(x > 0 ? -1 : 1);
-  });
-  stage.addEventListener("pointercancel", () => { swipe = undefined; });
-  replay.disabled = !sound.checked;
-  const itemLabel = el(loadout, "label", "Startgegenstand ", "office-select");
+    if (!specialsOpen && Math.abs(x) >= 34 && Math.abs(x) > Math.abs(y)) {
+      dragged = true;
+      if (onStats) {
+        resetStatLayers();
+        swapStatLayers();
+      } else change(x > 0 ? -1 : 1);
+    } else resetCards();
+  }
+  function resetCards() {
+    resetStatLayers();
+    if (swipe?.axis === "vertical") snapDeck(specialsOpen);
+    swipe = undefined;
+    if (moving) return;
+    stage.classList.add("office-sliding");
+    placeCards(0);
+  }
+  function resetStatLayers() {
+    values.classList.remove("office-stats-dragging");
+    values.style.removeProperty("--stat-drag");
+  }
+  function suppressSwipeClick(event) {
+    if (!dragged || !event.detail) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragged = false;
+  }
+  function resize() {
+    if (swipe) return;
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    deck.style.height = `${Math.max(300, Math.floor(height - deck.getBoundingClientRect().top - 12))}px`;
+    travel = loadout.offsetTop - deck.clientHeight + loadout.offsetHeight;
+    positionDeck(specialsOpen ? -travel : 0);
+    updateDeckOverflow();
+    if (!moving) placeCards(0);
+  }
+  function updateDeckOverflow() {
+    for (const card of [profile, loadoutContent]) {
+      card.classList.toggle("office-deck-overflow", card.scrollHeight > card.clientHeight + 1);
+    }
+  }
+  const gestures = { keydown, pointerdown, pointermove, pointerup, pointercancel: resetCards, click: suppressSwipeClick };
+  document.body.classList.add("office-choosing");
+  for (const [type, handler] of Object.entries(gestures)) document.addEventListener(type, handler, true);
+  window.addEventListener("resize", resize);
+  window.visualViewport?.addEventListener("resize", resize);
+  leaveSetup = () => {
+    removeNote();
+    document.body.classList.remove("office-choosing");
+    for (const [type, handler] of Object.entries(gestures)) document.removeEventListener(type, handler, true);
+    window.removeEventListener("resize", resize);
+    window.visualViewport?.removeEventListener("resize", resize);
+  };
+  const itemLabel = el(loadoutContent, "label", "Startgegenstand ", "office-select");
   const itemSelect = el(itemLabel, "select");
   for (const id of step.items) el(itemSelect, "option", ITEMS[id].name).value = id;
   itemSelect.value = item;
   itemSelect.addEventListener("change", () => { item = itemSelect.value; description.textContent = ITEMS[item].description; });
-  const description = el(loadout, "p", ITEMS[item].description, "office-muted");
-  button(loadout, "Durchlauf starten", () => { cue(); advance({ character: step.figures[position], item, special }); }, { primary: true });
+  const description = el(loadoutContent, "p", ITEMS[item].description, "office-muted");
+  button(loadoutContent, "Durchlauf starten", () => { cue(); advance({ character: step.figures[position], item, special }); }, { primary: true });
   showFigure();
+  updateDeckAccess();
+  resize();
 }
 
 function arena(parent, step, room) {
@@ -281,11 +587,21 @@ function arena(parent, step, room) {
   return scene;
 }
 
+function showGroup(card, label, figure) {
+  card.dataset.group = figure.group;
+  const groupName = GROUPS[figure.group];
+  label.title = groupName;
+  label.textContent = "";
+  el(label, "span", groupName, "office-group-name");
+  el(label, "span", groupCodes[figure.group], "office-group-code").setAttribute("aria-hidden", "true");
+}
+
 function fighter(parent, state) {
   const figure = FIGURES[state.id];
   const card = el(parent, "div", "", "office-fighter");
   portrait(card, figure);
   el(card, "strong", figure.name);
+  showGroup(card, el(card, "span", "", "office-group-label"), figure);
   el(card, "small", `${state.hp}/${state.maxHP} LP · Fokus ${state.focus}/${MAX_FOCUS}`);
   const meter = el(card, "meter");
   meter.max = state.maxHP;
@@ -536,6 +852,8 @@ const screens = { setup, round: roundScreen, route: routeScreen, pause: pauseScr
 
 function advance(action) {
   clearTimers();
+  leaveSetup?.();
+  leaveSetup = undefined;
   stopPreviewVoice();
   screen = game.next(action);
   panel.textContent = "";
@@ -567,8 +885,6 @@ document.querySelector("#random-game").addEventListener("click", () => start(ran
 logButton.addEventListener("click", showLog);
 sound.addEventListener("change", () => {
   if (!sound.checked) stopPreviewVoice();
-  const replay = panel.querySelector(".office-replay");
-  if (replay) replay.disabled = !sound.checked;
 });
 panel.classList.add("office");
 const seed = new URLSearchParams(location.search).get("seed");
