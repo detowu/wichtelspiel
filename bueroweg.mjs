@@ -16,6 +16,8 @@ const CLIMATE = {
 const limit = (value, min, max) => Math.min(max, Math.max(min, value));
 const pick = (items, random) => items[Math.floor(random() * items.length)];
 const roll = random => Math.floor(random() * 100);
+const copyState = state => typeof structuredClone === "function" ?
+  structuredClone(state) : JSON.parse(JSON.stringify(state));
 const clock = stage => {
   const minutes = 540 + Math.round(540 * stage / 7);
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -208,8 +210,8 @@ function* fight(state, encounter, context, random) {
     if (round === eventRound) notes.push(randomCombatEvent(player, enemy, random));
     const intent = intentFor(enemy, round, random);
     const snapshot = { type: "round", ...context, ...encounter, position: stage + 1, round, targetRounds,
-      opening: round === 1 ? opening : undefined, player: structuredClone(player), enemy: structuredClone(enemy),
-      intent, options: itemOptions(player, intent.action.special?.lock), notes, previous: rounds.at(-1), time: clock(stage) };
+      opening: round === 1 ? opening : undefined, player: copyState(player), enemy: copyState(enemy),
+      intent, options: itemOptions(player, intent.action.special?.lock), notes, previous: rounds[rounds.length - 1], time: clock(stage) };
     let command = (yield snapshot) ?? {};
     let plan = roundPreview(snapshot, command);
     while (!plan.allowed) {
@@ -329,7 +331,7 @@ export function* playOffice(seed, { recovery = 8 } = {}) {
     const loot = result.won ? lootFor(opponent, random) : [];
     const finished = stage === encounters.length - 1;
     const reward = (yield { type: "result", ...context, result, awards, loot, previousHours, finished,
-      player: structuredClone(state), time: clock(stage + Number(result.won)) }) ?? {};
+      player: copyState(state), time: clock(stage + Number(result.won)) }) ?? {};
     result.awards = awards;
     result.loot = loot;
     result.taken = loot.includes(reward.item) && take(state, reward.item, reward.replace) ? reward.item : null;
@@ -341,13 +343,13 @@ export function* playOffice(seed, { recovery = 8 } = {}) {
     applyHeal(state, recovery);
     const next = encounters[stage + 1];
     if (opponent === "robin") {
-      const change = (yield { type: "route", branch, branchName: BRANCH_NAMES[branch], next, player: structuredClone(state),
+      const change = (yield { type: "route", branch, branchName: BRANCH_NAMES[branch], next, player: copyState(state),
         ...context, time: clock(stage + 1) }) ?? {};
       if ([0, 1, 2].includes(change.special)) state.special = change.special;
     }
     const event = betweenEvent(stage, random);
     const offers = shopOffers(state, stage, random);
-    const purchase = (yield { type: "pause", next, event, offers, player: structuredClone(state), ...context, time: clock(stage + 1) }) ?? {};
+    const purchase = (yield { type: "pause", next, event, offers, player: copyState(state), ...context, time: clock(stage + 1) }) ?? {};
     if (event && purchase.acceptEvent) applyOffer(state, event);
     const offer = offers[purchase.offer];
     if (offer && state.hours >= offer.price && (!offer.item || take(state, offer.item, purchase.replace))) {

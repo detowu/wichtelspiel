@@ -25,13 +25,32 @@
         </details>
       </div>
     </header>
-    <section id="game" class="panel" aria-label="Spiel"></section>
+    <section id="game" class="panel" aria-label="Spiel">
+      <p id="game-start-status" role="status">Spiel wird geladen …</p>
+    </section>
     <noscript>Für das Spiel muss JavaScript aktiviert sein.</noscript>
   </main>
   <script src="./figurenstimmen.js"></script>
-  <script type="module">
-    const classic = new URLSearchParams(location.search).has("klassisch");
-    await import(classic ? "./spiel.mjs" : "./bueroweg-ui.mjs");
+  <script>
+    (function () {
+      var status = document.getElementById("game-start-status");
+      var game = document.createElement("script");
+      function showFailure() {
+        if (status.isConnected) {
+          status.textContent = "Das Spiel konnte nicht geladen werden. Lade die Seite neu oder öffne sie direkt in Safari, Chrome oder Firefox.";
+        }
+      }
+      if (!("noModule" in game)) {
+        showFailure();
+        return;
+      }
+      var classic = new URLSearchParams(location.search).has("klassisch");
+      game.type = "module";
+      game.src = classic ? "./spiel.mjs" : "./bueroweg-ui.mjs?v=2";
+      game.addEventListener("error", showFailure);
+      game.addEventListener("load", showFailure);
+      document.body.appendChild(game);
+    }());
   </script>
 </body>
 </html>

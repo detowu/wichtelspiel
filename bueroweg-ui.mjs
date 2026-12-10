@@ -1,4 +1,4 @@
-import { INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs";
+import { INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs?v=2";
 import { FIGURES, GROUPS, ITEMS } from "./spielwerte.mjs";
 
 const panel = document.querySelector("#game");
@@ -142,7 +142,7 @@ function setup(step) {
   }
   const content = el(panel, "div");
   function update() {
-    content.replaceChildren();
+    content.textContent = "";
     const figure = FIGURES[character];
     const profile = el(content, "div", "", "office-profile");
     const bio = el(profile, "div");
@@ -230,8 +230,8 @@ function roundScreen(step) {
   let selectedItem;
   let boost = false;
   function draw() {
-    consumables.replaceChildren();
-    actions.replaceChildren();
+    consumables.textContent = "";
+    actions.textContent = "";
     const addItem = (id, index, enabled, title) => {
       const card = button(consumables, title, () => { selectedItem = selectedItem === index ? undefined : index; draw(); },
         { pressed: selectedItem === index, disabled: !enabled });
@@ -313,7 +313,7 @@ function resultScreen(step) {
     clearTimers();
     skip?.remove();
     scene.querySelectorAll(".loot-star").forEach(star => star.remove());
-    reasons.replaceChildren();
+    reasons.textContent = "";
     for (const award of step.awards) el(reasons, "li", `+${hours(award.value)} · ${award.name}`);
     count.textContent = `${hours(step.player.hours)} Überstunden`;
     if (step.awards.length) {
@@ -353,7 +353,7 @@ function routeScreen(step) {
   let selected = step.player.special;
   const choices = el(panel, "div");
   function renderChoices() {
-    choices.replaceChildren();
+    choices.textContent = "";
     specialChoices(choices, FIGURES[step.player.id], selected, index => { selected = index; renderChoices(); });
   }
   renderChoices();
@@ -428,21 +428,25 @@ const screens = { setup, round: roundScreen, route: routeScreen, pause: pauseScr
 function advance(action) {
   clearTimers();
   screen = game.next(action);
-  panel.replaceChildren();
+  panel.textContent = "";
   (screen.done ? finished : screens[screen.value.type])(screen.value);
 }
 
-const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+const randomSeed = () => Math.floor(Math.random() * 0x100000000);
 function start(seed) {
   game = playOffice(seed);
   log = [];
   logButton.hidden = true;
   seedInput.value = seed;
-  const url = new URL(location.href);
-  url.searchParams.set("seed", seed);
-  history.replaceState(null, "", url);
   document.querySelector(".run-settings").open = false;
   advance();
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set("seed", seed);
+    history.replaceState(null, "", url.href);
+  } catch {
+    // Manche eingebetteten Browser erlauben keine Änderung der Adresszeile.
+  }
 }
 
 document.querySelector("#new-game").addEventListener("submit", event => {
