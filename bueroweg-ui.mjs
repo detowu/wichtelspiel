@@ -107,28 +107,51 @@ function portrait(parent, figure) {
 
 function figureValues(figure) {
   return [
-    ["hp", "Arbeitswille", figure.hp, 55, "Maximale Lebenspunkte"],
+    ["hp", "Arbeitswille", figure.hp, 100, "Maximale Lebenspunkte"],
     ["attack", "Durchsetzungsfähigkeit", figure.attack, 10, "Schaden beim Standardangriff"],
-    ["guard", "Nervenkostüm", figure.guard, 9, "Abgefangener Schaden beim Abwehren"],
+    ["guard", "Nervenkostüm", figure.guard, 10, "Abgefangener Schaden beim Abwehren"],
     ["reliability", "Zuverlässigkeit", 100 - figure.fail, 100, "Chance auf gelungene Abwehr"],
-    ["parry", "Schlagfertigkeit", figure.parry, 45, "Paradechance für extra Schutz und Fokus"],
+    ["parry", "Aufmerksamkeit", figure.parry, 45, "Paradechance für extra Schutz und Fokus"],
     ["accuracy", "Perfektionismus", 100 - figure.miss, 100, "Trefferchance"],
-    ["critical", "Aha-Effekt", figure.critical, 25, `Krit-Chance · +${CRITICAL_DAMAGE_BONUS} % Schaden`],
-  ].map(([id, label, value, max, description]) => ({ label, value, max, description, ...STAT_BADGES[id] }));
+    ["critical", "Volltreffer", figure.critical, 25, `Krit-Chance · +${CRITICAL_DAMAGE_BONUS} % Schaden`],
+  ].map(([id, label, value, max, description], index) => ({
+    label, value, max, description, scale: index < 3 ? max : null, ...STAT_BADGES[id],
+  }));
 }
 
 function radar(parent, axes) {
   const svgNS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("viewBox", "0 0 290 152");
+  svg.setAttribute("viewBox", "0 0 320 276");
   svg.setAttribute("aria-hidden", "true");
   parent.append(svg);
-  const cx = 145;
-  const cy = 76;
-  const radius = 51;
-  const point = (index, horizontal, vertical = horizontal) => [
-    cx + Math.sin(index * 2 * Math.PI / axes.length) * horizontal,
-    cy - Math.cos(index * 2 * Math.PI / axes.length) * vertical,
+  const cx = 160;
+  const cy = 138;
+  const radius = 54;
+  const outerGap = 15;
+  const outerHeight = 66;
+  const middleHeight = 54;
+  const tagWidth = 42;
+  const tagHeight = 18;
+  const outerWidth = 96;
+  const leftEdge = 6;
+  const rightEdge = 2 * cx - leftEdge;
+  const top = cy - radius - outerGap - outerHeight;
+  const middle = cy - middleHeight / 2;
+  const bottom = cy + radius + outerGap;
+  const bottomInset = 18;
+  const calloutBoxes = [
+    { x: 110, y: top, w: 100, h: outerHeight, edge: "bottom" },
+    { x: rightEdge - outerWidth, y: top, w: outerWidth, h: outerHeight, edge: "bottom" },
+    { x: rightEdge - 94, y: middle, w: 94, h: middleHeight, edge: "left" },
+    { x: rightEdge - outerWidth - bottomInset, y: bottom, w: outerWidth, h: outerHeight, edge: "top" },
+    { x: leftEdge + bottomInset, y: bottom, w: outerWidth, h: outerHeight, edge: "top" },
+    { x: leftEdge, y: middle, w: 94, h: middleHeight, edge: "right" },
+    { x: leftEdge, y: top, w: outerWidth, h: outerHeight, edge: "bottom" },
+  ];
+  const point = (index, distance) => [
+    cx + Math.sin(index * 2 * Math.PI / axes.length) * distance,
+    cy - Math.cos(index * 2 * Math.PI / axes.length) * distance,
   ];
   function shape(layer, tag, attributes, text = "") {
     const node = document.createElementNS(svgNS, tag);
@@ -150,12 +173,32 @@ function radar(parent, axes) {
     points: axes.map(({ value, max }, index) => point(index, radius * value / max).join(",")).join(" "),
     class: "radar-shape",
   });
-  for (const [index, { label, value, code, color }] of axes.entries()) {
-    const [x, y] = point(index, index === 3 || index === 4 ? 128 : 94, 60);
-    const labelClass = label.length > 18 ? "radar-label radar-label-long" : "radar-label";
-    shape(labels, "text", { x, y, "text-anchor": "middle", class: labelClass }, label);
-    shape(labels, "text", { x, y: y + 14, "text-anchor": "middle", class: "radar-value", style: `fill:${color}` },
-      `${code} · ${statValue(value, index)}`);
+  for (const [index, { label, value, scale, code, color }] of axes.entries()) {
+    const [axisX, axisY] = point(index, radius);
+    const { x, y, w, h, edge } = calloutBoxes[index];
+    const textX = x + w / 2;
+    const edgeX = edge === "left" ? x : edge === "right" ? x + w : textX;
+    const edgeY = edge === "top" ? y : edge === "bottom" ? y + h : y + h / 2;
+    const callout = shape(labels, "g", { class: "radar-callout", style: `--radar-color:${color}` });
+    shape(callout, "line", { x1: axisX, y1: axisY, x2: edgeX, y2: edgeY });
+    shape(callout, "circle", { cx: axisX, cy: axisY, r: 2 });
+    shape(callout, "rect", { x, y, width: w, height: h, rx: 5, class: "radar-card" });
+    shape(callout, "path", {
+      d: `M ${x} ${y + 5} a 5 5 0 0 1 5 -5 h ${tagWidth - 5} v ${tagHeight - 4} q 0 4 -4 4 H ${x} Z`,
+      class: "radar-code-tag",
+    });
+    const headerY = y + 14;
+    shape(callout, "text", { x: x + tagWidth / 2, y: headerY, "text-anchor": "middle", class: "radar-code" }, code);
+    const reading = shape(callout, "text", { x: x + w - 6, y: headerY, "text-anchor": "end", class: "radar-value" },
+      statValue(value, index));
+    if (scale) shape(reading, "tspan", { class: "office-stat-scale" }, ` / ${scale}`);
+    const twoLines = label === "Durchsetzungsfähigkeit";
+    const titleY = y + (twoLines ? 36 : h === middleHeight ? 40 : 44);
+    const title = shape(callout, "text", { x: textX, y: titleY, "text-anchor": "middle", class: "radar-label" });
+    if (twoLines) {
+      shape(title, "tspan", {}, "Durchsetzungs-");
+      shape(title, "tspan", { x: textX, dy: 12 }, "fähigkeit");
+    } else title.textContent = label;
   }
 }
 
@@ -262,8 +305,10 @@ function setup(step) {
     el(caption, "span", description, "office-stat-description");
     const rail = el(row, "span", "", "office-stat-rail");
     const track = el(rail, "span", "", "office-stat-track");
-    const number = el(rail, "strong", "", "office-stat-value");
-    return { number, fill: el(track, "span") };
+    const reading = el(rail, "span", "", "office-stat-value");
+    const number = el(reading, "strong");
+    const denominator = el(reading, "span", "", "office-stat-scale");
+    return { number, denominator, fill: el(track, "span") };
   });
   const chart = el(plot, "span", "", "office-radar-layer");
   const back = button(picker, "↓ Zurück zur Figur", () => snapDeck(0));
@@ -370,6 +415,7 @@ function setup(step) {
     card.className = "office-note-popup-card";
     card.setAttribute("aria-label", "Figureninfo schließen");
     const details = el(card, "span", text, "office-note-popup-text");
+    if (trigger === noteToggle) details.classList.add("office-note-text");
     details.id = "office-note-description";
     card.setAttribute("aria-describedby", details.id);
     const title = el(card, "strong", name, "office-note-popup-name");
@@ -466,11 +512,12 @@ function setup(step) {
     note.textContent = figure.note;
     noteToggle.setAttribute("aria-label", `Figureninfo zu ${figure.name} öffnen`);
     const axes = figureValues(figure);
-    summary.textContent = axes.map(({ label, value, description }, index) =>
-      `${label}: ${statValue(value, index)}, ${description}.`).join(" ");
-    axes.forEach(({ value, max }, index) => {
-      const { number, fill } = stats[index];
+    summary.textContent = axes.map(({ label, value, scale, description }, index) =>
+      `${label}: ${statValue(value, index)}${scale ? ` auf einer Skala bis ${scale}` : ""}, ${description}.`).join(" ");
+    axes.forEach(({ value, max, scale }, index) => {
+      const { number, denominator, fill } = stats[index];
       number.textContent = statValue(value, index);
+      denominator.textContent = scale ? ` / ${scale}` : "";
       fill.style.transform = `scaleX(${value / max})`;
     });
     renderStatRadar(axes);
