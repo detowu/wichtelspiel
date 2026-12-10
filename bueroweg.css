@@ -20,9 +20,20 @@
 .office-select { display: block; }
 .office-status { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .8rem; color: var(--office-dim); font-size: .86rem; }
 .office-status time { background: #142a21; color: var(--office-gold); padding: .2rem .55rem; border-radius: .35rem; font: bold .92rem/1.35 ui-monospace, monospace; }
-.office-profile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 1fr); align-items: center; gap: 1rem; padding: 1rem; border: 1px solid var(--office-line); border-radius: .8rem; background: #1c392d; }
-.office-profile svg { width: 100%; max-height: 15rem; overflow: visible; }
-.office-profile svg text { fill: #f9f2df; font-size: 10px; }
+.office-profile { padding: .65rem; border: 1px solid var(--office-line); border-radius: .8rem; background: #1c392d; }
+.office-profile .character-carousel { margin: 0 auto; }
+.office-profile .character-carousel button { min-height: 48px; }
+.office-profile .character-preview { --head-size: 3.75rem; --body-size: 2.65rem; }
+.office-profile .speech-bubble { color: #202c26; }
+.office .office-figure-name { margin-top: .6rem; }
+.office-values { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: .35rem; max-width: 32rem; margin: .6rem auto 0; }
+.office-stat-list { display: grid; gap: .21rem; font-size: .79rem; }
+.office-stat-label { display: flex; justify-content: space-between; gap: .22rem; flex-wrap: wrap; }
+.office-stat-list meter { display: block; width: 100%; height: .45rem; }
+.office-stat-list meter::-webkit-meter-bar { background: #142a21; border: 0; }
+.office-stat-list meter::-webkit-meter-optimum-value { background: #b1db9f; }
+.office-values svg { width: 100%; max-height: 15rem; overflow: visible; }
+.office-values svg text { fill: #f9f2df; font-size: 12px; }
 .office-profile .radar-grid { stroke: #648776; fill: none; }
 .office-profile .radar-shape { fill: #c4df8a66; stroke: #d3ef9a; stroke-width: 2; }
 .office-portrait, .office-initial { width: 4.5rem; height: 4.5rem; object-fit: contain; }
@@ -88,8 +99,6 @@
 .office-log-round { border-bottom: 1px solid #527362; padding: .5rem 0; }
 .office-log-round p { margin: .2rem 0; }
 @media (max-width: 540px) {
-  .office-profile { grid-template-columns: 1fr; gap: .2rem; }
-  .office-profile svg { max-height: 12rem; }
   .office-actions { grid-template-columns: 1fr; }
   .office-cartons { left: 4%; }
 }
