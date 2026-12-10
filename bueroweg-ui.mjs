@@ -169,10 +169,17 @@ function radar(parent, axes) {
     const [x, y] = point(index, radius);
     shape(plot, "line", { x1: cx, y1: cy, x2: x, y2: y, class: "radar-grid" });
   }
-  shape(plot, "polygon", {
-    points: axes.map(({ value, max }, index) => point(index, radius * value / max).join(",")).join(" "),
-    class: "radar-shape",
-  });
+  const polygon = shape(plot, "polygon", { class: "radar-shape" });
+  const readouts = [];
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let ratios = axes.map(({ value, max }) => value / max);
+  let frame;
+
+  function drawPolygon() {
+    polygon.setAttribute("points", ratios.map((ratio, index) => point(index, radius * ratio).join(",")).join(" "));
+  }
+
+  drawPolygon();
   for (const [index, { label, value, scale, code, color }] of axes.entries()) {
     const [axisX, axisY] = point(index, radius);
     const { x, y, w, h, edge } = calloutBoxes[index];
@@ -189,8 +196,8 @@ function radar(parent, axes) {
     });
     const headerY = y + 14;
     shape(callout, "text", { x: x + tagWidth / 2, y: headerY, "text-anchor": "middle", class: "radar-code" }, code);
-    const reading = shape(callout, "text", { x: x + w - 6, y: headerY, "text-anchor": "end", class: "radar-value" },
-      statValue(value, index));
+    const reading = shape(callout, "text", { x: x + w - 6, y: headerY, "text-anchor": "end", class: "radar-value" });
+    readouts.push(shape(reading, "tspan", {}, statValue(value, index)));
     if (scale) shape(reading, "tspan", { class: "office-stat-scale" }, ` / ${scale}`);
     const twoLines = label === "Durchsetzungsfähigkeit";
     const titleY = y + (twoLines ? 36 : h === middleHeight ? 40 : 44);
@@ -200,6 +207,30 @@ function radar(parent, axes) {
       shape(title, "tspan", { x: textX, dy: 12 }, "fähigkeit");
     } else title.textContent = label;
   }
+
+  return function update(nextAxes) {
+    const target = nextAxes.map(({ value, max }) => value / max);
+    nextAxes.forEach(({ value }, index) => {
+      readouts[index].textContent = statValue(value, index);
+    });
+    cancelAnimationFrame(frame);
+    if (reducedMotion.matches || ratios.every((ratio, index) => ratio === target[index])) {
+      ratios = target;
+      drawPolygon();
+      return;
+    }
+
+    const from = ratios;
+    const start = performance.now();
+    function animate(now) {
+      if (!polygon.isConnected) return;
+      const progress = Math.min(1, (now - start) / 260);
+      ratios = progress === 1 ? target : from.map((ratio, index) => ratio + (target[index] - ratio) * progress);
+      drawPolygon();
+      if (progress < 1) frame = requestAnimationFrame(animate);
+    }
+    frame = requestAnimationFrame(animate);
+  };
 }
 
 function stopPreviewVoice() {
@@ -295,7 +326,8 @@ function setup(step) {
   const plot = el(values, "span", "", "office-stat-plot");
   const list = el(plot, "span", "", "office-stat-list");
   list.setAttribute("aria-hidden", "true");
-  const stats = figureValues(FIGURES[figureAt(0)]).map(({ label, description, code, color }) => {
+  const initialAxes = figureValues(FIGURES[figureAt(0)]);
+  const stats = initialAxes.map(({ label, description, code, color }) => {
     const row = el(list, "span", "", "office-stat-row");
     row.style.setProperty("--stat-bar", color);
     const caption = el(row, "span", "", "office-stat-label");
@@ -310,7 +342,7 @@ function setup(step) {
     const denominator = el(reading, "span", "", "office-stat-scale");
     return { number, denominator, fill: el(track, "span") };
   });
-  const chart = el(plot, "span", "", "office-radar-layer");
+  const updateRadar = radar(el(plot, "span", "", "office-radar-layer"), initialAxes);
   const back = button(picker, "↓ Zurück zur Figur", () => snapDeck(0));
   back.className = "office-deck-back";
   const loadout = el(track, "section", "", "office-specials-page office-deck-card");
@@ -356,11 +388,6 @@ function setup(step) {
     radarInFront = !radarInFront;
     values.setAttribute("aria-label", radarInFront ? "Figurenwerte: Balken anzeigen" : "Figurenwerte: Radar anzeigen");
     values.classList.toggle("office-radar-front", radarInFront);
-  }
-
-  function renderStatRadar(axes) {
-    chart.textContent = "";
-    radar(chart, axes);
   }
 
   function deckPosition() {
@@ -520,7 +547,7 @@ function setup(step) {
       denominator.textContent = scale ? ` / ${scale}` : "";
       fill.style.transform = `scaleX(${value / max})`;
     });
-    renderStatRadar(axes);
+    updateRadar(axes);
     choices.textContent = "";
     specialChoices(choices, figure, special, index => {
       special = index;

@@ -145,7 +145,7 @@ function figurenstimmeDatei(id) {
   }
 
   // prototyp/spielwerte.mjs
-  var GROUPS = { it: "ITler", project: "Projektleitung", art: "Artists" };
+  var GROUPS = { it: "IT & Hardware", project: "Projektleitung & Orga", art: "Artists" };
   var STAT_BADGES = {
     hp: { code: "ARB", color: "#b1d992" },
     attack: { code: "DUR", color: "#efa397" },
@@ -238,7 +238,7 @@ function figurenstimmeDatei(id) {
     christoph: placeholder("Christoph", "it", "christoph-marchetti", "power", "Christoph k\xFCmmert sich um Hardware und Inbetriebnahmen. Sein kr\xE4ftiger Standardangriff ist im Spiel eine St\xE4rke, solange er nicht daneben geht. Mit dem Hardware-Test kann er fr\xFCh Schaden machen. Die Inbetriebnahme gibt ihm beim Angriff etwas Ausdauer zur\xFCck.", ["Hardware-Test", "Solides Geh\xE4use", "Inbetriebnahme"]),
     melissa: placeholder("Melissa", "project", "melissa-marie-dannewitz", "support", "Melissa beh\xE4lt Lieferungen, \xDCbergaben und die Reihenfolge der Tickets im Blick. Ihre solide Abwehr hilft ihr, bis zur n\xE4chsten guten Gelegenheit im Kampf durchzuhalten. Paket angekommen ist die Wahl, wenn sie gleichzeitig angreifen und verlorene Lebenspunkte zur\xFCckgewinnen will.", ["Lieferschein", "Doppelt gepr\xFCft", "Paket angekommen"], false),
     sabrina: placeholder("Sabrina", "project", "sabrina-arslantepe", "power", "Sabrina greift schnell ein, wenn im B\xFCro etwas schiefl\xE4uft. Im Kampf bringt sie kr\xE4ftige Standardschl\xE4ge mit, muss sich aber auf gelegentliche Fehlschl\xE4ge einstellen. Kurzer Anruf ist ihre g\xFCnstige Angriffsoption. Rage Mode verbindet einen Treffer mit etwas Heilung.", ["Kurzer Anruf", "Zust\xE4ndigkeit gekl\xE4rt", "Rage Mode"]),
-    leon: placeholder("Leon", "art", "leon-beckmann", "quick", "Leon probiert neue Varianten aus und schaut, welche funktioniert. Als K\xE4mpfer trifft er zuverl\xE4ssig und hat eine gute Chance auf kritische Treffer, h\xE4lt daf\xFCr weniger aus. Variantenvergleich ist n\xFCtzlich, wenn er gleichzeitig angreifen und sich auf die Reaktion des Gegners vorbereiten will.", ["Erster Versuch", "Variantenvergleich", "Trefferquote"]),
+    leon: placeholder("Leon", "it", "leon-beckmann", "quick", "Leon probiert neue Varianten aus und schaut, welche funktioniert. Als K\xE4mpfer trifft er zuverl\xE4ssig und hat eine gute Chance auf kritische Treffer, h\xE4lt daf\xFCr weniger aus. Variantenvergleich ist n\xFCtzlich, wenn er gleichzeitig angreifen und sich auf die Reaktion des Gegners vorbereiten will.", ["Erster Versuch", "Variantenvergleich", "Trefferquote"]),
     dennisG: placeholder("Dennis Gordt", "it", null, "guard", "Dennis schaut lieber zuerst auf den Testlaptop. Im Spiel belohnt sein Profil dieselbe Vorsicht mit einer starken, zuverl\xE4ssigen Abwehr. Die Spezialattacke Test-Laptop gibt ihm Schutz und f\xFCgt dem Gegner zugleich Schaden zu.", ["Testlauf", "Test-Laptop", "Stabiler Build"]),
     michaelM: placeholder("Michael Mack", "project", "michael-mack", "support", "Eine kurze Freigabe kann bei Michael viel in Bewegung setzen. Im Kampf ist er mit solider Abwehr und Heilung auf l\xE4ngere Begegnungen eingestellt. Projekt freigegeben verbindet einen Angriff mit Heilung, wenn die bisherigen Runden schon Kraft gekostet haben.", ["Kurze Freigabe", "Neue Priorit\xE4t", "Projekt freigegeben"]),
     elke: placeholder("Elke", "project", null, "guard", "Elke schafft auch dann Ordnung, wenn gerade viel los ist. Im Spiel h\xE4lt sie einiges aus und kann sich auf ihre Abwehr verlassen. Freie Bahn gibt ihr ein Zeitfenster, in dem sie angreifen und den Gegenschlag abfedern kann.", ["Platz da", "Freie Bahn", "Alles sauber"], false),
@@ -940,10 +940,15 @@ function figurenstimmeDatei(id) {
       const [x, y] = point(index, radius);
       shape(plot, "line", { x1: cx, y1: cy, x2: x, y2: y, class: "radar-grid" });
     }
-    shape(plot, "polygon", {
-      points: axes.map(({ value, max }, index) => point(index, radius * value / max).join(",")).join(" "),
-      class: "radar-shape"
-    });
+    const polygon = shape(plot, "polygon", { class: "radar-shape" });
+    const readouts = [];
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    let ratios = axes.map(({ value, max }) => value / max);
+    let frame;
+    function drawPolygon() {
+      polygon.setAttribute("points", ratios.map((ratio, index) => point(index, radius * ratio).join(",")).join(" "));
+    }
+    drawPolygon();
     for (const [index, { label, value, scale, code, color }] of axes.entries()) {
       const [axisX, axisY] = point(index, radius);
       const { x, y, w, h, edge } = calloutBoxes[index];
@@ -960,12 +965,8 @@ function figurenstimmeDatei(id) {
       });
       const headerY = y + 14;
       shape(callout, "text", { x: x + tagWidth / 2, y: headerY, "text-anchor": "middle", class: "radar-code" }, code);
-      const reading = shape(
-        callout,
-        "text",
-        { x: x + w - 6, y: headerY, "text-anchor": "end", class: "radar-value" },
-        statValue(value, index)
-      );
+      const reading = shape(callout, "text", { x: x + w - 6, y: headerY, "text-anchor": "end", class: "radar-value" });
+      readouts.push(shape(reading, "tspan", {}, statValue(value, index)));
       if (scale) shape(reading, "tspan", { class: "office-stat-scale" }, ` / ${scale}`);
       const twoLines = label === "Durchsetzungsf\xE4higkeit";
       const titleY = y + (twoLines ? 36 : h === middleHeight ? 40 : 44);
@@ -975,6 +976,28 @@ function figurenstimmeDatei(id) {
         shape(title, "tspan", { x: textX, dy: 12 }, "f\xE4higkeit");
       } else title.textContent = label;
     }
+    return function update(nextAxes) {
+      const target = nextAxes.map(({ value, max }) => value / max);
+      nextAxes.forEach(({ value }, index) => {
+        readouts[index].textContent = statValue(value, index);
+      });
+      cancelAnimationFrame(frame);
+      if (reducedMotion.matches || ratios.every((ratio, index) => ratio === target[index])) {
+        ratios = target;
+        drawPolygon();
+        return;
+      }
+      const from = ratios;
+      const start2 = performance.now();
+      function animate(now) {
+        if (!polygon.isConnected) return;
+        const progress = Math.min(1, (now - start2) / 260);
+        ratios = progress === 1 ? target : from.map((ratio, index) => ratio + (target[index] - ratio) * progress);
+        drawPolygon();
+        if (progress < 1) frame = requestAnimationFrame(animate);
+      }
+      frame = requestAnimationFrame(animate);
+    };
   }
   function stopPreviewVoice() {
     previewVoice == null ? void 0 : previewVoice.pause();
@@ -1071,7 +1094,8 @@ function figurenstimmeDatei(id) {
     const plot = el(values, "span", "", "office-stat-plot");
     const list = el(plot, "span", "", "office-stat-list");
     list.setAttribute("aria-hidden", "true");
-    const stats = figureValues(FIGURES[figureAt(0)]).map(({ label, description: description2, code, color }) => {
+    const initialAxes = figureValues(FIGURES[figureAt(0)]);
+    const stats = initialAxes.map(({ label, description: description2, code, color }) => {
       const row = el(list, "span", "", "office-stat-row");
       row.style.setProperty("--stat-bar", color);
       const caption = el(row, "span", "", "office-stat-label");
@@ -1086,7 +1110,7 @@ function figurenstimmeDatei(id) {
       const denominator = el(reading, "span", "", "office-stat-scale");
       return { number, denominator, fill: el(track2, "span") };
     });
-    const chart = el(plot, "span", "", "office-radar-layer");
+    const updateRadar = radar(el(plot, "span", "", "office-radar-layer"), initialAxes);
     const back = button(picker, "\u2193 Zur\xFCck zur Figur", () => snapDeck(0));
     back.className = "office-deck-back";
     const loadout = el(track, "section", "", "office-specials-page office-deck-card");
@@ -1130,10 +1154,6 @@ function figurenstimmeDatei(id) {
       radarInFront = !radarInFront;
       values.setAttribute("aria-label", radarInFront ? "Figurenwerte: Balken anzeigen" : "Figurenwerte: Radar anzeigen");
       values.classList.toggle("office-radar-front", radarInFront);
-    }
-    function renderStatRadar(axes) {
-      chart.textContent = "";
-      radar(chart, axes);
     }
     function deckPosition() {
       const transform = getComputedStyle(track).transform;
@@ -1287,7 +1307,7 @@ function figurenstimmeDatei(id) {
         denominator.textContent = scale ? ` / ${scale}` : "";
         fill.style.transform = `scaleX(${value / max})`;
       });
-      renderStatRadar(axes);
+      updateRadar(axes);
       choices.textContent = "";
       specialChoices(choices, figure2, special2, (index) => {
         special2 = index;
