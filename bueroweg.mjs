@@ -3,6 +3,11 @@ import { BOSSES, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_ITEMS } fro
 
 export const MAX_FOCUS = 5;
 export const INVENTORY_SIZE = 4;
+export const CRITICAL_DAMAGE_BONUS = 30;
+
+export function criticalDamage(damage) {
+  return Math.round(damage * (100 + CRITICAL_DAMAGE_BONUS) / 100);
+}
 const ROOMS = {
   it: ["Raum 1", "Raum 2", "Raum 3", "Raum 6", "Raum 9 · IT", "Raum 7", "Raum 4"],
   hardware: ["Raum 1", "Raum 2", "Raum 3", "Raum 6", "Lager und Versand", "Hardware", "Raum 4"],
@@ -24,8 +29,8 @@ const clock = stage => {
 };
 
 function itemOptions(state, locked) {
-  const options = state.inventory.flatMap((id, index) =>
-    id === "karton" && state.cartons === 3 ? [] : [{ id, index }]);
+  const options = state.inventory.map((id, index) => ({ id, index }))
+    .filter(option => option.id !== "karton" || state.cartons < 3);
   if (!locked && !state.gearUsed && ITEMS[state.gear]?.kind === "active") {
     options.push({ id: state.gear, index: "gear" });
   }
@@ -145,7 +150,8 @@ function strike(attacker, defender, attack, defend, odds, defense, effects, rand
   const guarded = defenseRoll !== null && defenseRoll >= defense.fail;
   const parried = guarded && !miss && defenseRoll < defense.fail + defense.parry;
   const protection = (guarded ? defense.block : 0) + (parried ? 2 : 0) + (defend.special?.guard ?? 0) + (effects.guard ?? 0);
-  const damage = odds.damage && !miss ? Math.max(0, odds.damage + (critical ? 2 : 0) - protection) : 0;
+  const rawDamage = critical ? criticalDamage(odds.damage) : odds.damage;
+  const damage = odds.damage && !miss ? Math.max(0, rawDamage - protection) : 0;
   const focus = effects.noGuardFocus ? 0 : parried ? 3 : guarded ? 1 : 0;
   return { attacker: attacker.id, defender: defender.id, attackRoll, defenseRoll, miss, critical, guarded, parried,
     damage, focus, recoil: attackRoll !== null && !miss ? attack.special?.recoil ?? 0 : 0 };

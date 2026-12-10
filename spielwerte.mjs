@@ -1,4 +1,13 @@
 export const GROUPS = { it: "ITler", project: "Projektleitung", art: "Artists" };
+export const STAT_BADGES = {
+  hp: { code: "AW", color: "#b1d992" },
+  attack: { code: "DF", color: "#efa397" },
+  guard: { code: "NK", color: "#91c8fa" },
+  reliability: { code: "ZV", color: "#d3d5ca" },
+  parry: { code: "SF", color: "#d6b1ee" },
+  accuracy: { code: "PF", color: "#87d8c6" },
+  critical: { code: "AE", color: "#f7bc77" },
+};
 
 function special(name, cost, effects) {
   const descriptions = [

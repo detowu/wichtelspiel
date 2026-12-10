@@ -1,5 +1,5 @@
-import { INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs?v=2";
-import { FIGURES, GROUPS, ITEMS } from "./spielwerte.mjs";
+import { CRITICAL_DAMAGE_BONUS, INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs?v=3";
+import { BOSSES, FIGURES, GROUPS, ITEMS, STAT_BADGES } from "./spielwerte.mjs";
 
 const panel = document.querySelector("#game");
 const seedInput = document.querySelector("#seed");
@@ -12,6 +12,16 @@ const paths = {
 };
 const labels = { attack: "Angriff", guard: "Abwehr", special: "Spezialattacke" };
 const groupCodes = { it: "IT", project: "PL", art: "ART" };
+const directoryNotes = {
+  dennisG: "Dennis prüft neue Stände am Testlaptop. Wenn sich ein Fehler dort wiederholen lässt, weiß das Team, wo es mit der Suche anfangen kann.",
+  michaelM: "Michael gibt Projekten die nötige Freigabe und entscheidet, was Vorrang hat, wenn mehrere Dinge gleichzeitig fertig werden müssen.",
+  elke: "Elke sorgt dafür, dass im Büro alles an seinem Platz bleibt, auch wenn gerade viel los ist.",
+  christian: "Christian taucht als Andenken auf. Das Modellieren gehört zu seiner Rolle im Büro.",
+  robin: "Robin bringt seine Kampfsporterfahrung mit. In Raum 6 stellt er sich dir in den Weg.",
+  micha: "Micha Heyse kümmert sich um die IT. Du triffst ihn, wenn dein Weg durch die IT führt.",
+  hardwareFaul: "Thomas Faul lässt sich ein Gerät lieber zweimal zeigen. Er erwartet dich auf dem Weg durch den Hardwarebereich.",
+  finale: "Thomas Wagner beheizt sein Büro lieber selbst, wenn es ihm zu kalt wird. Er wartet am Ende des Büro-Rundgangs.",
+};
 const hours = tenths => (tenths / 10).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 let game;
 let screen;
@@ -97,14 +107,14 @@ function portrait(parent, figure) {
 
 function figureValues(figure) {
   return [
-    ["Arbeitswille", figure.hp, 55, "Maximale Lebenspunkte"],
-    ["Durchsetzungsfähigkeit", figure.attack, 10, "Schaden beim Standardangriff"],
-    ["Nervenkostüm", figure.guard, 9, "Abgefangener Schaden beim Abwehren"],
-    ["Zuverlässigkeit", 100 - figure.fail, 100, "Chance auf gelungene Abwehr"],
-    ["Schlagfertigkeit", figure.parry, 45, "Paradechance für extra Schutz und Fokus"],
-    ["Perfektionismus", 100 - figure.miss, 100, "Trefferchance"],
-    ["Aha-Effekt", figure.critical, 25, "Chance auf einen kritischen Treffer (+2 Schaden)"],
-  ];
+    ["hp", "Arbeitswille", figure.hp, 55, "Maximale Lebenspunkte"],
+    ["attack", "Durchsetzungsfähigkeit", figure.attack, 10, "Schaden beim Standardangriff"],
+    ["guard", "Nervenkostüm", figure.guard, 9, "Abgefangener Schaden beim Abwehren"],
+    ["reliability", "Zuverlässigkeit", 100 - figure.fail, 100, "Chance auf gelungene Abwehr"],
+    ["parry", "Schlagfertigkeit", figure.parry, 45, "Paradechance für extra Schutz und Fokus"],
+    ["accuracy", "Perfektionismus", 100 - figure.miss, 100, "Trefferchance"],
+    ["critical", "Aha-Effekt", figure.critical, 25, `Krit-Chance · +${CRITICAL_DAMAGE_BONUS} % Schaden`],
+  ].map(([id, label, value, max, description]) => ({ label, value, max, description, ...STAT_BADGES[id] }));
 }
 
 function radar(parent, axes) {
@@ -137,14 +147,15 @@ function radar(parent, axes) {
     shape(plot, "line", { x1: cx, y1: cy, x2: x, y2: y, class: "radar-grid" });
   }
   shape(plot, "polygon", {
-    points: axes.map(([, value, maximum], index) => point(index, radius * value / maximum).join(",")).join(" "),
+    points: axes.map(({ value, max }, index) => point(index, radius * value / max).join(",")).join(" "),
     class: "radar-shape",
   });
-  for (const [index, [name, value]] of axes.entries()) {
+  for (const [index, { label, value, code, color }] of axes.entries()) {
     const [x, y] = point(index, index === 3 || index === 4 ? 128 : 94, 60);
-    const labelClass = name.length > 18 ? "radar-label radar-label-long" : "radar-label";
-    shape(labels, "text", { x, y, "text-anchor": "middle", class: labelClass }, name);
-    shape(labels, "text", { x, y: y + 14, "text-anchor": "middle", class: "radar-value" }, statValue(value, index));
+    const labelClass = label.length > 18 ? "radar-label radar-label-long" : "radar-label";
+    shape(labels, "text", { x, y, "text-anchor": "middle", class: labelClass }, label);
+    shape(labels, "text", { x, y: y + 14, "text-anchor": "middle", class: "radar-value", style: `fill:${color}` },
+      `${code} · ${statValue(value, index)}`);
   }
 }
 
@@ -194,10 +205,11 @@ function setup(step) {
   let special = 0;
   let radarInFront = false;
   let notePopup;
+  let noteTrigger;
   let noteMotion;
   let noteClosing = false;
-  let specialsOpen = false;
-  let travel = 0;
+  let activeCard = 0;
+  let cardOffsets = [0, 0, 0];
   const deck = el(panel, "div", "", "office-deck");
   const track = el(deck, "div", "", "office-deck-track");
   const picker = el(track, "section", "", "office-picker office-deck-card");
@@ -240,21 +252,24 @@ function setup(step) {
   const plot = el(values, "span", "", "office-stat-plot");
   const list = el(plot, "span", "", "office-stat-list");
   list.setAttribute("aria-hidden", "true");
-  const stats = figureValues(FIGURES[figureAt(0)]).map(([label, , , description]) => {
+  const stats = figureValues(FIGURES[figureAt(0)]).map(({ label, description, code, color }) => {
     const row = el(list, "span", "", "office-stat-row");
+    row.style.setProperty("--stat-bar", color);
     const caption = el(row, "span", "", "office-stat-label");
-    el(caption, "span", label);
+    const title = el(caption, "span", "", "office-stat-title");
+    el(title, "span", code, "office-stat-code");
+    el(title, "span", label);
     el(caption, "span", description, "office-stat-description");
-    const number = el(caption, "strong");
-    const track = el(row, "span", "", "office-stat-track");
-    track.setAttribute("aria-hidden", "true");
+    const rail = el(row, "span", "", "office-stat-rail");
+    const track = el(rail, "span", "", "office-stat-track");
+    const number = el(rail, "strong", "", "office-stat-value");
     return { number, fill: el(track, "span") };
   });
   const chart = el(plot, "span", "", "office-radar-layer");
-  const back = button(picker, "↓ Zurück zur Figur", () => snapDeck(false));
+  const back = button(picker, "↓ Zurück zur Figur", () => snapDeck(0));
   back.className = "office-deck-back";
   const loadout = el(track, "section", "", "office-specials-page office-deck-card");
-  const forward = button(loadout, "", () => snapDeck(true));
+  const forward = button(loadout, "", () => snapDeck(1));
   forward.className = "office-specials-teaser";
   el(forward, "span", "Spezialattacken", "office-specials-teaser-title");
   el(forward, "span", "↑", "office-specials-teaser-arrow").setAttribute("aria-hidden", "true");
@@ -262,6 +277,35 @@ function setup(step) {
   specialsHeading.tabIndex = -1;
   const loadoutContent = el(loadout, "div", "", "office-loadout");
   const choices = el(loadoutContent, "div");
+  const loadoutFooter = el(loadout, "div", "", "office-loadout-footer");
+  const directoryBack = button(loadout, "↓ Zurück zu Spezialattacken", () => snapDeck(1));
+  directoryBack.className = "office-deck-back";
+  const directory = el(track, "section", "", "office-directory-page office-deck-card");
+  const directoryForward = button(directory, "↑ Bürokartei", () => snapDeck(2));
+  directoryForward.className = "office-directory-teaser";
+  const directoryHeading = el(directory, "h2", "Bürokartei", "office-heading");
+  directoryHeading.tabIndex = -1;
+  const directoryContent = el(directory, "div", "", "office-directory-content");
+  const directoryTabs = el(directoryContent, "div", "", "office-directory-tabs");
+  const npcTab = button(directoryTabs, "NPCs", () => showDirectory(false), { pressed: true });
+  const bossTab = button(directoryTabs, "Bossgegner", () => showDirectory(true), { pressed: false });
+  const directoryEntries = el(directoryContent, "div", "", "office-directory-entries");
+
+  function showDirectory(bosses) {
+    npcTab.setAttribute("aria-pressed", !bosses);
+    bossTab.setAttribute("aria-pressed", bosses);
+    directoryEntries.textContent = "";
+    const ids = bosses ? Object.keys(BOSSES) : Object.keys(directoryNotes).filter(id => !BOSSES[id]);
+    for (const id of ids) {
+      const figure = FIGURES[id];
+      const entry = button(directoryEntries, "", () => showNote(entry, figure.name, directoryNotes[id]));
+      entry.className = "office-directory-entry";
+      entry.setAttribute("aria-haspopup", "dialog");
+      portrait(entry, figure);
+      el(entry, "strong", figure.name);
+      showGroup(entry, el(entry, "span", "", "office-group-label"), figure);
+    }
+  }
 
   function swapStatLayers() {
     radarInFront = !radarInFront;
@@ -284,48 +328,58 @@ function setup(step) {
     track.style.transform = `translateY(${offset}px)`;
   }
 
-  function snapDeck(open, velocity = 0) {
-    const target = open ? -travel : 0;
+  function snapDeck(index, velocity = 0) {
+    const target = -cardOffsets[index];
     const distance = Math.abs(target - deckPosition());
     const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 0 : Math.min(480, Math.max(230, distance / Math.max(0.85, Math.abs(velocity))));
     positionDeck(target, duration);
-    if (specialsOpen === open) return;
-    specialsOpen = open;
-    if (open) stopPreviewVoice();
-    deck.classList.toggle("office-deck-specials", open);
-    (open ? specialsHeading : forward).focus({ preventScroll: true });
+    if (activeCard === index) return;
+    activeCard = index;
+    if (index) stopPreviewVoice();
     updateDeckAccess();
+    [forward, specialsHeading, directoryHeading][index].focus({ preventScroll: true });
   }
 
   function updateDeckAccess() {
-    profile.inert = specialsOpen;
-    loadoutContent.inert = !specialsOpen;
-    back.hidden = !specialsOpen;
-    forward.tabIndex = specialsOpen ? -1 : 0;
-    forward.setAttribute("aria-expanded", specialsOpen);
+    deck.classList.toggle("office-deck-specials", activeCard === 1);
+    deck.classList.toggle("office-deck-directory", activeCard === 2);
+    profile.inert = activeCard !== 0;
+    loadoutContent.inert = loadoutFooter.inert = activeCard !== 1;
+    directoryContent.inert = activeCard !== 2;
+    back.hidden = activeCard !== 1;
+    directoryBack.hidden = activeCard !== 2;
+    forward.tabIndex = activeCard === 0 ? 0 : -1;
+    forward.setAttribute("aria-expanded", activeCard === 1);
+    directoryForward.tabIndex = activeCard === 1 ? 0 : -1;
+    directoryForward.setAttribute("aria-expanded", activeCard === 2);
   }
 
   function openNote() {
-    if (notePopup) return;
     const figure = FIGURES[figureAt(0)];
-    const source = noteToggle.getBoundingClientRect();
+    showNote(noteToggle, figure.name, figure.note);
+  }
+
+  function showNote(trigger, name, text) {
+    if (notePopup) return;
+    noteTrigger = trigger;
+    const source = trigger.getBoundingClientRect();
     notePopup = el(document.body, "dialog", "", "office-note-popup");
-    notePopup.setAttribute("aria-label", `Figureninfo zu ${figure.name}`);
+    notePopup.setAttribute("aria-label", `Figureninfo zu ${name}`);
     const card = button(notePopup, "", closeNote);
     card.className = "office-note-popup-card";
     card.setAttribute("aria-label", "Figureninfo schließen");
-    const details = el(card, "span", figure.note, "office-note-popup-text");
+    const details = el(card, "span", text, "office-note-popup-text");
     details.id = "office-note-description";
     card.setAttribute("aria-describedby", details.id);
-    const title = el(card, "strong", figure.name, "office-note-popup-name");
+    const title = el(card, "strong", name, "office-note-popup-name");
     card.prepend(title);
     el(card, "span", "×", "office-note-popup-close").setAttribute("aria-hidden", "true");
     notePopup.addEventListener("cancel", event => { event.preventDefault(); closeNote(); });
     notePopup.addEventListener("click", event => { if (event.target === notePopup) closeNote(); });
     notePopup.showModal();
-    noteToggle.setAttribute("aria-expanded", "true");
-    noteToggle.classList.add("office-note-away");
+    trigger.setAttribute("aria-expanded", "true");
+    trigger.classList.add("office-note-away");
 
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const target = notePopup.getBoundingClientRect();
@@ -350,11 +404,12 @@ function setup(step) {
     if (!notePopup) return;
     noteMotion?.cancel();
     noteMotion = undefined;
-    noteToggle.classList.remove("office-note-away");
-    noteToggle.setAttribute("aria-expanded", "false");
+    noteTrigger.classList.remove("office-note-away");
+    noteTrigger.setAttribute("aria-expanded", "false");
     notePopup.close();
     notePopup.remove();
     notePopup = undefined;
+    noteTrigger = undefined;
     noteClosing = false;
   }
 
@@ -382,9 +437,23 @@ function setup(step) {
       const neighbor = FIGURES[id];
       const card = offset ? el(stage, "div") : button(stage, "", speak);
       card.className = "office-preview-card";
+      card.dataset.group = neighbor.group;
+      const figureIndex = step.figures.indexOf(id);
+      const cycle = 3.15 + figureIndex * .085;
+      card.style.setProperty("--idle-duration", `${cycle}s`);
+      card.style.setProperty("--idle-offset", `-${(figureIndex * .91 + .21) % cycle}s`);
+      card.style.setProperty("--gesture-duration", `${12 + figureIndex * .38}s`);
+      card.style.setProperty("--gesture-offset", `-${(figureIndex * 3.7 + 1.2) % 12}s`);
       if (offset) card.setAttribute("aria-hidden", "true");
       else card.setAttribute("aria-label", `Signatursatz von ${figure.name} abspielen`);
       const puppet = previewSprite(card, neighbor, id);
+      if (winter) {
+        const hat = el(puppet, "span", "", "office-winter-hat");
+        el(hat, "span");
+      } else {
+        el(puppet, "span", "", "office-sweat-drop");
+        el(puppet, "span", "", "office-sweat-drop office-sweat-drop-secondary");
+      }
       if (!offset) sprite = puppet;
       return card;
     });
@@ -397,9 +466,9 @@ function setup(step) {
     note.textContent = figure.note;
     noteToggle.setAttribute("aria-label", `Figureninfo zu ${figure.name} öffnen`);
     const axes = figureValues(figure);
-    summary.textContent = axes.map(([label, value, , description], index) =>
+    summary.textContent = axes.map(({ label, value, description }, index) =>
       `${label}: ${statValue(value, index)}, ${description}.`).join(" ");
-    axes.forEach(([, value, max], index) => {
+    axes.forEach(({ value, max }, index) => {
       const { number, fill } = stats[index];
       number.textContent = statValue(value, index);
       fill.style.transform = `scaleX(${value / max})`;
@@ -454,7 +523,7 @@ function setup(step) {
       }
       return;
     }
-    if (specialsOpen) return;
+    if (activeCard !== 0) return;
     if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input, select, textarea, [contenteditable]")) return;
     event.preventDefault();
@@ -468,7 +537,6 @@ function setup(step) {
     swipe = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
       lastY: event.clientY, lastTime: event.timeStamp, velocity: 0,
-      onStats: !specialsOpen && values.contains(event.target),
     };
   }
   function pointermove(event) {
@@ -487,18 +555,13 @@ function setup(step) {
       swipe.lastY = event.clientY;
       swipe.lastTime = event.timeStamp;
       const offset = swipe.start + y;
-      const bounded = Math.max(-travel, Math.min(0, offset));
+      const bounded = Math.max(-cardOffsets[2], Math.min(0, offset));
       positionDeck(bounded + Math.max(-24, Math.min(24, (offset - bounded) * .28)));
       return;
     }
-    if (specialsOpen) return;
+    if (activeCard !== 0) return;
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      if (swipe.onStats) {
-        values.classList.add("office-stats-dragging");
-        values.style.setProperty("--stat-drag", `${Math.max(-24, Math.min(24, x * .26))}px`);
-      } else {
-        placeCards(Math.max(-1, Math.min(1, x / Math.max(1, stage.clientWidth * .36))));
-      }
+      placeCards(Math.max(-1, Math.min(1, x / Math.max(1, stage.clientWidth * .36))));
     }
   }
   function pointerup(event) {
@@ -507,34 +570,27 @@ function setup(step) {
     const y = event.clientY - swipe.y;
     if (swipe.axis === "vertical") {
       const velocity = event.timeStamp - swipe.lastTime < 85 ? Math.max(-2.6, Math.min(2.6, swipe.velocity)) : 0;
-      const towardNext = specialsOpen ? y : -y;
-      const projected = towardNext + (specialsOpen ? velocity : -velocity) * 145;
-      const switchCard = towardNext >= 24 && projected >= travel * .31;
+      const direction = y < 0 ? 1 : -1;
+      const next = activeCard + direction;
+      const projected = -direction * (y + velocity * 145);
+      const switchCard = next >= 0 && next < cardOffsets.length && Math.abs(y) >= 24
+        && projected >= Math.abs(cardOffsets[next] - cardOffsets[activeCard]) * .31;
       swipe = undefined;
-      snapDeck(switchCard ? !specialsOpen : specialsOpen, velocity);
+      snapDeck(switchCard ? next : activeCard, velocity);
       return;
     }
-    const onStats = swipe.onStats;
     swipe = undefined;
-    if (!specialsOpen && Math.abs(x) >= 34 && Math.abs(x) > Math.abs(y)) {
+    if (activeCard === 0 && Math.abs(x) >= 34 && Math.abs(x) > Math.abs(y)) {
       dragged = true;
-      if (onStats) {
-        resetStatLayers();
-        swapStatLayers();
-      } else change(x > 0 ? -1 : 1);
+      change(x > 0 ? -1 : 1);
     } else resetCards();
   }
   function resetCards() {
-    resetStatLayers();
-    if (swipe?.axis === "vertical") snapDeck(specialsOpen);
+    if (swipe?.axis === "vertical") snapDeck(activeCard);
     swipe = undefined;
     if (moving) return;
     stage.classList.add("office-sliding");
     placeCards(0);
-  }
-  function resetStatLayers() {
-    values.classList.remove("office-stats-dragging");
-    values.style.removeProperty("--stat-drag");
   }
   function suppressSwipeClick(event) {
     if (!dragged || !event.detail) return;
@@ -546,13 +602,20 @@ function setup(step) {
     if (swipe) return;
     const height = window.visualViewport?.height ?? window.innerHeight;
     deck.style.height = `${Math.max(300, Math.floor(height - deck.getBoundingClientRect().top - 12))}px`;
-    travel = loadout.offsetTop - deck.clientHeight + loadout.offsetHeight;
-    positionDeck(specialsOpen ? -travel : 0);
+    const heightAvailable = deck.clientHeight;
+    const peek = heightAvailable - picker.offsetHeight;
+    const gap = loadout.offsetTop - picker.offsetHeight;
+    cardOffsets = [
+      0,
+      loadout.offsetTop - peek + gap,
+      directory.offsetTop + directory.offsetHeight - heightAvailable,
+    ];
+    positionDeck(-cardOffsets[activeCard]);
     updateDeckOverflow();
     if (!moving) placeCards(0);
   }
   function updateDeckOverflow() {
-    for (const card of [profile, loadoutContent]) {
+    for (const card of [profile, loadoutContent, directoryContent]) {
       card.classList.toggle("office-deck-overflow", card.scrollHeight > card.clientHeight + 1);
     }
   }
@@ -574,7 +637,8 @@ function setup(step) {
   itemSelect.value = item;
   itemSelect.addEventListener("change", () => { item = itemSelect.value; description.textContent = ITEMS[item].description; });
   const description = el(loadoutContent, "p", ITEMS[item].description, "office-muted");
-  button(loadoutContent, "Durchlauf starten", () => { cue(); advance({ character: step.figures[position], item, special }); }, { primary: true });
+  button(loadoutFooter, "Durchlauf starten", () => { cue(); advance({ character: step.figures[position], item, special }); }, { primary: true });
+  showDirectory(false);
   showFigure();
   updateDeckAccess();
   resize();
