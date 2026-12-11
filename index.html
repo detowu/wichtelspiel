@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wichtel-Roguelike · Büro in der Europaallee</title>
   <link rel="stylesheet" href="./kampflayout.css">
-  <link rel="stylesheet" href="./bueroweg.css?v=43">
+  <link rel="stylesheet" href="./bueroweg.css?v=65">
 </head>
 <body>
   <main>
@@ -144,28 +144,111 @@ function figurenstimmeDatei(id) {
     return [...rooms, opponent, "micha", "finale"];
   }
 
-  // prototyp/spielwerte.mjs
+  // prototyp/spielwerte.mjs?v=3
   var GROUPS = { it: "IT & Hardware", project: "Projektleitung & Orga", art: "Artists" };
   var STAT_BADGES = {
-    hp: { code: "ARB", color: "#b1d992" },
-    attack: { code: "DUR", color: "#efa397" },
-    guard: { code: "NER", color: "#91c8fa" },
-    reliability: { code: "ZUV", color: "#d3d5ca" },
-    parry: { code: "AUF", color: "#d6b1ee" },
-    accuracy: { code: "PER", color: "#87d8c6" },
-    critical: { code: "VOL", color: "#f7bc77" }
+    hp: { code: "ARB", label: "Arbeitswille", color: "#b1d992" },
+    attack: { code: "DUR", label: "Durchsetzungsf\xE4higkeit", color: "#efa397" },
+    guard: { code: "NER", label: "Nervenkost\xFCm", color: "#91c8fa" },
+    reliability: { code: "ZUV", label: "Zuverl\xE4ssigkeit", color: "#d3d5ca" },
+    parry: { code: "AUF", label: "Aufmerksamkeit", color: "#d6b1ee" },
+    accuracy: { code: "PER", label: "Perfektionismus", color: "#87d8c6" },
+    critical: { code: "VOL", label: "Volltreffer", color: "#f7bc77" }
+  };
+  var SPECIAL_ATTACK_OPENINGS = {
+    "Kindergebr\xFCll": "Bei dem Geschrei kann doch niemand arbeiten",
+    "K\xFCchenruf": "Aus der K\xFCche ruft jemand, dass noch ein St\xFCck Kuchen da ist",
+    "Zwei auf einmal": "Dein Gegner kommt mit einer Sache gerade so hinterher, und du legst ihm die zweite auf den Tisch",
+    "Propellerkappe": "Die Propellerkappe dreht schon auf Hochtouren, w\xE4hrend dein Gegner noch auf den Startknopf wartet",
+    "Powernap": "Du machst im B\xFCrostuhl kurz die Augen zu, und f\xFCr einen Moment will niemand etwas von dir",
+    "Abheben": "Die Propellerkappe hebt ab, und dein Gegner schaut ihr eine Spur zu lange hinterher",
+    "Blitzreaktion": "Du reagierst schneller, als der Bildschirm aus dem Standby kommt",
+    "Tastatur-Kombo": "Du haust die Tastenkombi so schnell rein, dass dein Gegner noch nach der Strg-Taste sucht",
+    "Perfektes Timing": "Du legst genau in dem Moment los, in dem dein Gegner wegguckt",
+    "Holzhammer-Methode": "F\xFCr Feinarbeit fehlt dir heute die Geduld, und der Holzhammer liegt schon bereit",
+    "Kekspause": "Beim ersten Keks l\xF6st sich der halbe B\xFCrofrust in Kr\xFCmel auf",
+    "Einmal richtig": "Du holst einmal richtig aus, und dein Gegner erkennt erst beim zweiten Blick, wie ernst es dir ist",
+    "Armdr\xFCck-Notfall": "Du r\xE4umst gerade genug Platz auf dem Tisch frei, um den Ellenbogen aufzusetzen",
+    "Stabile Haltung": "Beide F\xFC\xDFe stehen fest auf dem Boden, w\xE4hrend der B\xFCrostuhl deines Gegners noch wegrollt",
+    "Letzte Wiederholung": "Du hast die Hantel schon fast abgelegt und ziehst doch noch eine Wiederholung durch",
+    "Gaming-Kombo": "Du dr\xFCckst die Kn\xF6pfe in der richtigen Reihenfolge, und dein Gegner merkt zu sp\xE4t, dass die Kombo schon l\xE4uft",
+    "Im Liegen arbeiten": "Du erledigst die Sache im Liegen, und ausnahmsweise ist die bequemste L\xF6sung auch die beste",
+    "Letzte Runde": "Du sagst \u201Eletzte Runde\u201C und ziehst das Tempo noch einmal an",
+    "Kuchen ist fertig": "Du rufst, dass der Kuchen fertig ist, und schon ist der halbe Raum mit den Gedanken in der K\xFCche",
+    "Siggi, komm!": "Ein kurzer Ruf nach Siggi gen\xFCgt, damit dein Gegner sich umdreht",
+    "Monsterpause": "Du ziehst die Lasche der Dose hoch, und dein Gegner h\xF6rt schon am Zischen, dass die Pause vorbei ist",
+    "Kurzes Update": "Dein Gegner rechnet mit zwei S\xE4tzen, und du klappst die n\xE4chste Folie auf",
+    "Umplanung": "Du schiebst einen Termin im Kalender, und bei deinem Gegner fallen gleich drei um",
+    "Deadline gerettet": "Du schickst die Datei raus, Sekunden bevor dein Gegner die Frist f\xFCr vorbei erkl\xE4rt",
+    "Erster Entwurf": "Du legst die Skizze hin, und dein Gegner muss zugeben, dass die Idee schon im ersten Anlauf funktioniert",
+    "Saubere Kanten": "Du ziehst die Linie in einem Zug, und daneben f\xE4llt deinem Gegner jede eigene Schieflage auf",
+    "Letzte Korrektur": "Dein Gegner hat innerlich schon abgegeben, da entdeckst du noch die eine Stelle",
+    "Unity-Vorschau": "Du dr\xFCckst auf Play, und dein Gegner sieht den Fehler pl\xF6tzlich in voller Gr\xF6\xDFe",
+    "Materialwechsel": "Du tauschst das Material aus, und dein Gegner erkennt sein eigenes Modell kaum wieder",
+    "Extra Ketchup": "Du dr\xFCckst einmal zu kr\xE4ftig auf die Flasche, und dein Gegner denkt nur noch an sein wei\xDFes Shirt",
+    "Schnellskizze": "Du hast die Idee in drei Strichen auf dem Papier, w\xE4hrend dein Gegner noch einen Stift sucht",
+    "Perspektivwechsel": "Du drehst die Kamera, und der sichere Plan deines Gegners sieht von hinten ganz anders aus",
+    "Finaler Export": "Der Ladebalken springt auf hundert, und dein Gegner hat keine Ausrede mehr",
+    "Farbprobe": "Du h\xE4ltst die passende Farbe daneben, und dein Gegner kann den Unterschied pl\xF6tzlich nicht mehr \xFCbersehen",
+    "Zweite Ebene": "Du legst eine zweite Ebene an und ziehst deinem Gegner damit den Boden unter dem Entwurf weg",
+    "Sauberes Finish": "Du entfernst den letzten kleinen Fleck, den dein Gegner l\xE4ngst als Textur durchgehen lassen wollte",
+    "Zwischenspurt": "Du ziehst mitten auf der Strecke an, w\xE4hrend dein Gegner noch mit gem\xFCtlichem Tempo rechnet",
+    "Gleichm\xE4\xDFiger Schritt": "Du h\xE4ltst dein Tempo, und dein Gegner versch\xE4tzt sich beim Versuch aufzuholen",
+    "Endspurt": "Du ziehst auf den letzten Metern noch einmal an, als dein Gegner sich schon im Ziel sieht",
+    "Solide Basis": "Du r\xFCckst das Fundament gerade, und der ganze wacklige Aufbau deines Gegners f\xE4llt auf",
+    "Sicherer Aufbau": "Du ziehst die letzte Schraube fest, und dein Gegner hat nichts mehr, woran er r\xFCtteln kann",
+    "Feinschliff": "Du schleifst die raue Stelle glatt, die dein Gegner gerade noch als Designentscheidung verkauft hat",
+    "Verbindungstest": "Du ziehst probehalber ein Kabel, und bei deinem Gegner geht genau das falsche L\xE4mpchen aus",
+    "Firewall": "Der Zugriff deines Gegners landet genau an der Stelle, an der du gerade die Firewall hochgezogen hast",
+    "Wiederherstellung": "Du holst den letzten brauchbaren Stand zur\xFCck, und deinem Gegner bleibt nur seine kaputte Kopie",
+    "Kurzer Eingriff": "Du korrigierst eine einzige Einstellung, und der ganze Plan deines Gegners h\xE4ngt pl\xF6tzlich daran",
+    "Luke passt auf": "Luke beh\xE4lt die Sache im Auge, und dein Gegner findet keine unbeobachtete Sekunde",
+    "Sicherer Neustart": "Du f\xE4hrst sauber runter und wieder hoch, w\xE4hrend dein Gegner noch auf seinen eingefrorenen Bildschirm starrt",
+    "Unity-Shortcut": "Du bist mit einem Tastendruck am Ziel, und dein Gegner klickt sich noch durchs Men\xFC",
+    "Gaussian Splats": "Du drehst die Punktwolke, und dein Gegner verliert in der neuen Ansicht den \xDCberblick",
+    "Lichttechnik": "Du richtest den Scheinwerfer neu aus, und pl\xF6tzlich liegt der Fehler deines Gegners im besten Licht",
+    "Fehlersuche": "Du gehst den Ablauf Schritt f\xFCr Schritt durch, bis dein Gegner beim fehlerhaften Klick angekommen ist",
+    "Abgesicherter Modus": "Du startest nur das N\xF6tigste, und der ganze Schnickschnack deines Gegners bleibt drau\xDFen",
+    "Update fertig": "Du meldest das Update als fertig, und deinem Gegner gehen die Gr\xFCnde f\xFCrs Aufschieben aus",
+    "Hardware-Test": "Du steckst den ersten Pr\xFCfling ein, und das rote L\xE4mpchen verr\xE4t deinem Gegner die Antwort",
+    "Solides Geh\xE4use": "Du schraubst den Deckel fest, und dein Gegner kommt mit seinem Einwand nicht mehr an die Platine",
+    "Inbetriebnahme": "Du dr\xFCckst den Einschalter, und das saubere Brummen beendet die Zweifel deines Gegners",
+    "Lieferschein": "Du hast den Lieferschein zur Hand, w\xE4hrend dein Gegner noch dar\xFCber streitet, was im Karton sein sollte",
+    "Doppelt gepr\xFCft": "Du hast die Nummer zweimal verglichen, und der Einwand deines Gegners scheitert schon an der ersten Ziffer",
+    "Paket angekommen": "Du stellst das vermisste Paket auf den Tisch, und dein Gegner kann seine Ausrede wieder einpacken",
+    "Kurzer Anruf": "Du kl\xE4rst die Sache in einem kurzen Anruf, w\xE4hrend dein Gegner noch die Mail formuliert",
+    "Zust\xE4ndigkeit gekl\xE4rt": "Du nennst den richtigen Namen, und dein Gegner kann die Sache nicht noch einmal weiterreichen",
+    "Rage Mode": "Du hast das dritte \u201Ekurz zur Erinnerung\u201C gelesen, und dein Gegner bekommt die Antwort sofort",
+    "Erster Versuch": "Du probierst es einfach aus, und dein Gegner hatte f\xFCr einen Treffer im ersten Anlauf keinen Plan",
+    "Variantenvergleich": "Du legst beide Varianten nebeneinander, und pl\xF6tzlich sieht dein Gegner, welche er verteidigt hat",
+    "Trefferquote": "Du z\xE4hlst die Treffer nach, und die Excel-Tabelle ist deinem Gegner keine Hilfe mehr",
+    "Testlauf": "Der erste Testlauf findet den Fehler, den dein Gegner schon f\xFCr erledigt erkl\xE4rt hatte",
+    "Test-Laptop": "Du klappst den Test-Laptop auf, und dein Gegner muss zusehen, wie der Fehler sich wiederholen l\xE4sst",
+    "Stabiler Build": "Dein Build l\xE4uft beim ersten Start, und dein Gegner kann die Fehlersuche abbrechen",
+    "Kurze Freigabe": "Du gibst die Sache mit einem Satz frei, und dein Gegner verliert seinen letzten Grund f\xFCrs Warten",
+    "Neue Priorit\xE4t": "Du sortierst die Aufgaben um, und der Lieblingspunkt deines Gegners rutscht ans Ende",
+    "Projekt freigegeben": "Die Freigabe geht raus, und dein Gegner sitzt auf einem ganzen Stapel \xFCberfl\xFCssiger R\xFCckfragen",
+    "Platz da": "Du r\xE4umst den Tisch in einem Zug frei, und dein Gegner muss seine sorgf\xE4ltig verteilten Zettel einsammeln",
+    "Freie Bahn": "Du machst den Gang frei, und dein Gegner steht mit der falschen Kiste im Weg",
+    "Alles sauber": "Du findest den letzten klebrigen Fleck, an dem dein Gegner im Vorbeigehen h\xE4ngenbleibt",
+    "Skizze": "Du setzt zwei Striche, und dein Gegner erkennt gegen seinen Willen sofort, was gemeint ist",
+    "Low-Poly-Modell": "Du baust das Ding mit wenigen Fl\xE4chen, und dein Gegner sucht vergeblich nach der unn\xF6tigen Million dar\xFCber",
+    "Kleines Andenken": "Du stellst ein kleines Modell auf den Tisch, und dein Gegner vergisst einen Augenblick, was er sagen wollte",
+    "Knockout-Konter": "Du wartest auf den Moment, in dem dein Gegner die Deckung einen Spalt zu weit \xF6ffnet",
+    "Lindt-Erpressungsnachricht": "Du wei\xDFt, wo die gute Schokolade liegt, und dein Gegner hat die Nachricht bereits gelesen",
+    "Letzter Konter": "Dein Gegner h\xE4lt die Runde f\xFCr erledigt und l\xE4sst genau im falschen Moment die H\xE4nde sinken",
+    "Admin-Sperre": "Du setzt den Zugriff auf gesperrt, und dein Gegner kommt nicht einmal mehr an sein Werkzeug",
+    "Systempr\xFCfung": "Du l\xE4sst die Pr\xFCfung laufen, und dein Gegner sieht im Protokoll genau die Zeile, die er \xFCbersprungen hat",
+    "Harter Neustart": "Du h\xE4ltst den Schalter gedr\xFCckt, und dein Gegner hat seine Arbeit ausgerechnet jetzt noch offen",
+    "Boomer-Humor": "Du bringst den alten Spruch zum dritten Mal, und dein Gegner ist zu besch\xE4ftigt mit Augenrollen",
+    "Hardwarepr\xFCfung": "Du pr\xFCfst jedes Teil zweimal, und dein Gegner scheitert schon an der ersten losen Schraube",
+    "Versandbereit": "Du klebst das letzte Etikett auf, und die Beschwerden deines Gegners kommen nach Abholschluss",
+    "Heizl\xFCfter auf Anschlag": "Du drehst den Heizl\xFCfter auf Anschlag, und dein Gegner beginnt schon die \xC4rmel hochzukrempeln",
+    "Zweite Hitzewelle": "Du legst noch eine Stufe drauf, und vor lauter Flimmern kann dein Gegner kaum zielen",
+    "Feierabendansage": "Du k\xFCndigst den Feierabend an, und dein Gegner merkt, dass er seine letzte Chance verpasst hat"
   };
   function special(name, cost, effects) {
-    const descriptions = [
-      effects.damage && `${effects.damage} Grundschaden`,
-      effects.guard && `${effects.guard} Schutz in dieser Runde`,
-      effects.heal && `${effects.heal} LP Heilung`,
-      effects.miss && `+${effects.miss} Prozentpunkte gegnerische MISS-Chance`,
-      effects.recoil && `${effects.recoil} LP R\xFCcksto\xDF bei Treffer`,
-      effects.critical && `+${effects.critical} Prozentpunkte CRITICAL`,
-      effects.lock && "sperrt den ausger\xFCsteten Gegenstand in dieser Runde"
-    ];
-    return { name, cost, ...effects, description: descriptions.filter(Boolean).join(" \xB7 ") };
+    return { name, cost, ...effects };
   }
   function figure(name, group, portrait2, hp, attack, guard, fail, parry, miss, critical, note, specials, coffee = true) {
     return { name, group, portrait: portrait2, hp, attack, guard, fail, parry, miss, critical, note, specials, coffee };
@@ -266,17 +349,61 @@ function figurenstimmeDatei(id) {
   };
   var PLAYABLE = Object.keys(FIGURES).filter((id) => !["elke", "dennisG", "michaelM", "christian", "robin", "micha", "hardwareFaul", "finale"].includes(id));
   var ITEMS = {
-    karton: { name: "Karton", description: "Baut einen Karton Deckung auf. Maximal drei.", effect: { carton: 1 } },
-    energy: { name: "Energydose", description: "+2 Fokus. In der n\xE4chsten Runde \u221210 Prozentpunkte Parade.", effect: { focus: 2, later: { parry: -10 } } },
-    kekse: { name: "Kekse", description: "+7 LP. In dieser Runde kein Fokus durch Abwehr.", effect: { heal: 7, noGuardFocus: true } },
+    karton: {
+      name: "Karton",
+      description: "Baut einen Karton Deckung auf. Maximal drei.",
+      effect: { carton: 1 },
+      startDescription: "Du stellst einen Karton vor dich und meldest ihn als flexible Raumaufteilung. Das gibt Deckung. Nach drei Kartons ist der Gang voll."
+    },
+    energy: {
+      name: "Energydose",
+      description: "+2 Fokus. In der n\xE4chsten Runde \u221210 Prozentpunkte Parade.",
+      effect: { focus: 2, later: { parry: -10 } },
+      startDescription: "Ein Schluck, und selbst die ungelesenen Mails wirken l\xF6sbar. Du gewinnst sofort Fokus, aber in der n\xE4chsten Runde zittern dir die H\xE4nde und du parierst schlechter."
+    },
+    kekse: {
+      name: "Kekse",
+      description: "+7 LP. In dieser Runde kein Fokus durch Abwehr.",
+      effect: { heal: 7, noGuardFocus: true },
+      startDescription: "Mit einem Keks kommt der Arbeitswille zur\xFCck. Weil du diese Runde noch Kr\xFCmel vom Pulli klopfst, bringt dir Abwehren keinen Fokus."
+    },
     linzer: { name: "Linzer Torte", description: "+10 LP. In dieser Runde +8 Prozentpunkte eigener MISS.", effect: { heal: 10, miss: 8 } },
     wasser: { name: "Wasser", description: "+2 Schutz in dieser Runde. Standardangriff \u22121 Schaden.", effect: { guard: 2, attack: -1 } },
-    snack: { name: "Pausensnack", description: "Nach zwei Runden +12 LP. Jetzt +8 Prozentpunkte eigener MISS.", effect: { miss: 8, delayedHeal: 12 } },
-    tfg: { name: "TFG", kind: "active", description: "Gegnerischer MISS +25, eigener MISS +8 Prozentpunkte.", effect: { enemyMiss: 25, miss: 8 } },
-    tuer: { name: "T\xFCr\xF6ffner", kind: "active", description: "+3 Schutz, +10 Prozentpunkte eigener MISS in dieser Runde.", effect: { guard: 3, miss: 10 } },
+    snack: {
+      name: "Pausensnack",
+      description: "Nach zwei Runden +12 LP. Jetzt +8 Prozentpunkte eigener MISS.",
+      effect: { miss: 8, delayedHeal: 12 },
+      startDescription: "Mit klebrigen Fingern zielst du in dieser Runde schlechter. Zwei Runden sp\xE4ter ist der Snack verdaut, und dein Arbeitswille kommt zur\xFCck."
+    },
+    tfg: {
+      name: "TFG",
+      kind: "active",
+      description: "Gegnerischer MISS +25, eigener MISS +8 Prozentpunkte.",
+      effect: { enemyMiss: 25, miss: 8 },
+      startDescription: "Das TFG fiept so, dass dein Gegner h\xE4ufiger danebenhaut. Du stehst direkt daneben und triffst ebenfalls schlechter."
+    },
+    tuer: {
+      name: "T\xFCr\xF6ffner",
+      kind: "active",
+      description: "+3 Schutz, +10 Prozentpunkte eigener MISS in dieser Runde.",
+      effect: { guard: 3, miss: 10 },
+      startDescription: "Du h\xE4ltst den T\xFCr\xF6ffner gedr\xFCckt und gehst hinter dem T\xFCrblatt in Deckung. Mit einer Hand am Knopf triffst du in dieser Runde schlechter."
+    },
     handy: { name: "Handy", kind: "active", description: "+1 Fokus. In der n\xE4chsten Runde \u22121 Abwehrst\xE4rke.", effect: { focus: 1, later: { block: -1 } } },
-    hantel: { name: "Hantel", kind: "passive", description: "Standardangriff +1, Abwehrst\xE4rke \u22121.", passive: { attack: 1, block: -1 } },
-    stift: { name: "Kugelschreiber", kind: "passive", description: "Eigener MISS \u22124, Parade \u22124 Prozentpunkte.", passive: { miss: -4, parry: -4 } },
+    hantel: {
+      name: "Hantel",
+      kind: "passive",
+      description: "Standardangriff +1, Abwehrst\xE4rke \u22121.",
+      passive: { attack: 1, block: -1 },
+      startDescription: "Mit der Hantel in der Hand haust du beim Standardangriff kr\xE4ftiger zu. Beim Abwehren merkst du, dass du diese Hand daf\xFCr gern frei h\xE4ttest."
+    },
+    stift: {
+      name: "Kugelschreiber",
+      kind: "passive",
+      description: "Eigener MISS \u22124, Parade \u22124 Prozentpunkte.",
+      passive: { miss: -4, parry: -4 },
+      startDescription: "Du markierst dir, wo du treffen willst. Beim Gegenschlag suchst du noch die Kappe und parierst seltener."
+    },
     handschuh: { name: "Robins Trainingshandschuh", kind: "passive", description: "+1 Abwehrst\xE4rke, \u22124 Prozentpunkte CRITICAL.", passive: { block: 1, critical: -4 } },
     handschuhSelten: { name: "Robins Wettkampfhandschuh", kind: "passive", rare: true, description: "+2 Abwehrst\xE4rke, \u22128 Prozentpunkte CRITICAL.", passive: { block: 2, critical: -8 } },
     admin: { name: "Admin-Schl\xFCssel", kind: "active", description: "+2 Fokus, in der n\xE4chsten Runde \u22121 Abwehrst\xE4rke.", effect: { focus: 2, later: { block: -1 } } },
@@ -298,7 +425,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=3
+  // prototyp/bueroweg.mjs?v=6
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -874,15 +1001,14 @@ function figurenstimmeDatei(id) {
   }
   function figureValues(figure2) {
     return [
-      ["hp", "Arbeitswille", figure2.hp, 100, "Maximale Lebenspunkte"],
-      ["attack", "Durchsetzungsf\xE4higkeit", figure2.attack, 10, "Schaden beim Standardangriff"],
-      ["guard", "Nervenkost\xFCm", figure2.guard, 10, "Abgefangener Schaden beim Abwehren"],
-      ["reliability", "Zuverl\xE4ssigkeit", 100 - figure2.fail, 100, "Chance auf gelungene Abwehr"],
-      ["parry", "Aufmerksamkeit", figure2.parry, 45, "Paradechance f\xFCr extra Schutz und Fokus"],
-      ["accuracy", "Perfektionismus", 100 - figure2.miss, 100, "Trefferchance"],
-      ["critical", "Volltreffer", figure2.critical, 25, `Krit-Chance \xB7 +${CRITICAL_DAMAGE_BONUS} % Schaden`]
-    ].map(([id, label, value, max, description], index) => ({
-      label,
+      ["hp", figure2.hp, 100, "Maximale Lebenspunkte"],
+      ["attack", figure2.attack, 10, "Schaden beim Standardangriff"],
+      ["guard", figure2.guard, 10, "Abgefangener Schaden beim Abwehren"],
+      ["reliability", 100 - figure2.fail, 100, "Chance auf gelungene Abwehr"],
+      ["parry", figure2.parry, 45, "Paradechance f\xFCr extra Schutz und Fokus"],
+      ["accuracy", 100 - figure2.miss, 100, "Trefferchance"],
+      ["critical", figure2.critical, 25, `Krit-Chance \xB7 +${CRITICAL_DAMAGE_BONUS} % Schaden`]
+    ].map(([id, value, max, description], index) => ({
       value,
       max,
       description,
@@ -1027,11 +1153,173 @@ function figurenstimmeDatei(id) {
     el(body, "span", "", "stick-legs");
     return sprite;
   }
+  var specialTitleMeasure = document.createElement("canvas").getContext("2d");
+  if (specialTitleMeasure) specialTitleMeasure.font = "750 100px system-ui";
+  function renderSpecial(card, { name, cost, damage, guard, heal, miss, recoil, critical, lock }, { showChanceModifiers = true } = {}) {
+    card.classList.add("office-special-card");
+    const heading2 = el(card, "span", "", "office-special-heading");
+    const title = el(heading2, "span", name, "office-special-name");
+    const titleWidth = specialTitleMeasure == null ? void 0 : specialTitleMeasure.measureText(name.toLocaleUpperCase("de")).width;
+    if (titleWidth > 0) title.style.setProperty("--special-title-fit", `${9850 / titleWidth}cqw`);
+    const price = el(card, "span", "", "office-special-price");
+    price.dataset.costTier = cost < 3 ? "low" : cost < 4 ? "medium" : "high";
+    el(price, "span", "Kostet ");
+    el(price, "strong", `${cost} Fokus `);
+    el(price, "span", "pro Benutzung", "office-special-price-unit");
+    const opening = SPECIAL_ATTACK_OPENINGS[name];
+    const mainEffect = damage ? "damage" : "heal";
+    function effectText(key, plain, consequence) {
+      const lead = key === "miss" && name === "Kindergebr\xFCll" ? "An {stat} ist nicht zu denken" : key === mainEffect ? opening : "";
+      return lead ? `${lead}, darum ${consequence}` : plain;
+    }
+    const effects = [
+      guard && {
+        target: "self",
+        stat: "guard",
+        delta: guard,
+        text: "Gut f\xFCrs {stat} \u2013 du f\xE4ngst diese Runde bis zu {value} Schaden ab.",
+        detail: "Du bekommst den Schutz auch ohne Abwehraktion."
+      },
+      heal && {
+        target: "self",
+        stat: "hp",
+        delta: heal,
+        text: effectText("heal", "Du gewinnst bis zu {value} {stat}n zur\xFCck.", "gewinnst du bis zu {value} {stat}n zur\xFCck.")
+      },
+      recoil && {
+        target: "self",
+        stat: "hp",
+        delta: -recoil,
+        text: "Wenn du triffst, sp\xFCrst du den R\xFCcksto\xDF selbst und verlierst {value} {stat}n."
+      },
+      critical && {
+        target: "self",
+        stat: "critical",
+        delta: critical,
+        unit: " %-Pkt.",
+        text: showChanceModifiers ? `Deine Chance auf einen {stat} ${critical > 0 ? "steigt" : "sinkt"} bei diesem Angriff um {value}.` : `Mit diesem Angriff gelingt dir ${critical > 0 ? "leichter" : "seltener"} ein {stat}.`
+      },
+      damage && {
+        target: "opponent",
+        stat: "hp",
+        delta: -damage,
+        hint: "Grundschaden vor Abwehr",
+        text: effectText("damage", "Der {stat} deines Gegners sinkt um {value}.", "sinkt der {stat} deines Gegners um {value}.")
+      },
+      miss && {
+        target: "opponent",
+        stat: "accuracy",
+        delta: -miss,
+        unit: " %-Pkt.",
+        text: showChanceModifiers ? effectText(
+          "miss",
+          `Der {stat} deines Gegners ${miss > 0 ? "leidet" : "zahlt sich aus"}. Seine Trefferchance ${miss > 0 ? "sinkt" : "steigt"} diese Runde um {value}.`,
+          `${miss > 0 ? "sinkt" : "steigt"} die Trefferchance deines Gegners diese Runde um {value}.`
+        ) : `Dein Gegner trifft diese Runde ${miss > 0 ? "seltener" : "h\xE4ufiger"}, weil sein {stat} ${miss > 0 ? "sinkt" : "steigt"}.`
+      },
+      lock && { target: "opponent", label: "Gegenstand", state: "gesperrt", text: "Dein Gegner kann seinen ausger\xFCsteten Gegenstand diese Runde nicht einsetzen." }
+    ].filter(Boolean);
+    const groups = renderEffectSummary(heading2, effects, { showChanceModifiers });
+    const description = el(card, "small", "", "office-special-effects");
+    for (const group of groups) {
+      const section = el(description, "span", "", "office-special-effect-group");
+      for (const entry of group.effects) {
+        const effect = el(section, "span");
+        renderSpecialSentence(effect, entry.text, entry);
+        if (entry.detail) renderSpecialSentence(el(effect, "span", "", "office-special-detail"), entry.detail, entry);
+      }
+    }
+  }
+  function renderEffectSummary(parent, effects, { showChanceModifiers = true } = {}) {
+    var _a;
+    const groups = [
+      { title: "Du", effects: effects.filter((effect) => effect.target === "self") },
+      { title: "Gegner", effects: effects.filter((effect) => effect.target === "opponent") }
+    ].filter((group) => group.effects.length);
+    const visibleGroups = groups.map((group) => ({ ...group, effects: showChanceModifiers ? group.effects : group.effects.filter((effect) => !effect.unit) })).filter((group) => group.effects.length);
+    if (!visibleGroups.length) return groups;
+    const summary = el(parent, "span", "", "office-special-summary");
+    for (const group of visibleGroups) {
+      const rowsByTime = /* @__PURE__ */ new Map();
+      for (const effect of group.effects) {
+        const time = (_a = effect.when) != null ? _a : "";
+        if (!rowsByTime.has(time)) rowsByTime.set(time, []);
+        rowsByTime.get(time).push(effect);
+      }
+      for (const [time, rowEffects] of rowsByTime) {
+        const row = el(summary, "span", "", "office-special-summary-row");
+        const title = time && group.title === "Du" ? time : [group.title, time].filter(Boolean).join(" \xB7 ");
+        const label = el(row, "span", title, "office-special-marker-target");
+        if (time) label.classList.add("office-effect-row-time");
+        const markers = el(row, "span", "", "office-special-summary-markers");
+        for (const effect of rowEffects) renderEffectMarker(markers, effect);
+      }
+    }
+    return groups;
+  }
+  function renderEffectMarker(parent, { stat, label, delta, state, hint, unit = "" }) {
+    const marker = el(parent, "span", "", "office-special-stat-marker");
+    if (stat) specialStatBadge(marker, STAT_BADGES[stat]);
+    else el(marker, "span", label, "office-special-marker-label");
+    const value = state != null ? state : `${delta < 0 ? "\u2212" : "+"}${Math.abs(delta)}${unit}`;
+    const amount = el(marker, "strong", value, "office-special-marker-value");
+    amount.dataset.direction = delta > 0 ? "positive" : "negative";
+    if (hint) amount.title = hint;
+  }
+  function itemEffectMarkers({ effect = {}, passive = {} }) {
+    var _a;
+    const markers = [
+      ...itemModifierMarkers(effect),
+      ...itemModifierMarkers((_a = effect.later) != null ? _a : {}, "in 1 Rd."),
+      ...itemModifierMarkers(passive)
+    ];
+    if (effect.delayedHeal) {
+      markers.push({ target: "self", stat: "hp", delta: effect.delayedHeal, when: "in 2 Rd." });
+    }
+    if (effect.noGuardFocus) {
+      markers.push({ target: "self", label: "Abwehrfokus", state: "aus", hint: "Diese Runde kein Fokus durch Abwehr" });
+    }
+    return markers;
+  }
+  function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, parry, critical, focus, carton }, when) {
+    return [
+      heal && { stat: "hp", delta: heal },
+      attack && { stat: "attack", delta: attack },
+      guard && { stat: "guard", delta: guard },
+      block && { stat: "guard", delta: block },
+      miss && { stat: "accuracy", delta: -miss, unit: " %-Pkt." },
+      parry && { stat: "parry", delta: parry, unit: " %-Pkt." },
+      critical && { stat: "critical", delta: critical, unit: " %-Pkt." },
+      focus && { label: "Fokus", delta: focus },
+      carton && { label: "Deckung", delta: carton },
+      enemyMiss && { target: "opponent", stat: "accuracy", delta: -enemyMiss, unit: " %-Pkt." }
+    ].filter(Boolean).map((marker) => ({ target: "self", when, ...marker }));
+  }
+  function specialStatBadge(parent, { code, color, label }) {
+    const badge = el(parent, "abbr", code, "office-stat-code office-special-stat-code");
+    badge.title = label;
+    badge.style.setProperty("--stat-bar", color);
+  }
+  function renderSpecialSentence(parent, text, { stat, delta, unit }) {
+    for (const part of text.split(/(\{stat\}|\{value\})/)) {
+      if (part === "{stat}") {
+        const badge = STAT_BADGES[stat];
+        const word = el(parent, "span", "", "office-special-stat-name");
+        specialStatBadge(word, badge);
+        word.append(badge.label.slice(badge.code.length));
+      } else if (part === "{value}") {
+        const amount = el(parent, "strong", `${Math.abs(delta)}${unit ? "%-Punkte" : " Punkte"}`, "office-special-marker-value");
+        amount.dataset.direction = delta > 0 ? "positive" : "negative";
+      } else {
+        parent.append(part);
+      }
+    }
+  }
   function specialChoices(parent, figure2, value, onSelect) {
     const row = el(parent, "div", "", "office-choices");
     for (const [index, special2] of figure2.specials.entries()) {
-      const card = button(row, `${special2.name} \xB7 ${special2.cost} Fokus`, () => onSelect(index), { pressed: value === index });
-      el(card, "small", special2.description);
+      const card = button(row, "", () => onSelect(index), { pressed: value === index });
+      renderSpecial(card, special2);
     }
   }
   function setup(step) {
@@ -1043,25 +1331,31 @@ function figurenstimmeDatei(id) {
     let cards;
     let sprite;
     let voiceId;
-    let item = step.items[0];
-    let special2 = 0;
+    let item;
+    let special2;
+    let deckHintTimer;
+    let startHintTimer;
+    const hintDelay = 5e3;
+    const nextDeckHintAt = [];
+    let deckHint;
     let radarInFront = false;
     let notePopup;
     let noteTrigger;
     let noteMotion;
     let noteClosing = false;
     let activeCard = 0;
-    let cardOffsets = [0, 0, 0];
+    let cardOffsets = [];
     const deck = el(panel, "div", "", "office-deck");
     const track = el(deck, "div", "", "office-deck-track");
     const picker = el(track, "section", "", "office-picker office-deck-card");
     const profile = el(picker, "section", "", "office-profile");
     profile.setAttribute("aria-label", "Spielfigur w\xE4hlen");
-    const identity = el(profile, "div", "", "office-figure-header");
+    const profileContent = el(profile, "div", "", "office-profile-content");
+    const identity = el(profileContent, "div", "", "office-figure-header");
     const name = el(identity, "h3", "", "office-figure-name");
     name.setAttribute("aria-live", "polite");
     const group = el(identity, "p", "", "office-figure-group office-group-label");
-    const preview = el(profile, "div", "", "office-preview-frame");
+    const preview = el(profileContent, "div", "", "office-preview-frame");
     preview.setAttribute("role", "group");
     preview.setAttribute("aria-label", `Figurenvorschau \xB7 ${step.season}`);
     const winter = step.season === "Winter";
@@ -1075,19 +1369,17 @@ function figurenstimmeDatei(id) {
     const next = button(navigation, "\u203A", () => change(1), { disabled: step.figures.length < 2 });
     next.setAttribute("aria-label", "N\xE4chste Spielfigur");
     const quote = el(preview, "p", "", "speech-bubble");
-    const noteBox = el(profile, "div", "", "office-note-box");
+    const noteBox = el(profileContent, "div", "", "office-note-box");
     const noteToggle = button(noteBox, "", openNote);
     noteToggle.className = "office-note-toggle";
     noteToggle.setAttribute("aria-haspopup", "dialog");
     noteToggle.setAttribute("aria-expanded", "false");
     const noteWindow = el(noteToggle, "span", "", "office-note-window");
     const note = el(noteWindow, "span", "", "office-note-text");
-    const noteArrow = el(noteToggle, "span", "\u2304", "office-note-arrow");
-    noteArrow.setAttribute("aria-hidden", "true");
-    const values = button(profile, "", swapStatLayers);
+    const values = button(profileContent, "", swapStatLayers);
     values.className = "office-values";
     values.setAttribute("aria-label", "Figurenwerte: Radar anzeigen");
-    const summary = el(profile, "span");
+    const summary = el(profileContent, "span");
     summary.id = "office-stat-summary";
     summary.hidden = true;
     values.setAttribute("aria-describedby", summary.id);
@@ -1111,30 +1403,50 @@ function figurenstimmeDatei(id) {
       return { number, denominator, fill: el(track2, "span") };
     });
     const updateRadar = radar(el(plot, "span", "", "office-radar-layer"), initialAxes);
-    const back = button(picker, "\u2193 Zur\xFCck zur Figur", () => snapDeck(0));
-    back.className = "office-deck-back";
+    const back = deckLink(picker, "Zur\xFCck", 0, true);
     const loadout = el(track, "section", "", "office-specials-page office-deck-card");
-    const forward = button(loadout, "", () => snapDeck(1));
-    forward.className = "office-specials-teaser";
-    el(forward, "span", "Spezialattacken", "office-specials-teaser-title");
-    el(forward, "span", "\u2191", "office-specials-teaser-arrow").setAttribute("aria-hidden", "true");
-    const specialsHeading = el(loadout, "h2", "Spezialattacken", "office-heading");
+    const forward = deckLink(loadout, "Spezialattacken", 1);
+    const specialsHeading = el(loadout, "h2", "Spezialattacken", "office-heading office-loadout-title");
     specialsHeading.tabIndex = -1;
     const loadoutContent = el(loadout, "div", "", "office-loadout");
-    const choices = el(loadoutContent, "div");
-    const loadoutFooter = el(loadout, "div", "", "office-loadout-footer");
-    const directoryBack = button(loadout, "\u2193 Zur\xFCck zu Spezialattacken", () => snapDeck(1));
+    const loadoutLayout = el(loadoutContent, "div", "", "office-loadout-layout");
+    const attacks = el(loadoutLayout, "section", "", "office-loadout-attacks");
+    el(attacks, "p", "Du sammelst Fokus beim erfolgreichen Abwehren und verbrauchst ihn f\xFCr Spezialattacken.", "office-muted");
+    const choices = el(attacks, "div", "", "office-special-choices");
+    const equipmentBack = deckLink(loadout, "Zur\xFCck", 1, true);
+    const equipment = el(track, "section", "", "office-equipment-page office-deck-card");
+    const equipmentForward = deckLink(equipment, "Startgegenstand", 2);
+    const equipmentHeading = el(equipment, "h2", "Startgegenstand", "office-heading office-loadout-title");
+    equipmentHeading.tabIndex = -1;
+    const equipmentContent = el(equipment, "div", "", "office-loadout");
+    const equipmentLayout = el(equipmentContent, "div", "", "office-equipment-layout");
+    const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
+    const start2 = button(equipmentFooter, "Durchlauf starten", () => {
+      cue();
+      advance({ character: step.figures[position], item, special: special2 });
+    }, { primary: true, disabled: true });
+    const directoryBack = button(equipment, "\u2193 Zur\xFCck zum Startgegenstand", () => snapDeck(2));
     directoryBack.className = "office-deck-back";
     const directory = el(track, "section", "", "office-directory-page office-deck-card");
-    const directoryForward = button(directory, "\u2191 B\xFCrokartei", () => snapDeck(2));
+    const directoryForward = button(directory, "\u2191 B\xFCrokartei", () => snapDeck(3));
     directoryForward.className = "office-directory-teaser";
     const directoryHeading = el(directory, "h2", "B\xFCrokartei", "office-heading");
     directoryHeading.tabIndex = -1;
     const directoryContent = el(directory, "div", "", "office-directory-content");
-    const directoryTabs = el(directoryContent, "div", "", "office-directory-tabs");
+    const directoryLayout = el(directoryContent, "div");
+    const directoryTabs = el(directoryLayout, "div", "", "office-directory-tabs");
     const npcTab = button(directoryTabs, "NPCs", () => showDirectory(false), { pressed: true });
     const bossTab = button(directoryTabs, "Bossgegner", () => showDirectory(true), { pressed: false });
-    const directoryEntries = el(directoryContent, "div", "", "office-directory-entries");
+    const directoryEntries = el(directoryLayout, "div", "", "office-directory-entries");
+    const deckCards = [picker, loadout, equipment, directory];
+    function deckLink(parent, title, index, isBack = false) {
+      const link = button(parent, "", () => snapDeck(index));
+      link.className = isBack ? "office-deck-back office-arrow-back" : "office-deck-teaser";
+      el(link, "span", "\u2039", "office-deck-arrow").setAttribute("aria-hidden", "true");
+      el(link, "span", title, isBack ? "" : "office-loadout-title");
+      el(link, "span", "\u203A", "office-deck-arrow").setAttribute("aria-hidden", "true");
+      return link;
+    }
     function showDirectory(bosses) {
       npcTab.setAttribute("aria-pressed", !bosses);
       bossTab.setAttribute("aria-pressed", bosses);
@@ -1149,6 +1461,7 @@ function figurenstimmeDatei(id) {
         el(entry, "strong", figure2.name);
         showGroup(entry, el(entry, "span", "", "office-group-label"), figure2);
       }
+      fitSelectionContent(directoryContent, directoryLayout);
     }
     function swapStatLayers() {
       radarInFront = !radarInFront;
@@ -1164,6 +1477,7 @@ function figurenstimmeDatei(id) {
       track.style.transform = `translateY(${offset}px)`;
     }
     function snapDeck(index, velocity = 0) {
+      deckHint == null ? void 0 : deckHint.cancel();
       const target = -cardOffsets[index];
       const distance = Math.abs(target - deckPosition());
       const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : Math.min(480, Math.max(230, distance / Math.max(0.85, Math.abs(velocity))));
@@ -1171,23 +1485,34 @@ function figurenstimmeDatei(id) {
       if (activeCard === index) return;
       activeCard = index;
       if (index) stopPreviewVoice();
+      scheduleDeckHint(duration);
       updateDeckAccess();
-      [forward, specialsHeading, directoryHeading][index].focus({ preventScroll: true });
+      fitSelection();
+      [forward, specialsHeading, equipmentHeading, directoryHeading][index].focus({ preventScroll: true });
     }
     function updateDeckAccess() {
       deck.classList.toggle("office-deck-specials", activeCard === 1);
-      deck.classList.toggle("office-deck-directory", activeCard === 2);
+      deck.classList.toggle("office-deck-equipment", activeCard === 2);
+      deck.classList.toggle("office-deck-directory", activeCard === 3);
+      deckCards.forEach((card, index) => {
+        card.dataset.active = String(index === activeCard);
+      });
       profile.inert = activeCard !== 0;
-      loadoutContent.inert = loadoutFooter.inert = activeCard !== 1;
-      directoryContent.inert = activeCard !== 2;
+      loadoutContent.inert = activeCard !== 1;
+      equipmentContent.inert = equipmentFooter.inert = activeCard !== 2;
+      directoryContent.inert = activeCard !== 3;
       back.hidden = activeCard !== 1;
-      directoryBack.hidden = activeCard !== 2;
+      equipmentBack.hidden = activeCard !== 2;
+      directoryBack.hidden = activeCard !== 3;
       forward.tabIndex = activeCard === 0 ? 0 : -1;
       forward.setAttribute("aria-expanded", activeCard === 1);
-      directoryForward.tabIndex = activeCard === 1 ? 0 : -1;
-      directoryForward.setAttribute("aria-expanded", activeCard === 2);
+      equipmentForward.tabIndex = activeCard === 1 ? 0 : -1;
+      equipmentForward.setAttribute("aria-expanded", activeCard === 2);
+      directoryForward.tabIndex = activeCard === 2 ? 0 : -1;
+      directoryForward.setAttribute("aria-expanded", activeCard === 3);
     }
     function openNote() {
+      deckHint == null ? void 0 : deckHint.cancel();
       const figure2 = FIGURES[figureAt(0)];
       showNote(noteToggle, figure2.name, figure2.note);
     }
@@ -1200,11 +1525,13 @@ function figurenstimmeDatei(id) {
       const card = button(notePopup, "", closeNote);
       card.className = "office-note-popup-card";
       card.setAttribute("aria-label", "Figureninfo schlie\xDFen");
+      const isPlayerNote = trigger === noteToggle;
       const details = el(card, "span", text, "office-note-popup-text");
-      if (trigger === noteToggle) details.classList.add("office-note-text");
+      if (isPlayerNote) details.classList.add("office-note-text");
       details.id = "office-note-description";
       card.setAttribute("aria-describedby", details.id);
-      const title = el(card, "strong", name2, "office-note-popup-name");
+      const title = el(card, "strong", isPlayerNote ? "SPIELRINFO" : name2, "office-note-popup-name");
+      if (isPlayerNote) title.classList.add("office-player-note-title");
       card.prepend(title);
       el(card, "span", "\xD7", "office-note-popup-close").setAttribute("aria-hidden", "true");
       notePopup.addEventListener("cancel", (event) => {
@@ -1310,10 +1637,16 @@ function figurenstimmeDatei(id) {
       updateRadar(axes);
       choices.textContent = "";
       specialChoices(choices, figure2, special2, (index) => {
+        if (special2 === void 0) {
+          nextDeckHintAt[1] = performance.now() + hintDelay;
+          scheduleDeckHint();
+        }
         special2 = index;
         Array.from(choices.querySelectorAll("button")).forEach((card, i) => card.setAttribute("aria-pressed", i === index));
+        updateLoadoutSelection();
       });
-      updateDeckOverflow();
+      updateLoadoutSelection();
+      fitSelectionContent(profile, profileContent);
       speak();
     }
     function figureAt(offset) {
@@ -1329,12 +1662,17 @@ function figurenstimmeDatei(id) {
     }
     function change(direction) {
       if (step.figures.length < 2 || moving) return;
+      window.clearTimeout(deckHintTimer);
+      deckHint == null ? void 0 : deckHint.cancel();
       function finish() {
         position = (position + direction + step.figures.length) % step.figures.length;
-        special2 = 0;
+        special2 = void 0;
+        nextDeckHintAt[1] = void 0;
         moving = false;
         stage.classList.remove("office-sliding");
         showFigure();
+        nextDeckHintAt[0] = performance.now() + hintDelay;
+        scheduleDeckHint();
       }
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
         finish();
@@ -1344,6 +1682,23 @@ function figurenstimmeDatei(id) {
       stage.classList.add("office-sliding");
       placeCards(-direction);
       later(180, finish);
+    }
+    function scheduleDeckHint(minimumDelay = 0) {
+      window.clearTimeout(deckHintTimer);
+      const nextHint = nextDeckHintAt[activeCard];
+      if (nextHint === void 0) return;
+      deckHintTimer = window.setTimeout(hintAtNextCard, Math.max(minimumDelay, nextHint - performance.now()));
+    }
+    function hintAtNextCard() {
+      nextDeckHintAt[activeCard] = performance.now() + hintDelay;
+      scheduleDeckHint();
+      if (document.hidden || swipe || moving || notePopup || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const offset = -cardOffsets[activeCard];
+      deckHint = track.animate([
+        { transform: `translateY(${offset}px)` },
+        { transform: `translateY(${offset - 16}px)`, offset: 0.42 },
+        { transform: `translateY(${offset}px)` }
+      ], { duration: 540, easing: "ease-in-out" });
     }
     function keydown(event) {
       if (notePopup) {
@@ -1360,6 +1715,7 @@ function figurenstimmeDatei(id) {
       change(event.key === "ArrowLeft" ? -1 : 1);
     }
     function pointerdown(event) {
+      deckHint == null ? void 0 : deckHint.cancel();
       dragged = false;
       if (!event.isPrimary || event.pointerType !== "touch") return;
       if (notePopup || moving || event.target.closest("input, select, textarea")) return;
@@ -1389,7 +1745,7 @@ function figurenstimmeDatei(id) {
         swipe.lastY = event.clientY;
         swipe.lastTime = event.timeStamp;
         const offset = swipe.start + y;
-        const bounded = Math.max(-cardOffsets[2], Math.min(0, offset));
+        const bounded = Math.max(-cardOffsets[cardOffsets.length - 1], Math.min(0, offset));
         positionDeck(bounded + Math.max(-24, Math.min(24, (offset - bounded) * 0.28)));
         return;
       }
@@ -1432,26 +1788,46 @@ function figurenstimmeDatei(id) {
       dragged = false;
     }
     function resize() {
-      var _a2, _b;
       if (swipe) return;
-      const height = (_b = (_a2 = window.visualViewport) == null ? void 0 : _a2.height) != null ? _b : window.innerHeight;
-      deck.style.height = `${Math.max(300, Math.floor(height - deck.getBoundingClientRect().top - 12))}px`;
+      deckHint == null ? void 0 : deckHint.cancel();
+      const viewport = window.visualViewport;
+      const height = viewport && viewport.scale === 1 ? viewport.height : window.innerHeight;
+      deck.style.height = `${Math.max(0, Math.floor(height - deck.getBoundingClientRect().top - 12))}px`;
       const heightAvailable = deck.clientHeight;
       const peek = heightAvailable - picker.offsetHeight;
       const gap = loadout.offsetTop - picker.offsetHeight;
-      cardOffsets = [
-        0,
-        loadout.offsetTop - peek + gap,
-        directory.offsetTop + directory.offsetHeight - heightAvailable
-      ];
+      cardOffsets = deckCards.map((card, index) => {
+        if (index === 0) return 0;
+        if (index === deckCards.length - 1) return card.offsetTop + card.offsetHeight - heightAvailable;
+        return card.offsetTop - peek + gap;
+      });
       positionDeck(-cardOffsets[activeCard]);
-      updateDeckOverflow();
+      fitSelection();
       if (!moving) placeCards(0);
     }
-    function updateDeckOverflow() {
-      for (const card of [profile, loadoutContent, directoryContent]) {
-        card.classList.toggle("office-deck-overflow", card.scrollHeight > card.clientHeight + 1);
+    function fitSelectionContent(viewport, content) {
+      content.style.transform = "";
+      const { paddingTop, paddingBottom } = getComputedStyle(viewport);
+      const availableHeight = viewport.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom);
+      const neededHeight = content.scrollHeight;
+      if (neededHeight > availableHeight && availableHeight > 0) {
+        content.style.transform = `scale(${availableHeight / neededHeight})`;
       }
+    }
+    function fitSelection() {
+      fitSelectionContent(profile, profileContent);
+      fitSelectionContent(loadoutContent, loadoutLayout);
+      fitSelectionContent(equipmentContent, equipmentLayout);
+      fitSelectionContent(directoryContent, directoryLayout);
+    }
+    function updateLoadoutSelection() {
+      const needsSpecial = special2 === void 0;
+      choices.classList.toggle("office-special-pending", needsSpecial);
+      itemChoices.classList.toggle("office-item-pending", !needsSpecial && item === void 0);
+      itemChoices.classList.toggle("office-item-selected", item !== void 0);
+      start2.disabled = needsSpecial || item === void 0;
+      fitSelectionContent(loadoutContent, loadoutLayout);
+      fitSelectionContent(equipmentContent, equipmentLayout);
     }
     const gestures = { keydown, pointerdown, pointermove, pointerup, pointercancel: resetCards, click: suppressSwipeClick };
     document.body.classList.add("office-choosing");
@@ -1460,25 +1836,44 @@ function figurenstimmeDatei(id) {
     (_a = window.visualViewport) == null ? void 0 : _a.addEventListener("resize", resize);
     leaveSetup = () => {
       var _a2;
+      window.clearTimeout(deckHintTimer);
+      window.clearTimeout(startHintTimer);
+      deckHint == null ? void 0 : deckHint.cancel();
       removeNote();
       document.body.classList.remove("office-choosing");
       for (const [type, handler] of Object.entries(gestures)) document.removeEventListener(type, handler, true);
       window.removeEventListener("resize", resize);
       (_a2 = window.visualViewport) == null ? void 0 : _a2.removeEventListener("resize", resize);
     };
-    const itemLabel = el(loadoutContent, "label", "Startgegenstand ", "office-select");
-    const itemSelect = el(itemLabel, "select");
-    for (const id of step.items) el(itemSelect, "option", ITEMS[id].name).value = id;
-    itemSelect.value = item;
-    itemSelect.addEventListener("change", () => {
-      item = itemSelect.value;
-      description.textContent = ITEMS[item].description;
+    const itemChoices = el(equipmentLayout, "div", "", "office-item-choices");
+    const itemButtons = step.items.map((id) => {
+      const card = button(itemChoices, "", () => {
+        if (item === void 0) {
+          startHintTimer = window.setTimeout(() => start2.classList.add("office-start-hint"), hintDelay);
+        }
+        item = id;
+        itemButtons.forEach((choice, index) => choice.setAttribute("aria-pressed", step.items[index] === item));
+        showItemDescription(id);
+        updateLoadoutSelection();
+      }, { pressed: false });
+      const previewSlot = el(card, "span", "", "office-item-preview");
+      previewSlot.setAttribute("aria-hidden", "true");
+      el(card, "span", ITEMS[id].name);
+      return card;
     });
-    const description = el(loadoutContent, "p", ITEMS[item].description, "office-muted");
-    button(loadoutFooter, "Durchlauf starten", () => {
-      cue();
-      advance({ character: step.figures[position], item, special: special2 });
-    }, { primary: true });
+    const itemDetail = el(equipmentLayout, "div", "", "office-item-detail");
+    itemDetail.setAttribute("aria-live", "polite");
+    const itemSummary = el(itemDetail, "div", "", "office-item-summary");
+    itemSummary.hidden = true;
+    const description = el(itemDetail, "p", "W\xE4hle einen Startgegenstand, um seine Wirkung zu sehen.", "office-muted");
+    function showItemDescription(id) {
+      var _a2;
+      const entry = ITEMS[id];
+      description.textContent = (_a2 = entry.startDescription) != null ? _a2 : entry.description;
+      itemSummary.replaceChildren();
+      renderEffectSummary(itemSummary, itemEffectMarkers(entry));
+      itemSummary.hidden = !itemSummary.childElementCount;
+    }
     showDirectory(false);
     showFigure();
     updateDeckAccess();
@@ -1535,6 +1930,16 @@ function figurenstimmeDatei(id) {
       if (text) el(parent, "p", `${name} \xB7 ${text}`);
     }
   }
+  function roundChanceSummary(card, label, changes) {
+    const row = el(card, "small", label);
+    for (const [stat, before, after] of changes) {
+      const text = before === after ? `${after} %` : `${before} % \u2192 ${after} %`;
+      row.append(" \xB7 ");
+      const chance = el(row, "span", "", "office-special-stat-marker");
+      specialStatBadge(chance, STAT_BADGES[stat]);
+      el(chance, "span", text);
+    }
+  }
   function roundScreen(step) {
     var _a, _b, _c;
     heading(step, `${step.room} \xB7 Runde ${step.round}`, `Kampf ${step.position}/7`);
@@ -1556,6 +1961,7 @@ function figurenstimmeDatei(id) {
     if (step.error) el(panel, "p", step.error, "office-event");
     const consumables = el(panel, "div", "", "office-choices office-inventory");
     const actions = el(panel, "div", "", "office-actions");
+    const baseline = roundPreview(step);
     let selectedItem;
     let boost = false;
     function draw() {
@@ -1601,17 +2007,32 @@ function figurenstimmeDatei(id) {
         const special2 = plan.action.special;
         const card = button(
           actions,
-          special2 ? `${special2.name} \xB7 ${special2.cost} Fokus` : labels[type],
+          special2 ? "" : labels[type],
           () => {
             cue();
             advance(action);
           },
           { primary: type === "attack", disabled: !plan.allowed }
         );
-        if (special2) el(card, "small", special2.description);
-        if (outgoing.damage) el(card, "small", `${outgoing.damage} Grundschaden \xB7 MISS ${outgoing.miss} % \xB7 CRITICAL ${outgoing.critical} %`);
-        if (type === "guard") el(card, "small", `${outgoing.block} Schutz \xB7 Fehler ${outgoing.fail} % \xB7 Parade ${outgoing.parry} %`);
-        if (incoming.damage) el(card, "small", `Gegner ${incoming.damage} Grundschaden \xB7 MISS ${incoming.miss} % \xB7 CRITICAL ${incoming.critical} %`);
+        if (special2) renderSpecial(card, special2, { showChanceModifiers: false });
+        if (outgoing.damage) {
+          roundChanceSummary(card, `${outgoing.damage} Grundschaden`, [
+            ["accuracy", 100 - baseline.outgoing.miss, 100 - outgoing.miss],
+            ["critical", baseline.outgoing.critical, outgoing.critical]
+          ]);
+        }
+        if (type === "guard") {
+          roundChanceSummary(card, `${outgoing.block} Schutz`, [
+            ["reliability", 100 - baseline.outgoing.fail, 100 - outgoing.fail],
+            ["parry", baseline.outgoing.parry, outgoing.parry]
+          ]);
+        }
+        if (incoming.damage) {
+          roundChanceSummary(card, `Gegner ${incoming.damage} Grundschaden`, [
+            ["accuracy", 100 - baseline.incoming.miss, 100 - incoming.miss],
+            ["critical", baseline.incoming.critical, incoming.critical]
+          ]);
+        }
       }
     }
     draw();

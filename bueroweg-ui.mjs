@@ -1,5 +1,5 @@
-import { CRITICAL_DAMAGE_BONUS, INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs?v=3";
-import { BOSSES, FIGURES, GROUPS, ITEMS, STAT_BADGES } from "./spielwerte.mjs";
+import { CRITICAL_DAMAGE_BONUS, INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs?v=6";
+import { BOSSES, FIGURES, GROUPS, ITEMS, SPECIAL_ATTACK_OPENINGS, STAT_BADGES } from "./spielwerte.mjs?v=3";
 
 const panel = document.querySelector("#game");
 const seedInput = document.querySelector("#seed");
@@ -107,15 +107,15 @@ function portrait(parent, figure) {
 
 function figureValues(figure) {
   return [
-    ["hp", "Arbeitswille", figure.hp, 100, "Maximale Lebenspunkte"],
-    ["attack", "Durchsetzungsfähigkeit", figure.attack, 10, "Schaden beim Standardangriff"],
-    ["guard", "Nervenkostüm", figure.guard, 10, "Abgefangener Schaden beim Abwehren"],
-    ["reliability", "Zuverlässigkeit", 100 - figure.fail, 100, "Chance auf gelungene Abwehr"],
-    ["parry", "Aufmerksamkeit", figure.parry, 45, "Paradechance für extra Schutz und Fokus"],
-    ["accuracy", "Perfektionismus", 100 - figure.miss, 100, "Trefferchance"],
-    ["critical", "Volltreffer", figure.critical, 25, `Krit-Chance · +${CRITICAL_DAMAGE_BONUS} % Schaden`],
-  ].map(([id, label, value, max, description], index) => ({
-    label, value, max, description, scale: index < 3 ? max : null, ...STAT_BADGES[id],
+    ["hp", figure.hp, 100, "Maximale Lebenspunkte"],
+    ["attack", figure.attack, 10, "Schaden beim Standardangriff"],
+    ["guard", figure.guard, 10, "Abgefangener Schaden beim Abwehren"],
+    ["reliability", 100 - figure.fail, 100, "Chance auf gelungene Abwehr"],
+    ["parry", figure.parry, 45, "Paradechance für extra Schutz und Fokus"],
+    ["accuracy", 100 - figure.miss, 100, "Trefferchance"],
+    ["critical", figure.critical, 25, `Krit-Chance · +${CRITICAL_DAMAGE_BONUS} % Schaden`],
+  ].map(([id, value, max, description], index) => ({
+    value, max, description, scale: index < 3 ? max : null, ...STAT_BADGES[id],
   }));
 }
 
@@ -259,11 +259,175 @@ function previewSprite(parent, figure, character) {
   return sprite;
 }
 
+const specialTitleMeasure = document.createElement("canvas").getContext("2d");
+if (specialTitleMeasure) specialTitleMeasure.font = "750 100px system-ui";
+
+function renderSpecial(card, { name, cost, damage, guard, heal, miss, recoil, critical, lock }, { showChanceModifiers = true } = {}) {
+  card.classList.add("office-special-card");
+  const heading = el(card, "span", "", "office-special-heading");
+  const title = el(heading, "span", name, "office-special-name");
+  const titleWidth = specialTitleMeasure?.measureText(name.toLocaleUpperCase("de")).width;
+  if (titleWidth > 0) title.style.setProperty("--special-title-fit", `${9850 / titleWidth}cqw`);
+  const price = el(card, "span", "", "office-special-price");
+  price.dataset.costTier = cost < 3 ? "low" : cost < 4 ? "medium" : "high";
+  el(price, "span", "Kostet ");
+  el(price, "strong", `${cost} Fokus `);
+  el(price, "span", "pro Benutzung", "office-special-price-unit");
+  const opening = SPECIAL_ATTACK_OPENINGS[name];
+  const mainEffect = damage ? "damage" : "heal";
+  function effectText(key, plain, consequence) {
+    const lead = key === "miss" && name === "Kindergebrüll" ? "An {stat} ist nicht zu denken" : key === mainEffect ? opening : "";
+    return lead ? `${lead}, darum ${consequence}` : plain;
+  }
+  const effects = [
+    guard && {
+      target: "self",
+      stat: "guard",
+      delta: guard,
+      text: "Gut fürs {stat} – du fängst diese Runde bis zu {value} Schaden ab.",
+      detail: "Du bekommst den Schutz auch ohne Abwehraktion.",
+    },
+    heal && { target: "self", stat: "hp", delta: heal,
+      text: effectText("heal", "Du gewinnst bis zu {value} {stat}n zurück.", "gewinnst du bis zu {value} {stat}n zurück.") },
+    recoil && { target: "self", stat: "hp", delta: -recoil,
+      text: "Wenn du triffst, spürst du den Rückstoß selbst und verlierst {value} {stat}n." },
+    critical && {
+      target: "self",
+      stat: "critical",
+      delta: critical,
+      unit: " %-Pkt.",
+      text: showChanceModifiers
+        ? `Deine Chance auf einen {stat} ${critical > 0 ? "steigt" : "sinkt"} bei diesem Angriff um {value}.`
+        : `Mit diesem Angriff gelingt dir ${critical > 0 ? "leichter" : "seltener"} ein {stat}.`,
+    },
+    damage && {
+      target: "opponent",
+      stat: "hp",
+      delta: -damage,
+      hint: "Grundschaden vor Abwehr",
+      text: effectText("damage", "Der {stat} deines Gegners sinkt um {value}.", "sinkt der {stat} deines Gegners um {value}."),
+    },
+    miss && {
+      target: "opponent",
+      stat: "accuracy",
+      delta: -miss,
+      unit: " %-Pkt.",
+      text: showChanceModifiers
+        ? effectText("miss",
+          `Der {stat} deines Gegners ${miss > 0 ? "leidet" : "zahlt sich aus"}. Seine Trefferchance ${miss > 0 ? "sinkt" : "steigt"} diese Runde um {value}.`,
+          `${miss > 0 ? "sinkt" : "steigt"} die Trefferchance deines Gegners diese Runde um {value}.`)
+        : `Dein Gegner trifft diese Runde ${miss > 0 ? "seltener" : "häufiger"}, weil sein {stat} ${miss > 0 ? "sinkt" : "steigt"}.`,
+    },
+    lock && { target: "opponent", label: "Gegenstand", state: "gesperrt", text: "Dein Gegner kann seinen ausgerüsteten Gegenstand diese Runde nicht einsetzen." },
+  ].filter(Boolean);
+  const groups = renderEffectSummary(heading, effects, { showChanceModifiers });
+  const description = el(card, "small", "", "office-special-effects");
+  for (const group of groups) {
+    const section = el(description, "span", "", "office-special-effect-group");
+    for (const entry of group.effects) {
+      const effect = el(section, "span");
+      renderSpecialSentence(effect, entry.text, entry);
+      if (entry.detail) renderSpecialSentence(el(effect, "span", "", "office-special-detail"), entry.detail, entry);
+    }
+  }
+}
+
+function renderEffectSummary(parent, effects, { showChanceModifiers = true } = {}) {
+  const groups = [
+    { title: "Du", effects: effects.filter(effect => effect.target === "self") },
+    { title: "Gegner", effects: effects.filter(effect => effect.target === "opponent") },
+  ].filter(group => group.effects.length);
+  const visibleGroups = groups
+    .map(group => ({ ...group, effects: showChanceModifiers ? group.effects : group.effects.filter(effect => !effect.unit) }))
+    .filter(group => group.effects.length);
+  if (!visibleGroups.length) return groups;
+  const summary = el(parent, "span", "", "office-special-summary");
+  for (const group of visibleGroups) {
+    const rowsByTime = new Map();
+    for (const effect of group.effects) {
+      const time = effect.when ?? "";
+      if (!rowsByTime.has(time)) rowsByTime.set(time, []);
+      rowsByTime.get(time).push(effect);
+    }
+    for (const [time, rowEffects] of rowsByTime) {
+      const row = el(summary, "span", "", "office-special-summary-row");
+      const title = time && group.title === "Du" ? time : [group.title, time].filter(Boolean).join(" · ");
+      const label = el(row, "span", title, "office-special-marker-target");
+      if (time) label.classList.add("office-effect-row-time");
+      const markers = el(row, "span", "", "office-special-summary-markers");
+      for (const effect of rowEffects) renderEffectMarker(markers, effect);
+    }
+  }
+  return groups;
+}
+
+function renderEffectMarker(parent, { stat, label, delta, state, hint, unit = "" }) {
+  const marker = el(parent, "span", "", "office-special-stat-marker");
+  if (stat) specialStatBadge(marker, STAT_BADGES[stat]);
+  else el(marker, "span", label, "office-special-marker-label");
+  const value = state ?? `${delta < 0 ? "−" : "+"}${Math.abs(delta)}${unit}`;
+  const amount = el(marker, "strong", value, "office-special-marker-value");
+  amount.dataset.direction = delta > 0 ? "positive" : "negative";
+  if (hint) amount.title = hint;
+}
+
+function itemEffectMarkers({ effect = {}, passive = {} }) {
+  const markers = [
+    ...itemModifierMarkers(effect),
+    ...itemModifierMarkers(effect.later ?? {}, "in 1 Rd."),
+    ...itemModifierMarkers(passive),
+  ];
+  if (effect.delayedHeal) {
+    markers.push({ target: "self", stat: "hp", delta: effect.delayedHeal, when: "in 2 Rd." });
+  }
+  if (effect.noGuardFocus) {
+    markers.push({ target: "self", label: "Abwehrfokus", state: "aus", hint: "Diese Runde kein Fokus durch Abwehr" });
+  }
+  return markers;
+}
+
+function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, parry, critical, focus, carton }, when) {
+  return [
+    heal && { stat: "hp", delta: heal },
+    attack && { stat: "attack", delta: attack },
+    guard && { stat: "guard", delta: guard },
+    block && { stat: "guard", delta: block },
+    miss && { stat: "accuracy", delta: -miss, unit: " %-Pkt." },
+    parry && { stat: "parry", delta: parry, unit: " %-Pkt." },
+    critical && { stat: "critical", delta: critical, unit: " %-Pkt." },
+    focus && { label: "Fokus", delta: focus },
+    carton && { label: "Deckung", delta: carton },
+    enemyMiss && { target: "opponent", stat: "accuracy", delta: -enemyMiss, unit: " %-Pkt." },
+  ].filter(Boolean).map(marker => ({ target: "self", when, ...marker }));
+}
+
+function specialStatBadge(parent, { code, color, label }) {
+  const badge = el(parent, "abbr", code, "office-stat-code office-special-stat-code");
+  badge.title = label;
+  badge.style.setProperty("--stat-bar", color);
+}
+
+function renderSpecialSentence(parent, text, { stat, delta, unit }) {
+  for (const part of text.split(/(\{stat\}|\{value\})/)) {
+    if (part === "{stat}") {
+      const badge = STAT_BADGES[stat];
+      const word = el(parent, "span", "", "office-special-stat-name");
+      specialStatBadge(word, badge);
+      word.append(badge.label.slice(badge.code.length));
+    } else if (part === "{value}") {
+      const amount = el(parent, "strong", `${Math.abs(delta)}${unit ? "%-Punkte" : " Punkte"}`, "office-special-marker-value");
+      amount.dataset.direction = delta > 0 ? "positive" : "negative";
+    } else {
+      parent.append(part);
+    }
+  }
+}
+
 function specialChoices(parent, figure, value, onSelect) {
   const row = el(parent, "div", "", "office-choices");
   for (const [index, special] of figure.specials.entries()) {
-    const card = button(row, `${special.name} · ${special.cost} Fokus`, () => onSelect(index), { pressed: value === index });
-    el(card, "small", special.description);
+    const card = button(row, "", () => onSelect(index), { pressed: value === index });
+    renderSpecial(card, special);
   }
 }
 
@@ -275,25 +439,31 @@ function setup(step) {
   let cards;
   let sprite;
   let voiceId;
-  let item = step.items[0];
-  let special = 0;
+  let item;
+  let special;
+  let deckHintTimer;
+  let startHintTimer;
+  const hintDelay = 5000;
+  const nextDeckHintAt = [];
+  let deckHint;
   let radarInFront = false;
   let notePopup;
   let noteTrigger;
   let noteMotion;
   let noteClosing = false;
   let activeCard = 0;
-  let cardOffsets = [0, 0, 0];
+  let cardOffsets = [];
   const deck = el(panel, "div", "", "office-deck");
   const track = el(deck, "div", "", "office-deck-track");
   const picker = el(track, "section", "", "office-picker office-deck-card");
   const profile = el(picker, "section", "", "office-profile");
   profile.setAttribute("aria-label", "Spielfigur wählen");
-  const identity = el(profile, "div", "", "office-figure-header");
+  const profileContent = el(profile, "div", "", "office-profile-content");
+  const identity = el(profileContent, "div", "", "office-figure-header");
   const name = el(identity, "h3", "", "office-figure-name");
   name.setAttribute("aria-live", "polite");
   const group = el(identity, "p", "", "office-figure-group office-group-label");
-  const preview = el(profile, "div", "", "office-preview-frame");
+  const preview = el(profileContent, "div", "", "office-preview-frame");
   preview.setAttribute("role", "group");
   preview.setAttribute("aria-label", `Figurenvorschau · ${step.season}`);
   const winter = step.season === "Winter";
@@ -307,19 +477,17 @@ function setup(step) {
   const next = button(navigation, "›", () => change(1), { disabled: step.figures.length < 2 });
   next.setAttribute("aria-label", "Nächste Spielfigur");
   const quote = el(preview, "p", "", "speech-bubble");
-  const noteBox = el(profile, "div", "", "office-note-box");
+  const noteBox = el(profileContent, "div", "", "office-note-box");
   const noteToggle = button(noteBox, "", openNote);
   noteToggle.className = "office-note-toggle";
   noteToggle.setAttribute("aria-haspopup", "dialog");
   noteToggle.setAttribute("aria-expanded", "false");
   const noteWindow = el(noteToggle, "span", "", "office-note-window");
   const note = el(noteWindow, "span", "", "office-note-text");
-  const noteArrow = el(noteToggle, "span", "⌄", "office-note-arrow");
-  noteArrow.setAttribute("aria-hidden", "true");
-  const values = button(profile, "", swapStatLayers);
+  const values = button(profileContent, "", swapStatLayers);
   values.className = "office-values";
   values.setAttribute("aria-label", "Figurenwerte: Radar anzeigen");
-  const summary = el(profile, "span");
+  const summary = el(profileContent, "span");
   summary.id = "office-stat-summary";
   summary.hidden = true;
   values.setAttribute("aria-describedby", summary.id);
@@ -343,30 +511,51 @@ function setup(step) {
     return { number, denominator, fill: el(track, "span") };
   });
   const updateRadar = radar(el(plot, "span", "", "office-radar-layer"), initialAxes);
-  const back = button(picker, "↓ Zurück zur Figur", () => snapDeck(0));
-  back.className = "office-deck-back";
+  const back = deckLink(picker, "Zurück", 0, true);
   const loadout = el(track, "section", "", "office-specials-page office-deck-card");
-  const forward = button(loadout, "", () => snapDeck(1));
-  forward.className = "office-specials-teaser";
-  el(forward, "span", "Spezialattacken", "office-specials-teaser-title");
-  el(forward, "span", "↑", "office-specials-teaser-arrow").setAttribute("aria-hidden", "true");
-  const specialsHeading = el(loadout, "h2", "Spezialattacken", "office-heading");
+  const forward = deckLink(loadout, "Spezialattacken", 1);
+  const specialsHeading = el(loadout, "h2", "Spezialattacken", "office-heading office-loadout-title");
   specialsHeading.tabIndex = -1;
   const loadoutContent = el(loadout, "div", "", "office-loadout");
-  const choices = el(loadoutContent, "div");
-  const loadoutFooter = el(loadout, "div", "", "office-loadout-footer");
-  const directoryBack = button(loadout, "↓ Zurück zu Spezialattacken", () => snapDeck(1));
+  const loadoutLayout = el(loadoutContent, "div", "", "office-loadout-layout");
+  const attacks = el(loadoutLayout, "section", "", "office-loadout-attacks");
+  el(attacks, "p", "Du sammelst Fokus beim erfolgreichen Abwehren und verbrauchst ihn für Spezialattacken.", "office-muted");
+  const choices = el(attacks, "div", "", "office-special-choices");
+  const equipmentBack = deckLink(loadout, "Zurück", 1, true);
+  const equipment = el(track, "section", "", "office-equipment-page office-deck-card");
+  const equipmentForward = deckLink(equipment, "Startgegenstand", 2);
+  const equipmentHeading = el(equipment, "h2", "Startgegenstand", "office-heading office-loadout-title");
+  equipmentHeading.tabIndex = -1;
+  const equipmentContent = el(equipment, "div", "", "office-loadout");
+  const equipmentLayout = el(equipmentContent, "div", "", "office-equipment-layout");
+  const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
+  const start = button(equipmentFooter, "Durchlauf starten", () => {
+    cue();
+    advance({ character: step.figures[position], item, special });
+  }, { primary: true, disabled: true });
+  const directoryBack = button(equipment, "↓ Zurück zum Startgegenstand", () => snapDeck(2));
   directoryBack.className = "office-deck-back";
   const directory = el(track, "section", "", "office-directory-page office-deck-card");
-  const directoryForward = button(directory, "↑ Bürokartei", () => snapDeck(2));
+  const directoryForward = button(directory, "↑ Bürokartei", () => snapDeck(3));
   directoryForward.className = "office-directory-teaser";
   const directoryHeading = el(directory, "h2", "Bürokartei", "office-heading");
   directoryHeading.tabIndex = -1;
   const directoryContent = el(directory, "div", "", "office-directory-content");
-  const directoryTabs = el(directoryContent, "div", "", "office-directory-tabs");
+  const directoryLayout = el(directoryContent, "div");
+  const directoryTabs = el(directoryLayout, "div", "", "office-directory-tabs");
   const npcTab = button(directoryTabs, "NPCs", () => showDirectory(false), { pressed: true });
   const bossTab = button(directoryTabs, "Bossgegner", () => showDirectory(true), { pressed: false });
-  const directoryEntries = el(directoryContent, "div", "", "office-directory-entries");
+  const directoryEntries = el(directoryLayout, "div", "", "office-directory-entries");
+  const deckCards = [picker, loadout, equipment, directory];
+
+  function deckLink(parent, title, index, isBack = false) {
+    const link = button(parent, "", () => snapDeck(index));
+    link.className = isBack ? "office-deck-back office-arrow-back" : "office-deck-teaser";
+    el(link, "span", "‹", "office-deck-arrow").setAttribute("aria-hidden", "true");
+    el(link, "span", title, isBack ? "" : "office-loadout-title");
+    el(link, "span", "›", "office-deck-arrow").setAttribute("aria-hidden", "true");
+    return link;
+  }
 
   function showDirectory(bosses) {
     npcTab.setAttribute("aria-pressed", !bosses);
@@ -382,6 +571,7 @@ function setup(step) {
       el(entry, "strong", figure.name);
       showGroup(entry, el(entry, "span", "", "office-group-label"), figure);
     }
+    fitSelectionContent(directoryContent, directoryLayout);
   }
 
   function swapStatLayers() {
@@ -401,6 +591,7 @@ function setup(step) {
   }
 
   function snapDeck(index, velocity = 0) {
+    deckHint?.cancel();
     const target = -cardOffsets[index];
     const distance = Math.abs(target - deckPosition());
     const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -409,25 +600,34 @@ function setup(step) {
     if (activeCard === index) return;
     activeCard = index;
     if (index) stopPreviewVoice();
+    scheduleDeckHint(duration);
     updateDeckAccess();
-    [forward, specialsHeading, directoryHeading][index].focus({ preventScroll: true });
+    fitSelection();
+    [forward, specialsHeading, equipmentHeading, directoryHeading][index].focus({ preventScroll: true });
   }
 
   function updateDeckAccess() {
     deck.classList.toggle("office-deck-specials", activeCard === 1);
-    deck.classList.toggle("office-deck-directory", activeCard === 2);
+    deck.classList.toggle("office-deck-equipment", activeCard === 2);
+    deck.classList.toggle("office-deck-directory", activeCard === 3);
+    deckCards.forEach((card, index) => { card.dataset.active = String(index === activeCard); });
     profile.inert = activeCard !== 0;
-    loadoutContent.inert = loadoutFooter.inert = activeCard !== 1;
-    directoryContent.inert = activeCard !== 2;
+    loadoutContent.inert = activeCard !== 1;
+    equipmentContent.inert = equipmentFooter.inert = activeCard !== 2;
+    directoryContent.inert = activeCard !== 3;
     back.hidden = activeCard !== 1;
-    directoryBack.hidden = activeCard !== 2;
+    equipmentBack.hidden = activeCard !== 2;
+    directoryBack.hidden = activeCard !== 3;
     forward.tabIndex = activeCard === 0 ? 0 : -1;
     forward.setAttribute("aria-expanded", activeCard === 1);
-    directoryForward.tabIndex = activeCard === 1 ? 0 : -1;
-    directoryForward.setAttribute("aria-expanded", activeCard === 2);
+    equipmentForward.tabIndex = activeCard === 1 ? 0 : -1;
+    equipmentForward.setAttribute("aria-expanded", activeCard === 2);
+    directoryForward.tabIndex = activeCard === 2 ? 0 : -1;
+    directoryForward.setAttribute("aria-expanded", activeCard === 3);
   }
 
   function openNote() {
+    deckHint?.cancel();
     const figure = FIGURES[figureAt(0)];
     showNote(noteToggle, figure.name, figure.note);
   }
@@ -441,11 +641,13 @@ function setup(step) {
     const card = button(notePopup, "", closeNote);
     card.className = "office-note-popup-card";
     card.setAttribute("aria-label", "Figureninfo schließen");
+    const isPlayerNote = trigger === noteToggle;
     const details = el(card, "span", text, "office-note-popup-text");
-    if (trigger === noteToggle) details.classList.add("office-note-text");
+    if (isPlayerNote) details.classList.add("office-note-text");
     details.id = "office-note-description";
     card.setAttribute("aria-describedby", details.id);
-    const title = el(card, "strong", name, "office-note-popup-name");
+    const title = el(card, "strong", isPlayerNote ? "SPIELRINFO" : name, "office-note-popup-name");
+    if (isPlayerNote) title.classList.add("office-player-note-title");
     card.prepend(title);
     el(card, "span", "×", "office-note-popup-close").setAttribute("aria-hidden", "true");
     notePopup.addEventListener("cancel", event => { event.preventDefault(); closeNote(); });
@@ -550,10 +752,16 @@ function setup(step) {
     updateRadar(axes);
     choices.textContent = "";
     specialChoices(choices, figure, special, index => {
+      if (special === undefined) {
+        nextDeckHintAt[1] = performance.now() + hintDelay;
+        scheduleDeckHint();
+      }
       special = index;
       Array.from(choices.querySelectorAll("button")).forEach((card, i) => card.setAttribute("aria-pressed", i === index));
+      updateLoadoutSelection();
     });
-    updateDeckOverflow();
+    updateLoadoutSelection();
+    fitSelectionContent(profile, profileContent);
     speak();
   }
 
@@ -572,12 +780,17 @@ function setup(step) {
 
   function change(direction) {
     if (step.figures.length < 2 || moving) return;
+    window.clearTimeout(deckHintTimer);
+    deckHint?.cancel();
     function finish() {
       position = (position + direction + step.figures.length) % step.figures.length;
-      special = 0;
+      special = undefined;
+      nextDeckHintAt[1] = undefined;
       moving = false;
       stage.classList.remove("office-sliding");
       showFigure();
+      nextDeckHintAt[0] = performance.now() + hintDelay;
+      scheduleDeckHint();
     }
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       finish();
@@ -587,6 +800,25 @@ function setup(step) {
     stage.classList.add("office-sliding");
     placeCards(-direction);
     later(180, finish);
+  }
+
+  function scheduleDeckHint(minimumDelay = 0) {
+    window.clearTimeout(deckHintTimer);
+    const nextHint = nextDeckHintAt[activeCard];
+    if (nextHint === undefined) return;
+    deckHintTimer = window.setTimeout(hintAtNextCard, Math.max(minimumDelay, nextHint - performance.now()));
+  }
+
+  function hintAtNextCard() {
+    nextDeckHintAt[activeCard] = performance.now() + hintDelay;
+    scheduleDeckHint();
+    if (document.hidden || swipe || moving || notePopup || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const offset = -cardOffsets[activeCard];
+    deckHint = track.animate([
+      { transform: `translateY(${offset}px)` },
+      { transform: `translateY(${offset - 16}px)`, offset: .42 },
+      { transform: `translateY(${offset}px)` },
+    ], { duration: 540, easing: "ease-in-out" });
   }
 
   function keydown(event) {
@@ -604,6 +836,7 @@ function setup(step) {
     change(event.key === "ArrowLeft" ? -1 : 1);
   }
   function pointerdown(event) {
+    deckHint?.cancel();
     dragged = false;
     if (!event.isPrimary || event.pointerType !== "touch") return;
     if (notePopup || moving || event.target.closest("input, select, textarea")) return;
@@ -629,7 +862,7 @@ function setup(step) {
       swipe.lastY = event.clientY;
       swipe.lastTime = event.timeStamp;
       const offset = swipe.start + y;
-      const bounded = Math.max(-cardOffsets[2], Math.min(0, offset));
+      const bounded = Math.max(-cardOffsets[cardOffsets.length - 1], Math.min(0, offset));
       positionDeck(bounded + Math.max(-24, Math.min(24, (offset - bounded) * .28)));
       return;
     }
@@ -674,24 +907,45 @@ function setup(step) {
   }
   function resize() {
     if (swipe) return;
-    const height = window.visualViewport?.height ?? window.innerHeight;
-    deck.style.height = `${Math.max(300, Math.floor(height - deck.getBoundingClientRect().top - 12))}px`;
+    deckHint?.cancel();
+    const viewport = window.visualViewport;
+    const height = viewport && viewport.scale === 1 ? viewport.height : window.innerHeight;
+    deck.style.height = `${Math.max(0, Math.floor(height - deck.getBoundingClientRect().top - 12))}px`;
     const heightAvailable = deck.clientHeight;
     const peek = heightAvailable - picker.offsetHeight;
     const gap = loadout.offsetTop - picker.offsetHeight;
-    cardOffsets = [
-      0,
-      loadout.offsetTop - peek + gap,
-      directory.offsetTop + directory.offsetHeight - heightAvailable,
-    ];
+    cardOffsets = deckCards.map((card, index) => {
+      if (index === 0) return 0;
+      if (index === deckCards.length - 1) return card.offsetTop + card.offsetHeight - heightAvailable;
+      return card.offsetTop - peek + gap;
+    });
     positionDeck(-cardOffsets[activeCard]);
-    updateDeckOverflow();
+    fitSelection();
     if (!moving) placeCards(0);
   }
-  function updateDeckOverflow() {
-    for (const card of [profile, loadoutContent, directoryContent]) {
-      card.classList.toggle("office-deck-overflow", card.scrollHeight > card.clientHeight + 1);
+  function fitSelectionContent(viewport, content) {
+    content.style.transform = "";
+    const { paddingTop, paddingBottom } = getComputedStyle(viewport);
+    const availableHeight = viewport.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom);
+    const neededHeight = content.scrollHeight;
+    if (neededHeight > availableHeight && availableHeight > 0) {
+      content.style.transform = `scale(${availableHeight / neededHeight})`;
     }
+  }
+  function fitSelection() {
+    fitSelectionContent(profile, profileContent);
+    fitSelectionContent(loadoutContent, loadoutLayout);
+    fitSelectionContent(equipmentContent, equipmentLayout);
+    fitSelectionContent(directoryContent, directoryLayout);
+  }
+  function updateLoadoutSelection() {
+    const needsSpecial = special === undefined;
+    choices.classList.toggle("office-special-pending", needsSpecial);
+    itemChoices.classList.toggle("office-item-pending", !needsSpecial && item === undefined);
+    itemChoices.classList.toggle("office-item-selected", item !== undefined);
+    start.disabled = needsSpecial || item === undefined;
+    fitSelectionContent(loadoutContent, loadoutLayout);
+    fitSelectionContent(equipmentContent, equipmentLayout);
   }
   const gestures = { keydown, pointerdown, pointermove, pointerup, pointercancel: resetCards, click: suppressSwipeClick };
   document.body.classList.add("office-choosing");
@@ -699,19 +953,43 @@ function setup(step) {
   window.addEventListener("resize", resize);
   window.visualViewport?.addEventListener("resize", resize);
   leaveSetup = () => {
+    window.clearTimeout(deckHintTimer);
+    window.clearTimeout(startHintTimer);
+    deckHint?.cancel();
     removeNote();
     document.body.classList.remove("office-choosing");
     for (const [type, handler] of Object.entries(gestures)) document.removeEventListener(type, handler, true);
     window.removeEventListener("resize", resize);
     window.visualViewport?.removeEventListener("resize", resize);
   };
-  const itemLabel = el(loadoutContent, "label", "Startgegenstand ", "office-select");
-  const itemSelect = el(itemLabel, "select");
-  for (const id of step.items) el(itemSelect, "option", ITEMS[id].name).value = id;
-  itemSelect.value = item;
-  itemSelect.addEventListener("change", () => { item = itemSelect.value; description.textContent = ITEMS[item].description; });
-  const description = el(loadoutContent, "p", ITEMS[item].description, "office-muted");
-  button(loadoutFooter, "Durchlauf starten", () => { cue(); advance({ character: step.figures[position], item, special }); }, { primary: true });
+  const itemChoices = el(equipmentLayout, "div", "", "office-item-choices");
+  const itemButtons = step.items.map(id => {
+    const card = button(itemChoices, "", () => {
+      if (item === undefined) {
+        startHintTimer = window.setTimeout(() => start.classList.add("office-start-hint"), hintDelay);
+      }
+      item = id;
+      itemButtons.forEach((choice, index) => choice.setAttribute("aria-pressed", step.items[index] === item));
+      showItemDescription(id);
+      updateLoadoutSelection();
+    }, { pressed: false });
+    const previewSlot = el(card, "span", "", "office-item-preview");
+    previewSlot.setAttribute("aria-hidden", "true");
+    el(card, "span", ITEMS[id].name);
+    return card;
+  });
+  const itemDetail = el(equipmentLayout, "div", "", "office-item-detail");
+  itemDetail.setAttribute("aria-live", "polite");
+  const itemSummary = el(itemDetail, "div", "", "office-item-summary");
+  itemSummary.hidden = true;
+  const description = el(itemDetail, "p", "Wähle einen Startgegenstand, um seine Wirkung zu sehen.", "office-muted");
+  function showItemDescription(id) {
+    const entry = ITEMS[id];
+    description.textContent = entry.startDescription ?? entry.description;
+    itemSummary.replaceChildren();
+    renderEffectSummary(itemSummary, itemEffectMarkers(entry));
+    itemSummary.hidden = !itemSummary.childElementCount;
+  }
   showDirectory(false);
   showFigure();
   updateDeckAccess();
@@ -769,6 +1047,17 @@ function roundReport(parent, step) {
   }
 }
 
+function roundChanceSummary(card, label, changes) {
+  const row = el(card, "small", label);
+  for (const [stat, before, after] of changes) {
+    const text = before === after ? `${after} %` : `${before} % → ${after} %`;
+    row.append(" · ");
+    const chance = el(row, "span", "", "office-special-stat-marker");
+    specialStatBadge(chance, STAT_BADGES[stat]);
+    el(chance, "span", text);
+  }
+}
+
 function roundScreen(step) {
   heading(step, `${step.room} · Runde ${step.round}`, `Kampf ${step.position}/7`);
   const scene = arena(panel, step, step.room);
@@ -790,6 +1079,7 @@ function roundScreen(step) {
   if (step.error) el(panel, "p", step.error, "office-event");
   const consumables = el(panel, "div", "", "office-choices office-inventory");
   const actions = el(panel, "div", "", "office-actions");
+  const baseline = roundPreview(step);
   let selectedItem;
   let boost = false;
   function draw() {
@@ -815,12 +1105,27 @@ function roundScreen(step) {
       const plan = roundPreview(step, action);
       const { outgoing, incoming } = plan;
       const special = plan.action.special;
-      const card = button(actions, special ? `${special.name} · ${special.cost} Fokus` : labels[type],
+      const card = button(actions, special ? "" : labels[type],
         () => { cue(); advance(action); }, { primary: type === "attack", disabled: !plan.allowed });
-      if (special) el(card, "small", special.description);
-      if (outgoing.damage) el(card, "small", `${outgoing.damage} Grundschaden · MISS ${outgoing.miss} % · CRITICAL ${outgoing.critical} %`);
-      if (type === "guard") el(card, "small", `${outgoing.block} Schutz · Fehler ${outgoing.fail} % · Parade ${outgoing.parry} %`);
-      if (incoming.damage) el(card, "small", `Gegner ${incoming.damage} Grundschaden · MISS ${incoming.miss} % · CRITICAL ${incoming.critical} %`);
+      if (special) renderSpecial(card, special, { showChanceModifiers: false });
+      if (outgoing.damage) {
+        roundChanceSummary(card, `${outgoing.damage} Grundschaden`, [
+          ["accuracy", 100 - baseline.outgoing.miss, 100 - outgoing.miss],
+          ["critical", baseline.outgoing.critical, outgoing.critical],
+        ]);
+      }
+      if (type === "guard") {
+        roundChanceSummary(card, `${outgoing.block} Schutz`, [
+          ["reliability", 100 - baseline.outgoing.fail, 100 - outgoing.fail],
+          ["parry", baseline.outgoing.parry, outgoing.parry],
+        ]);
+      }
+      if (incoming.damage) {
+        roundChanceSummary(card, `Gegner ${incoming.damage} Grundschaden`, [
+          ["accuracy", 100 - baseline.incoming.miss, 100 - incoming.miss],
+          ["critical", baseline.incoming.critical, incoming.critical],
+        ]);
+      }
     }
   }
   draw();

@@ -1,5 +1,5 @@
 import { officeRoute, randomSource } from "./kampf.mjs";
-import { BOSSES, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_ITEMS } from "./spielwerte.mjs";
+import { BOSSES, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_ITEMS } from "./spielwerte.mjs?v=3";
 
 export const MAX_FOCUS = 5;
 export const INVENTORY_SIZE = 4;
