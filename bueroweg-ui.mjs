@@ -1,5 +1,5 @@
-import { CRITICAL_DAMAGE_BONUS, INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs?v=9";
-import { BOSSES, CARTON_COVER, FIGURES, GROUPS, ITEMS, SPECIAL_ATTACK_OPENINGS, STAT_BADGES } from "./spielwerte.mjs?v=6";
+import { CRITICAL_DAMAGE_BONUS, INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs?v=11";
+import { BOSSES, CARTON_COVER, FIGURES, GROUPS, ITEMS, SPECIAL_ATTACK_OPENINGS, STAT_BADGES } from "./spielwerte.mjs?v=8";
 
 const panel = document.querySelector("#game");
 const seedInput = document.querySelector("#seed");
@@ -282,9 +282,9 @@ function renderSpecial(card, { name, cost, damage, guard, heal, miss, recoil, cr
   const effects = [
     guard && {
       target: "self",
-      stat: "guard",
+      label: "Schutz",
       delta: guard,
-      text: "Gut fürs {stat} – du fängst diese Runde bis zu {value} Schaden ab.",
+      text: "Gut abgeschirmt – du fängst diese Runde bis zu {value} Schaden ab.",
       detail: "Du bekommst den Schutz auch ohne Abwehraktion.",
     },
     heal && { target: "self", stat: "hp", delta: heal,
@@ -345,17 +345,19 @@ function renderEffectSummary(parent, effects, { showChanceModifiers = true } = {
   for (const group of visibleGroups) {
     const rowsByTime = new Map();
     for (const effect of group.effects) {
-      const time = effect.when ?? "";
+      const time = effect.when ?? effect.condition ?? "";
       if (!rowsByTime.has(time)) rowsByTime.set(time, []);
       rowsByTime.get(time).push(effect);
     }
-    for (const [time, rowEffects] of rowsByTime) {
+    for (const rowEffects of rowsByTime.values()) {
+      const { when, condition } = rowEffects[0];
       const row = el(summary, "span", "", "office-special-summary-row");
-      const title = time && group.title === "Du" ? time : [group.title, time].filter(Boolean).join(" · ");
+      const title = when && group.title === "Du" ? when : [group.title, when].filter(Boolean).join(" · ");
       const label = el(row, "span", title, "office-special-marker-target");
-      if (time) label.classList.add("office-effect-row-time");
+      if (when) label.classList.add("office-effect-row-time");
       const markers = el(row, "span", "", "office-special-summary-markers");
       for (const effect of rowEffects) renderEffectMarker(markers, effect);
+      if (condition) el(markers, "span", condition, "office-special-marker-condition");
     }
   }
   return groups;
@@ -386,18 +388,22 @@ function itemEffectMarkers({ effect = {}, passive = {} }) {
   if (effect.carton) {
     markers.push(
       { target: "opponent", stat: "accuracy", delta: -effect.carton * CARTON_COVER.missPerCarton, unit: " %-Pkt." },
-      { target: "self", when: `bei ${CARTON_COVER.max} Kartons`, label: "Schaden", delta: -CARTON_COVER.fullDamageReduction,
-        hint: "Grundschaden gegnerischer Angriffe" },
+      { target: "self", condition: `bei ${CARTON_COVER.max} Kartons`, label: "Schutz", delta: CARTON_COVER.fullProtection,
+        hint: "Schutz bei jeder Aktion nach dem Volltrefferbonus" },
     );
   }
   return markers;
+}
+
+function personalItemName({ name, kind, subscriptionName }) {
+  return subscriptionName ?? (kind ? name : `${name}-Abo`);
 }
 
 function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, parry, critical, focus, carton }, when) {
   return [
     heal && { stat: "hp", delta: heal },
     attack && { stat: "attack", delta: attack },
-    guard && { stat: "guard", delta: guard },
+    guard && { label: "Schutz", delta: guard },
     block && { stat: "guard", delta: block },
     miss && { stat: "accuracy", delta: -miss, unit: " %-Pkt." },
     parry && { stat: "parry", delta: parry, unit: " %-Pkt." },
@@ -439,6 +445,11 @@ function specialChoices(parent, figure, value, onSelect) {
 }
 
 function setup(step) {
+  const figures = [...step.figures];
+  for (let index = figures.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [figures[index], figures[other]] = [figures[other], figures[index]];
+  }
   let position = 0;
   let swipe;
   let dragged = false;
@@ -479,9 +490,9 @@ function setup(step) {
   if (!winter) weatherMark.classList.add("office-weather-temperature");
   weatherMark.setAttribute("aria-hidden", "true");
   const navigation = el(stage, "div", "", "office-figure-navigation");
-  const previous = button(navigation, "‹", () => change(-1), { disabled: step.figures.length < 2 });
+  const previous = button(navigation, "‹", () => change(-1), { disabled: figures.length < 2 });
   previous.setAttribute("aria-label", "Vorherige Spielfigur");
-  const next = button(navigation, "›", () => change(1), { disabled: step.figures.length < 2 });
+  const next = button(navigation, "›", () => change(1), { disabled: figures.length < 2 });
   next.setAttribute("aria-label", "Nächste Spielfigur");
   const quote = el(preview, "p", "", "speech-bubble");
   const noteBox = el(profileContent, "div", "", "office-note-box");
@@ -530,21 +541,21 @@ function setup(step) {
   const choices = el(attacks, "div", "", "office-special-choices");
   const equipmentBack = deckLink(loadout, "Zurück", 1, true);
   const equipment = el(track, "section", "", "office-equipment-page office-deck-card");
-  const equipmentForward = deckLink(equipment, "Startgegenstand", 2);
-  const equipmentHeading = el(equipment, "h2", "Startgegenstand", "office-heading office-loadout-title");
+  const equipmentForward = deckLink(equipment, "Persönliche Ausrüstung", 2);
+  const equipmentHeading = el(equipment, "h2", "Persönliche Ausrüstung", "office-heading office-loadout-title");
   equipmentHeading.tabIndex = -1;
   const equipmentContent = el(equipment, "div", "", "office-loadout");
   const equipmentLayout = el(equipmentContent, "div", "", "office-equipment-layout");
   const itemGallery = el(equipmentLayout, "div", "", "office-item-gallery");
   itemGallery.setAttribute("role", "region");
-  itemGallery.setAttribute("aria-label", "Startgegenstände");
+  itemGallery.setAttribute("aria-label", "Persönliche Ausrüstung wählen");
   itemGallery.tabIndex = 0;
   const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
   const start = button(equipmentFooter, "Durchlauf starten", () => {
     cue();
-    advance({ character: step.figures[position], item, special });
+    advance({ character: figureAt(0), item, special });
   }, { primary: true, disabled: true });
-  const directoryBack = button(equipment, "↓ Zurück zum Startgegenstand", () => snapDeck(2));
+  const directoryBack = button(equipment, "↓ Zurück zur persönlichen Ausrüstung", () => snapDeck(2));
   directoryBack.className = "office-deck-back";
   const directory = el(track, "section", "", "office-directory-page office-deck-card");
   const directoryForward = button(directory, "↑ Bürokartei", () => snapDeck(3));
@@ -777,7 +788,7 @@ function setup(step) {
   }
 
   function figureAt(offset) {
-    return step.figures[(position + offset + step.figures.length) % step.figures.length];
+    return figures[(position + offset + figures.length) % figures.length];
   }
 
   function placeCards(progress) {
@@ -790,11 +801,11 @@ function setup(step) {
   }
 
   function change(direction) {
-    if (step.figures.length < 2 || moving) return;
+    if (figures.length < 2 || moving) return;
     window.clearTimeout(deckHintTimer);
     deckHint?.cancel();
     function finish() {
-      position = (position + direction + step.figures.length) % step.figures.length;
+      position = (position + direction + figures.length) % figures.length;
       special = undefined;
       nextDeckHintAt[1] = undefined;
       moving = false;
@@ -985,7 +996,7 @@ function setup(step) {
     }, { pressed: false });
     const previewSlot = el(card, "span", "", "office-item-preview");
     previewSlot.setAttribute("aria-hidden", "true");
-    el(card, "span", ITEMS[id].name);
+    el(card, "span", personalItemName(ITEMS[id]));
     return card;
   });
   for (let index = 0; index < 4; index++) {
@@ -997,10 +1008,11 @@ function setup(step) {
   itemDetail.setAttribute("aria-live", "polite");
   const itemSummary = el(itemDetail, "div", "", "office-item-summary");
   itemSummary.hidden = true;
-  const description = el(itemDetail, "p", "Wähle einen Startgegenstand, um seine Wirkung zu sehen.", "office-muted");
+  const description = el(itemDetail, "p", "Wähle deine persönliche Ausrüstung. Aktive Effekte kannst du einmal pro Kampf einsetzen. Passive wirken dauerhaft.", "office-muted");
   function showItemDescription(id) {
     const entry = ITEMS[id];
-    description.textContent = entry.startDescription ?? entry.description;
+    const availability = entry.passive ? "Wirkt in jedem Kampf dauerhaft." : "Einmal pro Kampf verfügbar.";
+    description.textContent = `${entry.startDescription ?? entry.description} ${availability}`;
     itemSummary.replaceChildren();
     renderEffectSummary(itemSummary, itemEffectMarkers(entry));
     itemSummary.hidden = !itemSummary.childElementCount;
@@ -1100,18 +1112,29 @@ function roundScreen(step) {
   function draw() {
     consumables.textContent = "";
     actions.textContent = "";
-    const addItem = (id, index, enabled, title) => {
+    const addItem = (id, index, enabled, title, status) => {
       const card = button(consumables, title, () => { selectedItem = selectedItem === index ? undefined : index; draw(); },
         { pressed: selectedItem === index, disabled: !enabled });
       if (id) el(card, "small", ITEMS[id].description);
+      if (status) el(card, "small", status);
+      return card;
     };
+    const personal = step.player.personalItem;
+    if (personal) {
+      const personalEntry = ITEMS[personal];
+      const status = personalEntry.passive ? "Wirkt dauerhaft."
+        : step.player.personalUsed ? "In diesem Kampf eingesetzt." : "Einmal pro Kampf.";
+      const personalSlot = addItem(personal, "personal", step.options.some(option => option.index === "personal"),
+        `Persönliche Ausrüstung · ${personalItemName(personalEntry)}`, status);
+      personalSlot.classList.add("office-personal-slot");
+    }
     for (let index = 0; index < INVENTORY_SIZE; index++) {
       const id = step.player.inventory[index];
       addItem(id, index, step.options.some(option => option.index === index), id ? ITEMS[id].name : "Freier Slot");
     }
     const gear = step.player.gear;
     addItem(gear, "gear", step.options.some(option => option.index === "gear"),
-      gear ? `Ausrüstung · ${ITEMS[gear].name}` : "Kein Gegenstand ausgerüstet");
+      gear ? `Zusätzliche Ausrüstung · ${ITEMS[gear].name}` : "Keine zusätzliche Ausrüstung");
     const preview = roundPreview(step, { item: selectedItem });
     button(actions, "1 Fokus für Angriff oder Abwehr einsetzen", () => { boost = !boost; draw(); },
       { pressed: boost && preview.player.focus > 0, disabled: preview.player.focus < 1 });
@@ -1124,7 +1147,8 @@ function roundScreen(step) {
         () => { cue(); advance(action); }, { primary: type === "attack", disabled: !plan.allowed });
       if (special) renderSpecial(card, special, { showChanceModifiers: false });
       if (outgoing.damage) {
-        roundChanceSummary(card, `${outgoing.damage} Grundschaden`, [
+        const cover = incoming.cartonProtection ? ` · Gegner +${incoming.cartonProtection} Kartonschutz` : "";
+        roundChanceSummary(card, `${outgoing.damage} Grundschaden${cover}`, [
           ["accuracy", 100 - baseline.outgoing.miss, 100 - outgoing.miss],
           ["critical", baseline.outgoing.critical, outgoing.critical],
         ]);
@@ -1136,7 +1160,8 @@ function roundScreen(step) {
         ]);
       }
       if (incoming.damage) {
-        roundChanceSummary(card, `Gegner ${incoming.damage} Grundschaden`, [
+        const cover = outgoing.cartonProtection ? ` · Du +${outgoing.cartonProtection} Kartonschutz` : "";
+        roundChanceSummary(card, `Gegner ${incoming.damage} Grundschaden${cover}`, [
           ["accuracy", 100 - baseline.incoming.miss, 100 - incoming.miss],
           ["critical", baseline.incoming.critical, incoming.critical],
         ]);

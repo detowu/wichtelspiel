@@ -202,21 +202,31 @@ export const FIGURES = {
 export const PLAYABLE = Object.keys(FIGURES).filter(id =>
   !["elke", "dennisG", "michaelM", "christian", "robin", "micha", "hardwareFaul", "finale"].includes(id));
 
-export const CARTON_COVER = { max: 3, missPerCarton: 5, fullDamageReduction: 3, winAward: 3 };
+export const CARTON_COVER = { max: 3, missPerCarton: 5, fullProtection: 3, winAward: 3 };
 
 export const ITEMS = {
   karton: {
     name: "Karton",
-    description: `+1 Karton für diesen Kampf, maximal ${CARTON_COVER.max}. Pro Karton verliert dein Gegner ${CARTON_COVER.missPerCarton} Prozentpunkte Trefferchance. Die volle Pyramide senkt seinen Grundschaden zusätzlich um ${CARTON_COVER.fullDamageReduction}.`,
-    startDescription: `Du meldest den Karton als flexible Raumaufteilung. Jeder Karton senkt die Trefferchance deines Gegners bis zum Kampfende um ${CARTON_COVER.missPerCarton} %-Pkt. Du kannst maximal ${CARTON_COVER.max} Kartons stapeln. Die fertige Pyramide senkt seinen Grundschaden zusätzlich um ${CARTON_COVER.fullDamageReduction}. Bei einem Sieg bekommst du dafür ${(CARTON_COVER.winAward / 10).toLocaleString("de-DE")} Überstunden extra.`,
+    description: `+1 Karton für diesen Kampf, maximal ${CARTON_COVER.max}. Pro Karton verliert dein Gegner ${CARTON_COVER.missPerCarton} Prozentpunkte Trefferchance. Die fertige Pyramide gibt dir bei jeder Aktion ${CARTON_COVER.fullProtection} Schutz nach dem Volltrefferbonus.`,
+    startDescription: `Du meldest den Karton als flexible Raumaufteilung. Jeder Karton senkt die Trefferchance deines Gegners bis zum Kampfende um ${CARTON_COVER.missPerCarton} %-Pkt. Du kannst maximal ${CARTON_COVER.max} Kartons stapeln. Die fertige Pyramide fängt bei jeder deiner Aktionen ${CARTON_COVER.fullProtection} Schaden ab, auch nach einem Volltreffer. Gewinnst du dahinter, gibt es ${(CARTON_COVER.winAward / 10).toLocaleString("de-DE")} Überstunden extra.`,
     effect: { carton: 1 },
   },
   energy: { name: "Energydose", description: "+2 Fokus. In der nächsten Runde −10 Prozentpunkte Parade.", effect: { focus: 2, later: { parry: -10 } },
     startDescription: "Ein Schluck, und selbst die ungelesenen Mails wirken lösbar. Du gewinnst sofort Fokus, aber in der nächsten Runde zittern dir die Hände und du parierst schlechter." },
-  kekse: { name: "Kekse", description: "+7 LP. In dieser Runde kein Fokus durch Abwehr.", effect: { heal: 7, noGuardFocus: true },
+  monster: { name: "Monster",
+    description: "+3 Fokus. In der nächsten Runde −10 Prozentpunkte Parade.",
+    effect: { focus: 3, later: { parry: -10 } },
+    startDescription: "Ein Schluck Monster, und die ungelesenen Mails sehen endlich nach einer machbaren Aufgabe aus. Der Fokus ist sofort da. In der nächsten Runde zittern dir die Hände, und du parierst schlechter." },
+  goennrgy: { name: "Gönnrgy",
+    description: "+2 Fokus und bis zu 4 Arbeitswille zurück. In dieser Runde −8 Prozentpunkte Trefferchance.",
+    effect: { focus: 2, heal: 4, miss: 8 },
+    startDescription: "Eine kalte Dose Gönnrgy macht dich wieder wach und bringt etwas Arbeitswillen zurück. Die Kohlensäure sorgt für einen Schluckauf, und in dieser Runde zielst du schlechter." },
+  kekse: { name: "Kekse", subscriptionName: "Keks-Abo", description: "+7 LP. In dieser Runde kein Fokus durch Abwehr.", effect: { heal: 7, noGuardFocus: true },
     startDescription: "Mit einem Keks kommt der Arbeitswille zurück. Weil du diese Runde noch Krümel vom Pulli klopfst, bringt dir Abwehren keinen Fokus." },
-  linzer: { name: "Linzer Torte", description: "+10 LP. In dieser Runde +8 Prozentpunkte eigener MISS.", effect: { heal: 10, miss: 8 } },
-  wasser: { name: "Wasser", description: "+2 Schutz in dieser Runde. Standardangriff −1 Schaden.", effect: { guard: 2, attack: -1 } },
+  linzer: { name: "Linzer Torte", description: "+10 LP. In dieser Runde +8 Prozentpunkte eigener MISS.", effect: { heal: 10, miss: 8 },
+    startDescription: "Ein Stück Linzer Torte macht sogar die nächste Besprechung erträglich und bringt Arbeitswillen zurück. Mit den klebrigen Fingern zielst du diese Runde schlechter." },
+  wasser: { name: "Wasser", description: "+2 Schutz in dieser Runde. Standardangriff −1 Schaden.", effect: { guard: 2, attack: -1 },
+    startDescription: "Du hältst die Wasserflasche zwischen dich und deinen Gegner. Sie fängt etwas Schaden ab, aber dein Standardangriff fällt mit der Flasche in der Hand schwächer aus." },
   snack: { name: "Pausensnack", description: "Nach zwei Runden +12 LP. Jetzt +8 Prozentpunkte eigener MISS.", effect: { miss: 8, delayedHeal: 12 },
     startDescription: "Mit klebrigen Fingern zielst du in dieser Runde schlechter. Zwei Runden später ist der Snack verdaut, und dein Arbeitswille kommt zurück." },
   tfg: { name: "TFG", kind: "active", description: "Gegnerischer MISS +25, eigener MISS +8 Prozentpunkte.", effect: { enemyMiss: 25, miss: 8 },
@@ -235,8 +245,12 @@ export const ITEMS = {
   thermostat: { name: "Wagners Thermostat", kind: "active", description: "+2 Schutz für diese Runde, danach −1 Abwehrstärke.", effect: { guard: 2, later: { block: -1 } } },
 };
 
-export const START_ITEMS = ["energy", "kekse", "karton", "snack", "tfg", "tuer", "hantel", "stift"];
 export const CONSUMABLES = Object.keys(ITEMS).filter(id => !ITEMS[id].kind);
+export const START_ITEMS = [
+  "monster", "goennrgy",
+  ...CONSUMABLES.filter(id => id !== "energy" && id !== "monster" && id !== "goennrgy"),
+  "tfg", "tuer", "hantel", "stift",
+];
 export const BOSSES = {
   robin: { equipment: "tuer", loot: "handschuh", rare: "handschuhSelten", schedule: { 2: 0, 3: 1 } },
   micha: { equipment: "admin", loot: "admin", schedule: { 2: 0, 4: 1 } },

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wichtel-Roguelike · Büro in der Europaallee</title>
   <link rel="stylesheet" href="./kampflayout.css">
-  <link rel="stylesheet" href="./bueroweg.css?v=68">
+  <link rel="stylesheet" href="./bueroweg.css?v=70">
 </head>
 <body>
   <main>
@@ -144,7 +144,7 @@ function figurenstimmeDatei(id) {
     return [...rooms, opponent, "micha", "finale"];
   }
 
-  // prototyp/spielwerte.mjs?v=6
+  // prototyp/spielwerte.mjs?v=8
   var GROUPS = { it: "IT & Hardware", project: "Projektleitung & Orga", art: "Artists" };
   var STAT_BADGES = {
     hp: { code: "ARB", label: "Arbeitswille", color: "#b1d992" },
@@ -348,12 +348,12 @@ function figurenstimmeDatei(id) {
     ])
   };
   var PLAYABLE = Object.keys(FIGURES).filter((id) => !["elke", "dennisG", "michaelM", "christian", "robin", "micha", "hardwareFaul", "finale"].includes(id));
-  var CARTON_COVER = { max: 3, missPerCarton: 5, fullDamageReduction: 3, winAward: 3 };
+  var CARTON_COVER = { max: 3, missPerCarton: 5, fullProtection: 3, winAward: 3 };
   var ITEMS = {
     karton: {
       name: "Karton",
-      description: `+1 Karton f\xFCr diesen Kampf, maximal ${CARTON_COVER.max}. Pro Karton verliert dein Gegner ${CARTON_COVER.missPerCarton} Prozentpunkte Trefferchance. Die volle Pyramide senkt seinen Grundschaden zus\xE4tzlich um ${CARTON_COVER.fullDamageReduction}.`,
-      startDescription: `Du meldest den Karton als flexible Raumaufteilung. Jeder Karton senkt die Trefferchance deines Gegners bis zum Kampfende um ${CARTON_COVER.missPerCarton} %-Pkt. Du kannst maximal ${CARTON_COVER.max} Kartons stapeln. Die fertige Pyramide senkt seinen Grundschaden zus\xE4tzlich um ${CARTON_COVER.fullDamageReduction}. Bei einem Sieg bekommst du daf\xFCr ${(CARTON_COVER.winAward / 10).toLocaleString("de-DE")} \xDCberstunden extra.`,
+      description: `+1 Karton f\xFCr diesen Kampf, maximal ${CARTON_COVER.max}. Pro Karton verliert dein Gegner ${CARTON_COVER.missPerCarton} Prozentpunkte Trefferchance. Die fertige Pyramide gibt dir bei jeder Aktion ${CARTON_COVER.fullProtection} Schutz nach dem Volltrefferbonus.`,
+      startDescription: `Du meldest den Karton als flexible Raumaufteilung. Jeder Karton senkt die Trefferchance deines Gegners bis zum Kampfende um ${CARTON_COVER.missPerCarton} %-Pkt. Du kannst maximal ${CARTON_COVER.max} Kartons stapeln. Die fertige Pyramide f\xE4ngt bei jeder deiner Aktionen ${CARTON_COVER.fullProtection} Schaden ab, auch nach einem Volltreffer. Gewinnst du dahinter, gibt es ${(CARTON_COVER.winAward / 10).toLocaleString("de-DE")} \xDCberstunden extra.`,
       effect: { carton: 1 }
     },
     energy: {
@@ -362,14 +362,37 @@ function figurenstimmeDatei(id) {
       effect: { focus: 2, later: { parry: -10 } },
       startDescription: "Ein Schluck, und selbst die ungelesenen Mails wirken l\xF6sbar. Du gewinnst sofort Fokus, aber in der n\xE4chsten Runde zittern dir die H\xE4nde und du parierst schlechter."
     },
+    monster: {
+      name: "Monster",
+      description: "+3 Fokus. In der n\xE4chsten Runde \u221210 Prozentpunkte Parade.",
+      effect: { focus: 3, later: { parry: -10 } },
+      startDescription: "Ein Schluck Monster, und die ungelesenen Mails sehen endlich nach einer machbaren Aufgabe aus. Der Fokus ist sofort da. In der n\xE4chsten Runde zittern dir die H\xE4nde, und du parierst schlechter."
+    },
+    goennrgy: {
+      name: "G\xF6nnrgy",
+      description: "+2 Fokus und bis zu 4 Arbeitswille zur\xFCck. In dieser Runde \u22128 Prozentpunkte Trefferchance.",
+      effect: { focus: 2, heal: 4, miss: 8 },
+      startDescription: "Eine kalte Dose G\xF6nnrgy macht dich wieder wach und bringt etwas Arbeitswillen zur\xFCck. Die Kohlens\xE4ure sorgt f\xFCr einen Schluckauf, und in dieser Runde zielst du schlechter."
+    },
     kekse: {
       name: "Kekse",
+      subscriptionName: "Keks-Abo",
       description: "+7 LP. In dieser Runde kein Fokus durch Abwehr.",
       effect: { heal: 7, noGuardFocus: true },
       startDescription: "Mit einem Keks kommt der Arbeitswille zur\xFCck. Weil du diese Runde noch Kr\xFCmel vom Pulli klopfst, bringt dir Abwehren keinen Fokus."
     },
-    linzer: { name: "Linzer Torte", description: "+10 LP. In dieser Runde +8 Prozentpunkte eigener MISS.", effect: { heal: 10, miss: 8 } },
-    wasser: { name: "Wasser", description: "+2 Schutz in dieser Runde. Standardangriff \u22121 Schaden.", effect: { guard: 2, attack: -1 } },
+    linzer: {
+      name: "Linzer Torte",
+      description: "+10 LP. In dieser Runde +8 Prozentpunkte eigener MISS.",
+      effect: { heal: 10, miss: 8 },
+      startDescription: "Ein St\xFCck Linzer Torte macht sogar die n\xE4chste Besprechung ertr\xE4glich und bringt Arbeitswillen zur\xFCck. Mit den klebrigen Fingern zielst du diese Runde schlechter."
+    },
+    wasser: {
+      name: "Wasser",
+      description: "+2 Schutz in dieser Runde. Standardangriff \u22121 Schaden.",
+      effect: { guard: 2, attack: -1 },
+      startDescription: "Du h\xE4ltst die Wasserflasche zwischen dich und deinen Gegner. Sie f\xE4ngt etwas Schaden ab, aber dein Standardangriff f\xE4llt mit der Flasche in der Hand schw\xE4cher aus."
+    },
     snack: {
       name: "Pausensnack",
       description: "Nach zwei Runden +12 LP. Jetzt +8 Prozentpunkte eigener MISS.",
@@ -411,8 +434,16 @@ function figurenstimmeDatei(id) {
     tester: { name: "Fauls Testger\xE4t", kind: "active", description: "Gegnerischer MISS +32, eigener MISS +12 Prozentpunkte.", effect: { enemyMiss: 32, miss: 12 } },
     thermostat: { name: "Wagners Thermostat", kind: "active", description: "+2 Schutz f\xFCr diese Runde, danach \u22121 Abwehrst\xE4rke.", effect: { guard: 2, later: { block: -1 } } }
   };
-  var START_ITEMS = ["energy", "kekse", "karton", "snack", "tfg", "tuer", "hantel", "stift"];
   var CONSUMABLES = Object.keys(ITEMS).filter((id) => !ITEMS[id].kind);
+  var START_ITEMS = [
+    "monster",
+    "goennrgy",
+    ...CONSUMABLES.filter((id) => id !== "energy" && id !== "monster" && id !== "goennrgy"),
+    "tfg",
+    "tuer",
+    "hantel",
+    "stift"
+  ];
   var BOSSES = {
     robin: { equipment: "tuer", loot: "handschuh", rare: "handschuhSelten", schedule: { 2: 0, 3: 1 } },
     micha: { equipment: "admin", loot: "admin", schedule: { 2: 0, 4: 1 } },
@@ -426,7 +457,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=9
+  // prototyp/bueroweg.mjs?v=11
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -451,9 +482,13 @@ function figurenstimmeDatei(id) {
     return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   };
   function itemOptions(state, locked) {
-    var _a;
-    const options = state.inventory.map((id, index) => ({ id, index })).filter((option) => option.id !== "karton" || state.cartons < CARTON_COVER.max);
-    if (!locked && !state.gearUsed && ((_a = ITEMS[state.gear]) == null ? void 0 : _a.kind) === "active") {
+    var _a, _b;
+    const canUse = (id) => id !== "karton" || state.cartons < CARTON_COVER.max;
+    const options = state.inventory.map((id, index) => ({ id, index })).filter((option) => canUse(option.id));
+    if (!locked && !state.personalUsed && ((_a = ITEMS[state.personalItem]) == null ? void 0 : _a.effect) && canUse(state.personalItem)) {
+      options.push({ id: state.personalItem, index: "personal" });
+    }
+    if (!locked && !state.gearUsed && ((_b = ITEMS[state.gear]) == null ? void 0 : _b.kind) === "active") {
       options.push({ id: state.gear, index: "gear" });
     }
     return options;
@@ -468,7 +503,7 @@ function figurenstimmeDatei(id) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     const traits = FIGURES[actor.id];
     const opponentTraits = FIGURES[opponent.id];
-    const passive = (_b = (_a = ITEMS[actor.gear]) == null ? void 0 : _a.passive) != null ? _b : {};
+    const passive = mergeEffects((_a = ITEMS[actor.personalItem]) == null ? void 0 : _a.passive, (_b = ITEMS[actor.gear]) == null ? void 0 : _b.passive);
     const attackMiss = [
       [traits.miss, "Grundwert"],
       [passive.miss, "Ausr\xFCstung"],
@@ -501,7 +536,7 @@ function figurenstimmeDatei(id) {
     const damage = actionPower(action, traits, {
       attack: ((_g = own.attack) != null ? _g : 0) + ((_h = passive.attack) != null ? _h : 0) - ((_i = actor.attackPenalty) != null ? _i : 0)
     });
-    const cartonDamageReduction = opponent.cartons === CARTON_COVER.max ? CARTON_COVER.fullDamageReduction : 0;
+    const cartonProtection = actor.cartons === CARTON_COVER.max ? CARTON_COVER.fullProtection : 0;
     return {
       miss,
       critical,
@@ -510,7 +545,8 @@ function figurenstimmeDatei(id) {
       parry,
       guard: 100 - fail - parry,
       block,
-      damage: damage ? Math.max(1, damage - cartonDamageReduction) : 0,
+      damage,
+      cartonProtection,
       influences: {
         miss: attackMiss.filter(([value]) => value),
         critical: criticalFactors.filter(([value]) => value),
@@ -565,6 +601,7 @@ function figurenstimmeDatei(id) {
   function useItem(actor, selection, effect, round, notes) {
     if (!selection) return;
     if (selection.index === "gear") actor.gearUsed = true;
+    else if (selection.index === "personal") actor.personalUsed = true;
     else actor.inventory.splice(selection.index, 1);
     applyHeal(actor, effect.heal);
     if (effect.delayedHeal) actor.pending.push({ round: round + 2, heal: effect.delayedHeal });
@@ -592,7 +629,7 @@ function figurenstimmeDatei(id) {
     const critical = attackRoll !== null && !miss && attackRoll < odds.miss + odds.critical;
     const guarded = defenseRoll !== null && defenseRoll >= defense.fail;
     const parried = guarded && !miss && defenseRoll < defense.fail + defense.parry;
-    const protection = (guarded ? defense.block : 0) + (parried ? 2 : 0) + ((_b = (_a = defend.special) == null ? void 0 : _a.guard) != null ? _b : 0) + ((_c = effects.guard) != null ? _c : 0);
+    const protection = defense.cartonProtection + (guarded ? defense.block : 0) + (parried ? 2 : 0) + ((_b = (_a = defend.special) == null ? void 0 : _a.guard) != null ? _b : 0) + ((_c = effects.guard) != null ? _c : 0);
     const rawDamage = critical ? criticalDamage(odds.damage) : odds.damage;
     const damage = odds.damage && !miss ? Math.max(0, rawDamage - protection) : 0;
     const focus = effects.noGuardFocus ? 0 : parried ? 3 : guarded ? 1 : 0;
@@ -659,7 +696,7 @@ function figurenstimmeDatei(id) {
     const player = state;
     const startCartons = () => pick2([0, 0, 1, 1, 2], random);
     for (const actor of [player, enemy]) {
-      Object.assign(actor, { cartons: startCartons(), gearUsed: false, next: {}, active: {}, pending: [] });
+      Object.assign(actor, { cartons: startCartons(), gearUsed: false, personalUsed: false, next: {}, active: {}, pending: [] });
     }
     player.focus = limit(player.openingFocus, 0, MAX_FOCUS);
     const opening = player.opening;
@@ -795,7 +832,7 @@ function figurenstimmeDatei(id) {
     const context = { seed: seed2, season };
     const choice = (_a = yield { type: "setup", figures: PLAYABLE, items: START_ITEMS, ...context, time: clock(0) }) != null ? _a : {};
     const id = PLAYABLE.includes(choice.character) ? choice.character : PLAYABLE[0];
-    const item = START_ITEMS.includes(choice.item) ? choice.item : START_ITEMS[0];
+    const item = START_ITEMS.includes(choice.item) || choice.item === "energy" ? choice.item : START_ITEMS[0];
     const special2 = [0, 1, 2].includes(choice.special) ? choice.special : 0;
     const state = {
       id,
@@ -805,11 +842,11 @@ function figurenstimmeDatei(id) {
       special: special2,
       hours: 0,
       inventory: [],
+      personalItem: item,
       gear: void 0,
       openingFocus: 0,
       opening: {}
     };
-    take(state, item);
     const route = officeRoute(seed2, id, branch);
     const encounters = route.map((opponent, stage) => {
       var _a2;
@@ -1177,9 +1214,9 @@ function figurenstimmeDatei(id) {
     const effects = [
       guard && {
         target: "self",
-        stat: "guard",
+        label: "Schutz",
         delta: guard,
-        text: "Gut f\xFCrs {stat} \u2013 du f\xE4ngst diese Runde bis zu {value} Schaden ab.",
+        text: "Gut abgeschirmt \u2013 du f\xE4ngst diese Runde bis zu {value} Schaden ab.",
         detail: "Du bekommst den Schutz auch ohne Abwehraktion."
       },
       heal && {
@@ -1233,7 +1270,7 @@ function figurenstimmeDatei(id) {
     }
   }
   function renderEffectSummary(parent, effects, { showChanceModifiers = true } = {}) {
-    var _a;
+    var _a, _b;
     const groups = [
       { title: "Du", effects: effects.filter((effect) => effect.target === "self") },
       { title: "Gegner", effects: effects.filter((effect) => effect.target === "opponent") }
@@ -1244,17 +1281,19 @@ function figurenstimmeDatei(id) {
     for (const group of visibleGroups) {
       const rowsByTime = /* @__PURE__ */ new Map();
       for (const effect of group.effects) {
-        const time = (_a = effect.when) != null ? _a : "";
+        const time = (_b = (_a = effect.when) != null ? _a : effect.condition) != null ? _b : "";
         if (!rowsByTime.has(time)) rowsByTime.set(time, []);
         rowsByTime.get(time).push(effect);
       }
-      for (const [time, rowEffects] of rowsByTime) {
+      for (const rowEffects of rowsByTime.values()) {
+        const { when, condition } = rowEffects[0];
         const row = el(summary, "span", "", "office-special-summary-row");
-        const title = time && group.title === "Du" ? time : [group.title, time].filter(Boolean).join(" \xB7 ");
+        const title = when && group.title === "Du" ? when : [group.title, when].filter(Boolean).join(" \xB7 ");
         const label = el(row, "span", title, "office-special-marker-target");
-        if (time) label.classList.add("office-effect-row-time");
+        if (when) label.classList.add("office-effect-row-time");
         const markers = el(row, "span", "", "office-special-summary-markers");
         for (const effect of rowEffects) renderEffectMarker(markers, effect);
+        if (condition) el(markers, "span", condition, "office-special-marker-condition");
       }
     }
     return groups;
@@ -1286,20 +1325,23 @@ function figurenstimmeDatei(id) {
         { target: "opponent", stat: "accuracy", delta: -effect.carton * CARTON_COVER.missPerCarton, unit: " %-Pkt." },
         {
           target: "self",
-          when: `bei ${CARTON_COVER.max} Kartons`,
-          label: "Schaden",
-          delta: -CARTON_COVER.fullDamageReduction,
-          hint: "Grundschaden gegnerischer Angriffe"
+          condition: `bei ${CARTON_COVER.max} Kartons`,
+          label: "Schutz",
+          delta: CARTON_COVER.fullProtection,
+          hint: "Schutz bei jeder Aktion nach dem Volltrefferbonus"
         }
       );
     }
     return markers;
   }
+  function personalItemName({ name, kind, subscriptionName }) {
+    return subscriptionName != null ? subscriptionName : kind ? name : `${name}-Abo`;
+  }
   function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, parry, critical, focus, carton }, when) {
     return [
       heal && { stat: "hp", delta: heal },
       attack && { stat: "attack", delta: attack },
-      guard && { stat: "guard", delta: guard },
+      guard && { label: "Schutz", delta: guard },
       block && { stat: "guard", delta: block },
       miss && { stat: "accuracy", delta: -miss, unit: " %-Pkt." },
       parry && { stat: "parry", delta: parry, unit: " %-Pkt." },
@@ -1338,6 +1380,11 @@ function figurenstimmeDatei(id) {
   }
   function setup(step) {
     var _a;
+    const figures = [...step.figures];
+    for (let index = figures.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [figures[index], figures[other]] = [figures[other], figures[index]];
+    }
     let position = 0;
     let swipe;
     let dragged = false;
@@ -1378,9 +1425,9 @@ function figurenstimmeDatei(id) {
     if (!winter) weatherMark.classList.add("office-weather-temperature");
     weatherMark.setAttribute("aria-hidden", "true");
     const navigation = el(stage, "div", "", "office-figure-navigation");
-    const previous = button(navigation, "\u2039", () => change(-1), { disabled: step.figures.length < 2 });
+    const previous = button(navigation, "\u2039", () => change(-1), { disabled: figures.length < 2 });
     previous.setAttribute("aria-label", "Vorherige Spielfigur");
-    const next = button(navigation, "\u203A", () => change(1), { disabled: step.figures.length < 2 });
+    const next = button(navigation, "\u203A", () => change(1), { disabled: figures.length < 2 });
     next.setAttribute("aria-label", "N\xE4chste Spielfigur");
     const quote = el(preview, "p", "", "speech-bubble");
     const noteBox = el(profileContent, "div", "", "office-note-box");
@@ -1429,21 +1476,21 @@ function figurenstimmeDatei(id) {
     const choices = el(attacks, "div", "", "office-special-choices");
     const equipmentBack = deckLink(loadout, "Zur\xFCck", 1, true);
     const equipment = el(track, "section", "", "office-equipment-page office-deck-card");
-    const equipmentForward = deckLink(equipment, "Startgegenstand", 2);
-    const equipmentHeading = el(equipment, "h2", "Startgegenstand", "office-heading office-loadout-title");
+    const equipmentForward = deckLink(equipment, "Pers\xF6nliche Ausr\xFCstung", 2);
+    const equipmentHeading = el(equipment, "h2", "Pers\xF6nliche Ausr\xFCstung", "office-heading office-loadout-title");
     equipmentHeading.tabIndex = -1;
     const equipmentContent = el(equipment, "div", "", "office-loadout");
     const equipmentLayout = el(equipmentContent, "div", "", "office-equipment-layout");
     const itemGallery = el(equipmentLayout, "div", "", "office-item-gallery");
     itemGallery.setAttribute("role", "region");
-    itemGallery.setAttribute("aria-label", "Startgegenst\xE4nde");
+    itemGallery.setAttribute("aria-label", "Pers\xF6nliche Ausr\xFCstung w\xE4hlen");
     itemGallery.tabIndex = 0;
     const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
     const start2 = button(equipmentFooter, "Durchlauf starten", () => {
       cue();
-      advance({ character: step.figures[position], item, special: special2 });
+      advance({ character: figureAt(0), item, special: special2 });
     }, { primary: true, disabled: true });
-    const directoryBack = button(equipment, "\u2193 Zur\xFCck zum Startgegenstand", () => snapDeck(2));
+    const directoryBack = button(equipment, "\u2193 Zur\xFCck zur pers\xF6nlichen Ausr\xFCstung", () => snapDeck(2));
     directoryBack.className = "office-deck-back";
     const directory = el(track, "section", "", "office-directory-page office-deck-card");
     const directoryForward = button(directory, "\u2191 B\xFCrokartei", () => snapDeck(3));
@@ -1668,7 +1715,7 @@ function figurenstimmeDatei(id) {
       speak();
     }
     function figureAt(offset) {
-      return step.figures[(position + offset + step.figures.length) % step.figures.length];
+      return figures[(position + offset + figures.length) % figures.length];
     }
     function placeCards(progress) {
       cards.forEach((card, index) => {
@@ -1679,11 +1726,11 @@ function figurenstimmeDatei(id) {
       });
     }
     function change(direction) {
-      if (step.figures.length < 2 || moving) return;
+      if (figures.length < 2 || moving) return;
       window.clearTimeout(deckHintTimer);
       deckHint == null ? void 0 : deckHint.cancel();
       function finish() {
-        position = (position + direction + step.figures.length) % step.figures.length;
+        position = (position + direction + figures.length) % figures.length;
         special2 = void 0;
         nextDeckHintAt[1] = void 0;
         moving = false;
@@ -1875,7 +1922,7 @@ function figurenstimmeDatei(id) {
       }, { pressed: false });
       const previewSlot = el(card, "span", "", "office-item-preview");
       previewSlot.setAttribute("aria-hidden", "true");
-      el(card, "span", ITEMS[id].name);
+      el(card, "span", personalItemName(ITEMS[id]));
       return card;
     });
     for (let index = 0; index < 4; index++) {
@@ -1887,11 +1934,12 @@ function figurenstimmeDatei(id) {
     itemDetail.setAttribute("aria-live", "polite");
     const itemSummary = el(itemDetail, "div", "", "office-item-summary");
     itemSummary.hidden = true;
-    const description = el(itemDetail, "p", "W\xE4hle einen Startgegenstand, um seine Wirkung zu sehen.", "office-muted");
+    const description = el(itemDetail, "p", "W\xE4hle deine pers\xF6nliche Ausr\xFCstung. Aktive Effekte kannst du einmal pro Kampf einsetzen. Passive wirken dauerhaft.", "office-muted");
     function showItemDescription(id) {
       var _a2;
       const entry = ITEMS[id];
-      description.textContent = (_a2 = entry.startDescription) != null ? _a2 : entry.description;
+      const availability = entry.passive ? "Wirkt in jedem Kampf dauerhaft." : "Einmal pro Kampf verf\xFCgbar.";
+      description.textContent = `${(_a2 = entry.startDescription) != null ? _a2 : entry.description} ${availability}`;
       itemSummary.replaceChildren();
       renderEffectSummary(itemSummary, itemEffectMarkers(entry));
       itemSummary.hidden = !itemSummary.childElementCount;
@@ -1989,7 +2037,7 @@ function figurenstimmeDatei(id) {
     function draw() {
       consumables.textContent = "";
       actions.textContent = "";
-      const addItem = (id, index, enabled, title) => {
+      const addItem = (id, index, enabled, title, status2) => {
         const card = button(
           consumables,
           title,
@@ -2000,7 +2048,22 @@ function figurenstimmeDatei(id) {
           { pressed: selectedItem === index, disabled: !enabled }
         );
         if (id) el(card, "small", ITEMS[id].description);
+        if (status2) el(card, "small", status2);
+        return card;
       };
+      const personal = step.player.personalItem;
+      if (personal) {
+        const personalEntry = ITEMS[personal];
+        const status2 = personalEntry.passive ? "Wirkt dauerhaft." : step.player.personalUsed ? "In diesem Kampf eingesetzt." : "Einmal pro Kampf.";
+        const personalSlot = addItem(
+          personal,
+          "personal",
+          step.options.some((option) => option.index === "personal"),
+          `Pers\xF6nliche Ausr\xFCstung \xB7 ${personalItemName(personalEntry)}`,
+          status2
+        );
+        personalSlot.classList.add("office-personal-slot");
+      }
       for (let index = 0; index < INVENTORY_SIZE; index++) {
         const id = step.player.inventory[index];
         addItem(id, index, step.options.some((option) => option.index === index), id ? ITEMS[id].name : "Freier Slot");
@@ -2010,7 +2073,7 @@ function figurenstimmeDatei(id) {
         gear,
         "gear",
         step.options.some((option) => option.index === "gear"),
-        gear ? `Ausr\xFCstung \xB7 ${ITEMS[gear].name}` : "Kein Gegenstand ausger\xFCstet"
+        gear ? `Zus\xE4tzliche Ausr\xFCstung \xB7 ${ITEMS[gear].name}` : "Keine zus\xE4tzliche Ausr\xFCstung"
       );
       const preview = roundPreview(step, { item: selectedItem });
       button(
@@ -2038,7 +2101,8 @@ function figurenstimmeDatei(id) {
         );
         if (special2) renderSpecial(card, special2, { showChanceModifiers: false });
         if (outgoing.damage) {
-          roundChanceSummary(card, `${outgoing.damage} Grundschaden`, [
+          const cover = incoming.cartonProtection ? ` \xB7 Gegner +${incoming.cartonProtection} Kartonschutz` : "";
+          roundChanceSummary(card, `${outgoing.damage} Grundschaden${cover}`, [
             ["accuracy", 100 - baseline.outgoing.miss, 100 - outgoing.miss],
             ["critical", baseline.outgoing.critical, outgoing.critical]
           ]);
@@ -2050,7 +2114,8 @@ function figurenstimmeDatei(id) {
           ]);
         }
         if (incoming.damage) {
-          roundChanceSummary(card, `Gegner ${incoming.damage} Grundschaden`, [
+          const cover = outgoing.cartonProtection ? ` \xB7 Du +${outgoing.cartonProtection} Kartonschutz` : "";
+          roundChanceSummary(card, `Gegner ${incoming.damage} Grundschaden${cover}`, [
             ["accuracy", 100 - baseline.incoming.miss, 100 - incoming.miss],
             ["critical", baseline.incoming.critical, incoming.critical]
           ]);
