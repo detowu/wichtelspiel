@@ -58,7 +58,7 @@
 .office .office-deck-card[data-active="true"] > .office-directory-teaser { display: none; }
 .office-loadout, .office-directory-content { flex: 1; min-height: 0; padding: 0 .6rem .45rem; }
 .office-loadout, .office-directory-content { overflow: hidden; overflow: clip; }
-.office-equipment-layout { display: grid; grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); gap: .75rem; height: 100%; }
+.office-equipment-layout { display: grid; grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); gap: .75rem; height: 100%; }
 .office .office-loadout-attacks > p { margin: 0 0 .35rem; }
 .office-profile-content, .office-loadout-layout, .office-directory-content > div { transform-origin: top center; }
 .office-loadout-footer { padding: .2rem .6rem .45rem; }
@@ -93,7 +93,7 @@
 }
 .office-item-gallery { scrollbar-gutter: stable; }
 .office-item-gallery:focus-visible { outline-offset: -3px; }
-.office-item-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.office-item-choices { --item-gap: .5rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--item-gap); }
 .office .office-item-choices button, .office-item-placeholder {
   --item-preview-size: clamp(2.35rem, 12vw, 4.25rem);
   display: grid;
@@ -441,10 +441,28 @@
   .office-profile-content .office-note-box { grid-area: note; margin-top: .15rem; }
   .office .office-profile-content .office-values { grid-area: values; margin: 0; }
   .office .office-loadout-title { font-size: clamp(1.15rem, 3.2vw, 1.65rem); }
-  .office-equipment-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .office-equipment-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); }
   .office-item-gallery, .office-item-detail { padding: .4rem; }
   .office .office-item-choices button, .office-item-placeholder { --item-preview-size: 2rem; min-height: 3.25rem; gap: .3rem; padding: .32rem; }
   .office-directory-entries { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@supports (height: 1cqh) and (container-type: size) {
+  .office-item-gallery { container: item-gallery / size; padding-block-end: 0; }
+  .office-item-choices {
+    --full-item-rows: 1;
+    grid-auto-rows: max(2.75rem, calc((100cqh - var(--full-item-rows) * var(--item-gap)) / (var(--full-item-rows) + .5)));
+    padding-block-end: var(--item-gap);
+  }
+  .office .office-item-choices button, .office-item-placeholder { min-height: 0; }
+  @container item-gallery (min-height: 12rem) {
+    .office-item-choices { --full-item-rows: 2; }
+  }
+  @container item-gallery (min-height: 19.5rem) {
+    .office-item-choices { --full-item-rows: 3; }
+  }
+  @container item-gallery (min-height: 29rem) {
+    .office-item-choices { --full-item-rows: 4; }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .office-deck-specials .office-special-pending button, .office-deck-equipment .office-item-pending button,
