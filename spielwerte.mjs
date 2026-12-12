@@ -202,9 +202,15 @@ export const FIGURES = {
 export const PLAYABLE = Object.keys(FIGURES).filter(id =>
   !["elke", "dennisG", "michaelM", "christian", "robin", "micha", "hardwareFaul", "finale"].includes(id));
 
+export const CARTON_COVER = { max: 3, missPerCarton: 5, fullDamageReduction: 3, winAward: 3 };
+
 export const ITEMS = {
-  karton: { name: "Karton", description: "Baut einen Karton Deckung auf. Maximal drei.", effect: { carton: 1 },
-    startDescription: "Du stellst einen Karton vor dich und meldest ihn als flexible Raumaufteilung. Das gibt Deckung. Nach drei Kartons ist der Gang voll." },
+  karton: {
+    name: "Karton",
+    description: `+1 Karton für diesen Kampf, maximal ${CARTON_COVER.max}. Pro Karton verliert dein Gegner ${CARTON_COVER.missPerCarton} Prozentpunkte Trefferchance. Die volle Pyramide senkt seinen Grundschaden zusätzlich um ${CARTON_COVER.fullDamageReduction}.`,
+    startDescription: `Du meldest den Karton als flexible Raumaufteilung. Jeder Karton senkt die Trefferchance deines Gegners bis zum Kampfende um ${CARTON_COVER.missPerCarton} %-Pkt. Du kannst maximal ${CARTON_COVER.max} Kartons stapeln. Die fertige Pyramide senkt seinen Grundschaden zusätzlich um ${CARTON_COVER.fullDamageReduction}. Bei einem Sieg bekommst du dafür ${(CARTON_COVER.winAward / 10).toLocaleString("de-DE")} Überstunden extra.`,
+    effect: { carton: 1 },
+  },
   energy: { name: "Energydose", description: "+2 Fokus. In der nächsten Runde −10 Prozentpunkte Parade.", effect: { focus: 2, later: { parry: -10 } },
     startDescription: "Ein Schluck, und selbst die ungelesenen Mails wirken lösbar. Du gewinnst sofort Fokus, aber in der nächsten Runde zittern dir die Hände und du parierst schlechter." },
   kekse: { name: "Kekse", description: "+7 LP. In dieser Runde kein Fokus durch Abwehr.", effect: { heal: 7, noGuardFocus: true },

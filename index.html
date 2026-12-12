@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wichtel-Roguelike · Büro in der Europaallee</title>
   <link rel="stylesheet" href="./kampflayout.css">
-  <link rel="stylesheet" href="./bueroweg.css?v=65">
+  <link rel="stylesheet" href="./bueroweg.css?v=67">
 </head>
 <body>
   <main>
@@ -144,7 +144,7 @@ function figurenstimmeDatei(id) {
     return [...rooms, opponent, "micha", "finale"];
   }
 
-  // prototyp/spielwerte.mjs?v=3
+  // prototyp/spielwerte.mjs?v=6
   var GROUPS = { it: "IT & Hardware", project: "Projektleitung & Orga", art: "Artists" };
   var STAT_BADGES = {
     hp: { code: "ARB", label: "Arbeitswille", color: "#b1d992" },
@@ -348,12 +348,13 @@ function figurenstimmeDatei(id) {
     ])
   };
   var PLAYABLE = Object.keys(FIGURES).filter((id) => !["elke", "dennisG", "michaelM", "christian", "robin", "micha", "hardwareFaul", "finale"].includes(id));
+  var CARTON_COVER = { max: 3, missPerCarton: 5, fullDamageReduction: 3, winAward: 3 };
   var ITEMS = {
     karton: {
       name: "Karton",
-      description: "Baut einen Karton Deckung auf. Maximal drei.",
-      effect: { carton: 1 },
-      startDescription: "Du stellst einen Karton vor dich und meldest ihn als flexible Raumaufteilung. Das gibt Deckung. Nach drei Kartons ist der Gang voll."
+      description: `+1 Karton f\xFCr diesen Kampf, maximal ${CARTON_COVER.max}. Pro Karton verliert dein Gegner ${CARTON_COVER.missPerCarton} Prozentpunkte Trefferchance. Die volle Pyramide senkt seinen Grundschaden zus\xE4tzlich um ${CARTON_COVER.fullDamageReduction}.`,
+      startDescription: `Du meldest den Karton als flexible Raumaufteilung. Jeder Karton senkt die Trefferchance deines Gegners bis zum Kampfende um ${CARTON_COVER.missPerCarton} %-Pkt. Du kannst maximal ${CARTON_COVER.max} Kartons stapeln. Die fertige Pyramide senkt seinen Grundschaden zus\xE4tzlich um ${CARTON_COVER.fullDamageReduction}. Bei einem Sieg bekommst du daf\xFCr ${(CARTON_COVER.winAward / 10).toLocaleString("de-DE")} \xDCberstunden extra.`,
+      effect: { carton: 1 }
     },
     energy: {
       name: "Energydose",
@@ -425,7 +426,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=6
+  // prototyp/bueroweg.mjs?v=9
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -451,7 +452,7 @@ function figurenstimmeDatei(id) {
   };
   function itemOptions(state, locked) {
     var _a;
-    const options = state.inventory.map((id, index) => ({ id, index })).filter((option) => option.id !== "karton" || state.cartons < 3);
+    const options = state.inventory.map((id, index) => ({ id, index })).filter((option) => option.id !== "karton" || state.cartons < CARTON_COVER.max);
     if (!locked && !state.gearUsed && ((_a = ITEMS[state.gear]) == null ? void 0 : _a.kind) === "active") {
       options.push({ id: state.gear, index: "gear" });
     }
@@ -474,7 +475,7 @@ function figurenstimmeDatei(id) {
       [own.miss, "Eigener Einsatz"],
       [other.enemyMiss, "Gegnerischer Einsatz"],
       [(_c = opposingAction.special) == null ? void 0 : _c.miss, "Gegnerische Spezialattacke"],
-      [opponent.cartons * 5, "Kartondeckung"],
+      [opponent.cartons * CARTON_COVER.missPerCarton, "Kartondeckung"],
       [opening == null ? void 0 : opening.miss, "Auftakt"],
       [climate === "K\xE4lte" ? 6 : 0, "K\xE4lte"],
       [traits.group === "project" && opponentTraits.group === "it" ? 8 : 0, "IT-Vorteil"]
@@ -500,6 +501,7 @@ function figurenstimmeDatei(id) {
     const damage = actionPower(action, traits, {
       attack: ((_g = own.attack) != null ? _g : 0) + ((_h = passive.attack) != null ? _h : 0) - ((_i = actor.attackPenalty) != null ? _i : 0)
     });
+    const cartonDamageReduction = opponent.cartons === CARTON_COVER.max ? CARTON_COVER.fullDamageReduction : 0;
     return {
       miss,
       critical,
@@ -508,7 +510,7 @@ function figurenstimmeDatei(id) {
       parry,
       guard: 100 - fail - parry,
       block,
-      damage: damage ? Math.max(1, damage - Number(opponent.cartons === 3)) : 0,
+      damage: damage ? Math.max(1, damage - cartonDamageReduction) : 0,
       influences: {
         miss: attackMiss.filter(([value]) => value),
         critical: criticalFactors.filter(([value]) => value),
@@ -828,7 +830,7 @@ function figurenstimmeDatei(id) {
           const reasons = [noDamage && "Ohne Schaden", fast && `Innerhalb von ${result.targetRounds} Runden`];
           awards.push({ name: reasons.filter(Boolean).join(" und "), value: 5 });
         }
-        if (result.cartons === 3) awards.push({ name: "Kartonpyramide fertiggestellt", value: 3 });
+        if (result.cartons === CARTON_COVER.max) awards.push({ name: "Kartonpyramide fertiggestellt", value: CARTON_COVER.winAward });
       }
       const previousHours = state.hours;
       state.hours += awards.reduce((total2, award) => total2 + award.value, 0);
@@ -1279,6 +1281,18 @@ function figurenstimmeDatei(id) {
     if (effect.noGuardFocus) {
       markers.push({ target: "self", label: "Abwehrfokus", state: "aus", hint: "Diese Runde kein Fokus durch Abwehr" });
     }
+    if (effect.carton) {
+      markers.push(
+        { target: "opponent", stat: "accuracy", delta: -effect.carton * CARTON_COVER.missPerCarton, unit: " %-Pkt." },
+        {
+          target: "self",
+          when: `bei ${CARTON_COVER.max} Kartons`,
+          label: "Schaden",
+          delta: -CARTON_COVER.fullDamageReduction,
+          hint: "Grundschaden gegnerischer Angriffe"
+        }
+      );
+    }
     return markers;
   }
   function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, parry, critical, focus, carton }, when) {
@@ -1291,7 +1305,7 @@ function figurenstimmeDatei(id) {
       parry && { stat: "parry", delta: parry, unit: " %-Pkt." },
       critical && { stat: "critical", delta: critical, unit: " %-Pkt." },
       focus && { label: "Fokus", delta: focus },
-      carton && { label: "Deckung", delta: carton },
+      carton && { label: "Karton", delta: carton },
       enemyMiss && { target: "opponent", stat: "accuracy", delta: -enemyMiss, unit: " %-Pkt." }
     ].filter(Boolean).map((marker) => ({ target: "self", when, ...marker }));
   }
@@ -1420,6 +1434,10 @@ function figurenstimmeDatei(id) {
     equipmentHeading.tabIndex = -1;
     const equipmentContent = el(equipment, "div", "", "office-loadout");
     const equipmentLayout = el(equipmentContent, "div", "", "office-equipment-layout");
+    const itemGallery = el(equipmentLayout, "div", "", "office-item-gallery");
+    itemGallery.setAttribute("role", "region");
+    itemGallery.setAttribute("aria-label", "Startgegenst\xE4nde");
+    itemGallery.tabIndex = 0;
     const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
     const start2 = button(equipmentFooter, "Durchlauf starten", () => {
       cue();
@@ -1719,6 +1737,7 @@ function figurenstimmeDatei(id) {
       dragged = false;
       if (!event.isPrimary || event.pointerType !== "touch") return;
       if (notePopup || moving || event.target.closest("input, select, textarea")) return;
+      if (itemGallery.contains(event.target) || itemDetail.contains(event.target) && itemDetail.scrollHeight > itemDetail.clientHeight) return;
       stage.classList.remove("office-sliding");
       swipe = {
         id: event.pointerId,
@@ -1817,7 +1836,6 @@ function figurenstimmeDatei(id) {
     function fitSelection() {
       fitSelectionContent(profile, profileContent);
       fitSelectionContent(loadoutContent, loadoutLayout);
-      fitSelectionContent(equipmentContent, equipmentLayout);
       fitSelectionContent(directoryContent, directoryLayout);
     }
     function updateLoadoutSelection() {
@@ -1827,7 +1845,6 @@ function figurenstimmeDatei(id) {
       itemChoices.classList.toggle("office-item-selected", item !== void 0);
       start2.disabled = needsSpecial || item === void 0;
       fitSelectionContent(loadoutContent, loadoutLayout);
-      fitSelectionContent(equipmentContent, equipmentLayout);
     }
     const gestures = { keydown, pointerdown, pointermove, pointerup, pointercancel: resetCards, click: suppressSwipeClick };
     document.body.classList.add("office-choosing");
@@ -1845,7 +1862,7 @@ function figurenstimmeDatei(id) {
       window.removeEventListener("resize", resize);
       (_a2 = window.visualViewport) == null ? void 0 : _a2.removeEventListener("resize", resize);
     };
-    const itemChoices = el(equipmentLayout, "div", "", "office-item-choices");
+    const itemChoices = el(itemGallery, "div", "", "office-item-choices");
     const itemButtons = step.items.map((id) => {
       const card = button(itemChoices, "", () => {
         if (item === void 0) {
@@ -1861,6 +1878,11 @@ function figurenstimmeDatei(id) {
       el(card, "span", ITEMS[id].name);
       return card;
     });
+    for (let index = 0; index < 4; index++) {
+      const placeholder2 = el(itemChoices, "div", "", "office-item-placeholder");
+      placeholder2.setAttribute("aria-hidden", "true");
+      el(placeholder2, "span", "", "office-item-preview");
+    }
     const itemDetail = el(equipmentLayout, "div", "", "office-item-detail");
     itemDetail.setAttribute("aria-live", "polite");
     const itemSummary = el(itemDetail, "div", "", "office-item-summary");

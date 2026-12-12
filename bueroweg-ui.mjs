@@ -1,5 +1,5 @@
-import { CRITICAL_DAMAGE_BONUS, INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs?v=6";
-import { BOSSES, FIGURES, GROUPS, ITEMS, SPECIAL_ATTACK_OPENINGS, STAT_BADGES } from "./spielwerte.mjs?v=3";
+import { CRITICAL_DAMAGE_BONUS, INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs?v=9";
+import { BOSSES, CARTON_COVER, FIGURES, GROUPS, ITEMS, SPECIAL_ATTACK_OPENINGS, STAT_BADGES } from "./spielwerte.mjs?v=6";
 
 const panel = document.querySelector("#game");
 const seedInput = document.querySelector("#seed");
@@ -383,6 +383,13 @@ function itemEffectMarkers({ effect = {}, passive = {} }) {
   if (effect.noGuardFocus) {
     markers.push({ target: "self", label: "Abwehrfokus", state: "aus", hint: "Diese Runde kein Fokus durch Abwehr" });
   }
+  if (effect.carton) {
+    markers.push(
+      { target: "opponent", stat: "accuracy", delta: -effect.carton * CARTON_COVER.missPerCarton, unit: " %-Pkt." },
+      { target: "self", when: `bei ${CARTON_COVER.max} Kartons`, label: "Schaden", delta: -CARTON_COVER.fullDamageReduction,
+        hint: "Grundschaden gegnerischer Angriffe" },
+    );
+  }
   return markers;
 }
 
@@ -396,7 +403,7 @@ function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, parr
     parry && { stat: "parry", delta: parry, unit: " %-Pkt." },
     critical && { stat: "critical", delta: critical, unit: " %-Pkt." },
     focus && { label: "Fokus", delta: focus },
-    carton && { label: "Deckung", delta: carton },
+    carton && { label: "Karton", delta: carton },
     enemyMiss && { target: "opponent", stat: "accuracy", delta: -enemyMiss, unit: " %-Pkt." },
   ].filter(Boolean).map(marker => ({ target: "self", when, ...marker }));
 }
@@ -528,6 +535,10 @@ function setup(step) {
   equipmentHeading.tabIndex = -1;
   const equipmentContent = el(equipment, "div", "", "office-loadout");
   const equipmentLayout = el(equipmentContent, "div", "", "office-equipment-layout");
+  const itemGallery = el(equipmentLayout, "div", "", "office-item-gallery");
+  itemGallery.setAttribute("role", "region");
+  itemGallery.setAttribute("aria-label", "Startgegenstände");
+  itemGallery.tabIndex = 0;
   const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
   const start = button(equipmentFooter, "Durchlauf starten", () => {
     cue();
@@ -840,6 +851,7 @@ function setup(step) {
     dragged = false;
     if (!event.isPrimary || event.pointerType !== "touch") return;
     if (notePopup || moving || event.target.closest("input, select, textarea")) return;
+    if (itemGallery.contains(event.target) || (itemDetail.contains(event.target) && itemDetail.scrollHeight > itemDetail.clientHeight)) return;
     stage.classList.remove("office-sliding");
     swipe = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
@@ -935,7 +947,6 @@ function setup(step) {
   function fitSelection() {
     fitSelectionContent(profile, profileContent);
     fitSelectionContent(loadoutContent, loadoutLayout);
-    fitSelectionContent(equipmentContent, equipmentLayout);
     fitSelectionContent(directoryContent, directoryLayout);
   }
   function updateLoadoutSelection() {
@@ -945,7 +956,6 @@ function setup(step) {
     itemChoices.classList.toggle("office-item-selected", item !== undefined);
     start.disabled = needsSpecial || item === undefined;
     fitSelectionContent(loadoutContent, loadoutLayout);
-    fitSelectionContent(equipmentContent, equipmentLayout);
   }
   const gestures = { keydown, pointerdown, pointermove, pointerup, pointercancel: resetCards, click: suppressSwipeClick };
   document.body.classList.add("office-choosing");
@@ -962,7 +972,7 @@ function setup(step) {
     window.removeEventListener("resize", resize);
     window.visualViewport?.removeEventListener("resize", resize);
   };
-  const itemChoices = el(equipmentLayout, "div", "", "office-item-choices");
+  const itemChoices = el(itemGallery, "div", "", "office-item-choices");
   const itemButtons = step.items.map(id => {
     const card = button(itemChoices, "", () => {
       if (item === undefined) {
@@ -978,6 +988,11 @@ function setup(step) {
     el(card, "span", ITEMS[id].name);
     return card;
   });
+  for (let index = 0; index < 4; index++) {
+    const placeholder = el(itemChoices, "div", "", "office-item-placeholder");
+    placeholder.setAttribute("aria-hidden", "true");
+    el(placeholder, "span", "", "office-item-preview");
+  }
   const itemDetail = el(equipmentLayout, "div", "", "office-item-detail");
   itemDetail.setAttribute("aria-live", "polite");
   const itemSummary = el(itemDetail, "div", "", "office-item-summary");

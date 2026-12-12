@@ -1,5 +1,5 @@
 import { officeRoute, randomSource } from "./kampf.mjs";
-import { BOSSES, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_ITEMS } from "./spielwerte.mjs?v=3";
+import { BOSSES, CARTON_COVER, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_ITEMS } from "./spielwerte.mjs?v=6";
 
 export const MAX_FOCUS = 5;
 export const INVENTORY_SIZE = 4;
@@ -30,7 +30,7 @@ const clock = stage => {
 
 function itemOptions(state, locked) {
   const options = state.inventory.map((id, index) => ({ id, index }))
-    .filter(option => option.id !== "karton" || state.cartons < 3);
+    .filter(option => option.id !== "karton" || state.cartons < CARTON_COVER.max);
   if (!locked && !state.gearUsed && ITEMS[state.gear]?.kind === "active") {
     options.push({ id: state.gear, index: "gear" });
   }
@@ -50,7 +50,7 @@ function chanceSheet(actor, opponent, action, opposingAction, own, other, climat
   const attackMiss = [
     [traits.miss, "Grundwert"], [passive.miss, "Ausrüstung"], [own.miss, "Eigener Einsatz"],
     [other.enemyMiss, "Gegnerischer Einsatz"], [opposingAction.special?.miss, "Gegnerische Spezialattacke"],
-    [opponent.cartons * 5, "Kartondeckung"], [opening?.miss, "Auftakt"],
+    [opponent.cartons * CARTON_COVER.missPerCarton, "Kartondeckung"], [opening?.miss, "Auftakt"],
     [climate === "Kälte" ? 6 : 0, "Kälte"],
     [traits.group === "project" && opponentTraits.group === "it" ? 8 : 0, "IT-Vorteil"],
   ];
@@ -72,9 +72,10 @@ function chanceSheet(actor, opponent, action, opposingAction, own, other, climat
   const damage = actionPower(action, traits, {
     attack: (own.attack ?? 0) + (passive.attack ?? 0) - (actor.attackPenalty ?? 0),
   });
+  const cartonDamageReduction = opponent.cartons === CARTON_COVER.max ? CARTON_COVER.fullDamageReduction : 0;
   return {
     miss, critical, hit: 100 - miss - critical, fail, parry, guard: 100 - fail - parry, block,
-    damage: damage ? Math.max(1, damage - Number(opponent.cartons === 3)) : 0,
+    damage: damage ? Math.max(1, damage - cartonDamageReduction) : 0,
     influences: { miss: attackMiss.filter(([value]) => value), critical: criticalFactors.filter(([value]) => value),
       parry: parryFactors.filter(([value]) => value) },
   };
@@ -330,7 +331,7 @@ export function* playOffice(seed, { recovery = 8 } = {}) {
         const reasons = [noDamage && "Ohne Schaden", fast && `Innerhalb von ${result.targetRounds} Runden`];
         awards.push({ name: reasons.filter(Boolean).join(" und "), value: 5 });
       }
-      if (result.cartons === 3) awards.push({ name: "Kartonpyramide fertiggestellt", value: 3 });
+      if (result.cartons === CARTON_COVER.max) awards.push({ name: "Kartonpyramide fertiggestellt", value: CARTON_COVER.winAward });
     }
     const previousHours = state.hours;
     state.hours += awards.reduce((total, award) => total + award.value, 0);
