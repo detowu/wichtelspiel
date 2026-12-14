@@ -242,7 +242,19 @@ function* fight(state, encounter, context, random) {
     applyHeal(player, action.special?.heal);
     applyHeal(enemy, enemyAction.special?.heal);
     const dealt = strike(player, enemy, action, enemyAction, outgoing, incoming, other, random);
-    const received = strike(enemy, player, enemyAction, action, incoming, outgoing, own, random);
+    let received;
+    if (dealt.damage >= enemy.hp) {
+      // Keep later seeded events stable without executing the defeated opponent's strike.
+      if (incoming.damage) {
+        roll(random);
+        if (action.type === "guard") roll(random);
+      }
+      received = { attacker: enemy.id, defender: player.id, attackRoll: null, defenseRoll: null,
+        miss: false, critical: false, guarded: false, parried: false, damage: 0, focus: 0, recoil: 0,
+        skipped: "besiegt" };
+    } else {
+      received = strike(enemy, player, enemyAction, action, incoming, outgoing, own, random);
+    }
     damageTaken += received.damage + dealt.recoil;
     player.hp = Math.max(0, player.hp - received.damage - dealt.recoil);
     enemy.hp = Math.max(0, enemy.hp - dealt.damage - received.recoil);

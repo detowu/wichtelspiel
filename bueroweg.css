@@ -654,3 +654,7 @@ body:has(.office) main > header:has(.log-button[hidden]) { display: none; }
 
 .office:has(> .office-actions) { min-height: calc(100dvh - var(--combat-top, 0px) - .75rem); }
 .office:has(> .office-actions) > .office-actions { grid-template-rows: minmax(22px, 1fr) minmax(22px, 1fr) auto auto; }
+
+@media (max-width: 600px) {
+  body:has(.office > .office-actions) main > header { display: none; }
+}
