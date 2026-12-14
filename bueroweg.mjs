@@ -221,11 +221,12 @@ function* fight(state, encounter, context, random) {
     const notes = [];
     activatePending(player, round, notes);
     activatePending(enemy, round, notes);
-    if (round === eventRound) notes.push(randomCombatEvent(player, enemy, random));
+    const combatEvent = round === eventRound ? randomCombatEvent(player, enemy, random) : undefined;
+    if (combatEvent) notes.push(combatEvent);
     const intent = intentFor(enemy, round, random);
     const snapshot = { type: "round", ...context, ...encounter, position: stage + 1, round, targetRounds,
       opening: round === 1 ? opening : undefined, player: copyState(player), enemy: copyState(enemy),
-      intent, options: itemOptions(player, intent.action.special?.lock), notes, previous: rounds[rounds.length - 1], time: clock(stage) };
+      intent, options: itemOptions(player, intent.action.special?.lock), notes, combatEvent, previous: rounds[rounds.length - 1], time: clock(stage) };
     let command = (yield snapshot) ?? {};
     let plan = roundPreview(snapshot, command);
     while (!plan.allowed) {

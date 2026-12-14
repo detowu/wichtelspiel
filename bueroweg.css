@@ -583,3 +583,74 @@ body:has(.office) main > header:has(.log-button[hidden]) { display: none; }
 .office-actions .office-focus-toggle { display: grid; justify-items: center; gap: .2rem; }
 .office-focus-cost { display: block; font-size: .65rem; }
 .office-cartons { bottom: .45rem; }
+
+/* Vier gleich gro?e Aktionsfelder auf einem vierteiligen Raster. */
+.office-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); }
+.office-actions .office-action-attack { grid-area: 1 / 1 / 3 / 3; }
+.office-actions .office-action-guard { grid-area: 1 / 3 / 3 / 5; }
+.office-actions .office-focus-toggle { grid-area: 3 / 1 / 5 / 3; }
+.office-actions .office-combat-special { grid-area: 3 / 3 / 5 / 5; padding-right: .4rem; }
+.office-actions button:disabled { filter: grayscale(1); opacity: .5; }
+
+.office-actions .office-focus-toggle { position: relative; padding-top: 2rem; }
+.office-actions .office-combat-special { padding-top: 2rem; }
+.office-actions .office-special-price { top: -.15rem; right: -.15rem; gap: .05rem; padding: .2rem .8rem .2rem .35rem; font-size: .58rem; }
+.office-actions .office-special-price strong { font-size: .72rem; }
+.office-actions .office-special-price-unit { font-size: .52rem; }
+
+.office-combat-scene { grid-template-rows: auto minmax(150px, 1fr) auto; align-items: stretch; }
+.office-combat-scene .office-event, .office-combat-scene .office-story { position: relative; z-index: 3; margin: 0; background: rgba(55, 60, 60, .75); color: #fffaf0; }
+.office-combat-scene .office-event { border-left: 0; border-bottom: 1px solid #ffffff55; }
+.office-combat-scene .office-fighters { align-self: end; }
+
+.office-actions .office-action-value { display: block; margin-top: .3rem; }
+
+.office-actions .office-focus-toggle, .office-actions .office-combat-special { padding: .4rem; text-align: left; }
+.office-actions .office-focus-toggle { display: block; }
+.office-actions .office-action-title { display: block; padding-right: 4.5rem; min-height: 2.4rem; overflow-wrap: anywhere; }
+.office-actions .office-special-price { right: .1rem; top: .1rem; }
+
+.office:has(> .office-actions) { display: flex; flex-direction: column; min-height: calc(100dvh - var(--combat-top, 0px)); box-sizing: border-box; }
+.office:has(> .office-actions) > .office-actions { flex: 1 0 auto; grid-template-rows: repeat(4, minmax(0, 1fr)); }
+.office-focus-toggle .office-special-summary { margin-top: .3rem; justify-items: start; width: 100%; }
+.office-focus-toggle .office-special-summary-row, .office-focus-toggle .office-special-summary-markers { flex-wrap: wrap; justify-content: flex-start; }
+
+.office-actions .office-focus-toggle .office-action-title { white-space: pre-line; text-transform: none; }
+.office-combat-scene .office-story { box-sizing: border-box; height: 5.5rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+.office-combat-scene { grid-template-rows: 1fr; align-items: end; }
+.office-combat-scene .office-event { position: absolute; inset: 0 0 auto; box-sizing: border-box; height: 4.5rem; overflow-y: auto; overscroll-behavior: contain; }
+.office-combat-view > .office-story { box-sizing: border-box; height: 7rem; min-height: 0; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+.office-combat-view > .office-event, .office-combat-view > .office-story { background: var(--office-card); color: #f9f2df; }
+.office-combat-view > .office-event { box-sizing: border-box; height: 4.5rem; margin: 0; border-left: 0; border-bottom: 1px solid var(--office-line); overflow-y: auto; overscroll-behavior: contain; }
+.office-actions .office-focus-toggle { font-size: inherit; }
+
+.office-combat-view > .office-event, .office-combat-view > .office-story { height: auto; max-height: min(9rem, 22dvh); overflow-y: auto; }
+.office-combat-view > .office-story { display: grid; min-height: 3.5rem; }
+.office-story-content, .office-story-reserve { grid-area: 1 / 1; min-width: 0; }
+.office-story-reserve { visibility: hidden; }
+.office:has(> .office-actions) > .office-actions { flex: 1 0 auto; grid-template-rows: repeat(4, minmax(22px, 1fr)); }
+.office-actions button { min-height: 44px; }
+
+.office-combat-view > .office-event, .office-combat-view > .office-story { background: #dae6ca; color: #23392d; }
+.office-combat-view > .office-story strong { color: #365b31; }
+.office-combat-view > .office-event { display: grid; min-height: 0; padding: .5rem .7rem; }
+.office-event-figure { position: absolute; z-index: 4; left: 50%; bottom: .4rem; transform: translateX(-50%); display: grid; justify-items: center; gap: .1rem; color: white; font-size: .75rem; text-shadow: 0 1px 3px #000; }
+.office-event-figure-art { display: grid; place-items: center; width: 2.8rem; height: 3.8rem; border: 2px dashed #fff; border-radius: 45% 45% 25% 25%; background: #46564ccc; font-size: 1.6rem; }
+
+@media (max-height: 700px) {
+  .office:has(> .office-actions) { padding: .3rem; gap: .25rem; }
+  .office:has(> .office-actions) > * + * { margin-top: 0; }
+  .office:has(> .office-actions) .office-status { gap: .2rem .4rem; font-size: .72rem; }
+  .office-combat-scene { min-height: 145px; height: 145px; }
+  .office-combat-scene .office-fighters { zoom: .65; }
+  .office-combat-view > .office-event, .office-combat-view > .office-story { max-height: 4.5rem; padding: .3rem .5rem; line-height: 1.25; }
+  .office-inventory-frame { padding: .2rem; }
+  .office-inventory button { aspect-ratio: auto; min-height: 44px; }
+  .office-inventory { grid-auto-rows: 44px; }
+  .office:has(> .office-actions) > .office-actions { flex: 1 1 0; }
+}
+
+.office:has(> .office-actions) { min-height: calc(100dvh - var(--combat-top, 0px) - .75rem); }
+.office:has(> .office-actions) > .office-actions { grid-template-rows: minmax(22px, 1fr) minmax(22px, 1fr) auto auto; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wichtel-Roguelike · Büro in der Europaallee</title>
   <link rel="stylesheet" href="./kampflayout.css">
-  <link rel="stylesheet" href="./bueroweg.css?v=87">
+  <link rel="stylesheet" href="./bueroweg.css?v=88">
 </head>
 <body>
   <main>
@@ -457,7 +457,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=13
+  // prototyp/bueroweg.mjs?v=14
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -715,7 +715,8 @@ function figurenstimmeDatei(id) {
       const notes = [];
       activatePending(player, round, notes);
       activatePending(enemy, round, notes);
-      if (round === eventRound) notes.push(randomCombatEvent(player, enemy, random));
+      const combatEvent = round === eventRound ? randomCombatEvent(player, enemy, random) : void 0;
+      if (combatEvent) notes.push(combatEvent);
       const intent = intentFor(enemy, round, random);
       const snapshot = {
         type: "round",
@@ -730,6 +731,7 @@ function figurenstimmeDatei(id) {
         intent,
         options: itemOptions(player, (_a = intent.action.special) == null ? void 0 : _a.lock),
         notes,
+        combatEvent,
         previous: rounds[rounds.length - 1],
         time: clock(stage)
       };
@@ -2033,19 +2035,29 @@ function figurenstimmeDatei(id) {
     ];
     return tokens.filter(Boolean).join(" \xB7 ");
   }
-  function story(parent, text) {
-    const box = el(parent, "div", "", "office-story");
+  function story(parent, text, className = "office-story") {
+    const box = el(parent, "div", "", className);
     box.setAttribute("aria-live", "polite");
+    const content = el(box, "span", "", "office-story-content");
     const chunks = [];
     for (const chunk of text.split(/(<strong>.*?<\/strong>)/g)) {
       if (!chunk) continue;
       const strong = chunk.startsWith("<strong>") && chunk.endsWith("</strong>");
       const value = strong ? chunk.slice(8, -9) : chunk;
       const node = document.createTextNode("");
-      if (strong) el(box, "strong").append(node);
-      else box.append(node);
+      if (strong) el(content, "strong").append(node);
+      else content.append(node);
       chunks.push({ node, characters: Array.from(value) });
     }
+    const reserve = content.cloneNode(true);
+    reserve.className = "office-story-reserve";
+    reserve.setAttribute("aria-hidden", "true");
+    const reserveNodes = document.createTreeWalker(reserve, NodeFilter.SHOW_TEXT);
+    for (const chunk of chunks) {
+      const node = reserveNodes.nextNode();
+      if (node) node.data = chunk.characters.join("");
+    }
+    box.append(reserve);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       for (const chunk of chunks) chunk.node.data = chunk.characters.join("");
       return box;
@@ -2093,14 +2105,42 @@ function figurenstimmeDatei(id) {
     }
   }
   function roundScreen(step) {
-    var _a, _b, _c, _d, _e;
-    heading(step, `${step.room} \xB7 Runde ${step.round}`, `Kampf ${step.position}/7`);
+    var _a, _b, _c, _d, _e, _f;
+    status(step, `${step.room} \xB7 Runde ${step.round}`);
     const combatView = el(panel, "section", "", "office-combat-view");
+    story(combatView, (_a = step.combatEvent) != null ? _a : `Kampf gegen ${FIGURES[step.enemy.id].name} \xB7 Runde ${step.round}.`, "office-event office-story");
     const scene = arena(combatView, step, step.room);
     scene.classList.add("office-combat-scene");
+    if (step.combatEvent) {
+      const name = step.combatEvent.startsWith("Siggi") ? "Siggi" : step.combatEvent.startsWith("Elke") ? "Elke" : step.combatEvent.includes("Michael Mack") ? "Michael Mack" : null;
+      if (name) {
+        const placeholder2 = el(scene, "div", "", "office-event-figure");
+        placeholder2.setAttribute("aria-label", `${name} erscheint beim Ereignis`);
+        el(placeholder2, "strong", name);
+        el(placeholder2, "span", "?", "office-event-figure-art");
+      }
+    }
     const pair = el(scene, "div", "", "office-fighters");
     const playerCard = fighter(pair, step.player);
     const enemyCard = fighter(pair, step.enemy);
+    const eventFigure = scene.querySelector(".office-event-figure");
+    if (eventFigure) {
+      const stage = playerCard.querySelector(".office-fighter-stage");
+      const alignEventFigure = () => {
+        if (!scene.isConnected) {
+          observer.disconnect();
+          return;
+        }
+        const sceneBottom = scene.getBoundingClientRect().bottom;
+        const stageBottom = stage.getBoundingClientRect().bottom;
+        const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
+        eventFigure.style.bottom = `${sceneBottom - stageBottom + 0.45 * 16 * scale}px`;
+      };
+      const observer = new ResizeObserver(alignEventFigure);
+      observer.observe(scene);
+      observer.observe(stage);
+      alignEventFigure();
+    }
     if (step.previous) {
       for (const [result, side, motion] of [[step.previous.dealt, "enemy", "player"], [step.previous.received, "player", "enemy"]]) {
         if (result.attackRoll === null) continue;
@@ -2111,13 +2151,13 @@ function figurenstimmeDatei(id) {
         if (!result.miss) el(fx, "span", `\u2212${result.damage} ARB`);
       }
     }
-    const announced = (_b = (_a = step.intent.action.special) == null ? void 0 : _a.name) != null ? _b : labels[step.intent.action.type];
+    const announced = (_c = (_b = step.intent.action.special) == null ? void 0 : _b.name) != null ? _c : labels[step.intent.action.type];
     const extra = step.intent.item ? `; ich nutze ${ITEMS[step.intent.item.id].name}` : "";
     if (!step.resolving) {
       const speech = el(scene, "div", `Ich w\xE4hle ${announced}${extra}!`, "office-enemy-speech");
       speech.setAttribute("aria-label", `${FIGURES[step.enemy.id].name}: ${speech.textContent}`);
     }
-    const narrative = step.resolving ? [] : [...step.notes];
+    const narrative = step.resolving ? [] : step.notes.filter((note) => note !== step.combatEvent);
     if (!step.previous && !step.resolving) {
       const enemy = FIGURES[step.enemy.id];
       const player = FIGURES[step.player.id];
@@ -2127,7 +2167,7 @@ function figurenstimmeDatei(id) {
         hardwareFaul: "Faul taucht auf. Ein Testger\xE4t blinkt verd\xE4chtig.",
         finale: "Wagner erscheint. Das Thermostat steht auf Konfrontation."
       };
-      narrative.unshift(`${(_c = entrances[step.enemy.id]) != null ? _c : `${enemy.name} erscheint und ist bereit f\xFCr eine Runde B\xFCrokr\xE4fte-Messen.`} ${player.name} stellt sich dem Duell.`);
+      narrative.unshift(`${(_d = entrances[step.enemy.id]) != null ? _d : `${enemy.name} erscheint und ist bereit f\xFCr eine Runde B\xFCrokr\xE4fte-Messen.`} ${player.name} stellt sich dem Duell.`);
     }
     if (step.previous) {
       for (const [label, strike2] of [["Dein Angriff", step.previous.dealt], ["Gegnerangriff", step.previous.received]]) {
@@ -2137,7 +2177,7 @@ function figurenstimmeDatei(id) {
     }
     story(combatView, narrative.join(" "));
     if (step.resolving) return;
-    const climate = (_d = { K\u00E4lte: "K\xE4lte \xB7 +6 Prozentpunkte MISS auf beiden Seiten.", Hitze: "Hitze \xB7 \u22121 Abwehrst\xE4rke auf beiden Seiten." }[step.climate]) != null ? _d : "Angenehme Raumtemperatur";
+    const climate = (_e = { K\u00E4lte: "K\xE4lte \xB7 +6 Prozentpunkte MISS auf beiden Seiten.", Hitze: "Hitze \xB7 \u22121 Abwehrst\xE4rke auf beiden Seiten." }[step.climate]) != null ? _e : "Angenehme Raumtemperatur";
     for (const pending of step.player.pending) el(panel, "p", `Pausensnack wirkt in Runde ${pending.round}.`, "office-muted");
     if (step.error) el(panel, "p", step.error, "office-event");
     const inventory = el(panel, "section", "", "office-inventory-frame");
@@ -2145,8 +2185,8 @@ function figurenstimmeDatei(id) {
     const consumables = el(inventory, "div", "", "office-choices office-inventory");
     const itemSummary = document.createElement("div");
     itemSummary.className = "office-combat-item-summary";
-    el(panel, "h3", "Aktion w\xE4hlen", "office-heading");
     const actions = el(panel, "div", "", "office-actions");
+    panel.style.setProperty("--combat-top", `${Math.max(0, panel.getBoundingClientRect().top)}px`);
     let selectedItem;
     let boost = false;
     function draw() {
@@ -2199,8 +2239,17 @@ function figurenstimmeDatei(id) {
         { pressed: boost && preview.player.focus > 0, disabled: preview.player.focus < 1 }
       );
       focusButton.classList.add("office-focus-toggle");
-      for (const stat of ["attack", "guard"]) renderEffectMarker(focusButton, { stat, delta: 1 });
-      el(focusButton, "small", "\u22121 Fokus", "office-focus-cost");
+      const boostTitle = el(focusButton, "span", "Fokus\nBoost", "office-action-title");
+      focusButton.firstChild.remove();
+      renderEffectSummary(focusButton, [
+        { target: "self", stat: "attack", delta: 1 },
+        { target: "self", stat: "guard", delta: 1 }
+      ]);
+      const boostPrice = el(focusButton, "span", "", "office-special-price");
+      boostPrice.dataset.costTier = "low";
+      el(boostPrice, "span", "Kostet");
+      el(boostPrice, "strong", "1 Fokus");
+      el(boostPrice, "span", "pro Benutzung", "office-special-price-unit");
       focusButton.setAttribute("aria-label", "Einen Fokus einsetzen: plus 1 Angriffsschaden oder Abwehrst\xE4rke, nicht f\xFCr Spezialattacken");
       for (const type of ["attack", "guard", "special"]) {
         const action = { type, boost, item: selectedItem };
@@ -2220,6 +2269,8 @@ function figurenstimmeDatei(id) {
         if (type === "attack") actions.insertBefore(card, focusButton);
         if (special2) {
           card.classList.add("office-combat-special");
+          const title = el(card, "span", special2.name, "office-action-title");
+          card.firstChild.remove();
           const price = el(card, "span", "", "office-special-price");
           price.dataset.costTier = special2.cost < 3 ? "low" : special2.cost < 4 ? "medium" : "high";
           el(price, "span", "Kostet");
@@ -2237,22 +2288,22 @@ function figurenstimmeDatei(id) {
         }
         if (type === "attack") {
           const protection = incoming.cartonProtection + ((_a2 = plan.other.guard) != null ? _a2 : 0) + ((_c2 = (_b2 = plan.enemyAction.special) == null ? void 0 : _b2.guard) != null ? _c2 : 0) + (plan.enemyAction.type === "guard" ? incoming.block : 0);
-          renderEffectMarker(card, { label: "Schaden", state: String(Math.max(0, outgoing.damage - protection)), hint: "Schaden bei einem normalen Treffer und erfolgreicher gegnerischer Abwehr, falls angek\xFCndigt" });
+          renderEffectMarker(el(card, "span", "", "office-action-value"), { label: "Schaden", state: String(Math.max(0, outgoing.damage - protection)), hint: "Schaden bei einem normalen Treffer und erfolgreicher gegnerischer Abwehr, falls angek\xFCndigt" });
         }
         if (type === "guard") {
           if (!incoming.damage) el(card, "small", "Gegner greift nicht an", "office-damage-secondary");
           else {
             const damage = Math.max(0, incoming.damage - outgoing.cartonProtection - ((_d2 = plan.own.guard) != null ? _d2 : 0) - outgoing.block);
-            renderEffectMarker(card, { label: "Schaden", state: String(damage), hint: "Schaden bei einem normalen Treffer und erfolgreicher Abwehr" });
+            renderEffectMarker(el(card, "span", "", "office-action-value"), { label: "Schaden", state: String(damage), hint: "Schaden bei einem normalen Treffer und erfolgreicher Abwehr" });
           }
         }
       }
     }
     const details = el(panel, "dialog", "", "office-dialog office-effects-dialog");
     el(details, "h3", "Aktive Effekte und Werte");
-    el(details, "p", `ARB ${step.player.hp}/${step.player.maxHP} \xB7 Fokus ${step.player.focus}/${MAX_FOCUS} \xB7 Kartons ${(_e = step.player.cartons) != null ? _e : 0}`);
+    el(details, "p", `ARB ${step.player.hp}/${step.player.maxHP} \xB7 Fokus ${step.player.focus}/${MAX_FOCUS} \xB7 Kartons ${(_f = step.player.cartons) != null ? _f : 0}`);
     function showEffects(showPlayer) {
-      var _a2, _b2, _c2, _d2, _e2, _f, _g, _h;
+      var _a2, _b2, _c2, _d2, _e2, _f2, _g, _h;
       details.replaceChildren();
       el(details, "h3", "Effekt\xFCbersicht");
       const plan = roundPreview(step, { item: selectedItem, boost });
@@ -2278,7 +2329,7 @@ function figurenstimmeDatei(id) {
           el(group, "strong", `${ITEMS[selection.id].name} \xB7 bei Einsatz`);
           renderEffectSummary(group, itemEffectMarkers(ITEMS[selection.id]));
         }
-        if (((_d2 = state.active) == null ? void 0 : _d2.guard) || ((_e2 = state.active) == null ? void 0 : _e2.noGuardFocus)) el(details, "p", `Aktiver Schutz: ${(_f = state.active.guard) != null ? _f : 0}${state.active.noGuardFocus ? " \xB7 kein Abwehrfokus" : ""}`);
+        if (((_d2 = state.active) == null ? void 0 : _d2.guard) || ((_e2 = state.active) == null ? void 0 : _e2.noGuardFocus)) el(details, "p", `Aktiver Schutz: ${(_f2 = state.active.guard) != null ? _f2 : 0}${state.active.noGuardFocus ? " \xB7 kein Abwehrfokus" : ""}`);
         for (const pending of (_g = state.pending) != null ? _g : []) el(details, "p", `Runde ${pending.round}: ARB +${pending.heal}`);
         if (Object.keys((_h = state.next) != null ? _h : {}).length) {
           const laterEffects = itemModifierMarkers(state.next, "N\xE4chste Runde");
@@ -2354,6 +2405,7 @@ function figurenstimmeDatei(id) {
     log.push(step.result);
     logButton.hidden = false;
     heading(step, step.result.won ? step.finished ? "Feierabend!" : "Kampf gewonnen" : "Ausgeschieden", step.result.room);
+    el(panel, "p", step.result.won ? `${FIGURES[step.result.id].name} ist besiegt${step.finished ? " ? Feierabend!" : "."}` : "Der Kampf ist verloren. Dein Durchlauf endet hier.", "office-event");
     const scene = arena(panel, step, step.result.room);
     const defeated = el(scene, "div", "", "office-defeated");
     const opponent = FIGURES[step.result.id];
@@ -2494,6 +2546,7 @@ function figurenstimmeDatei(id) {
   }
   function finished(run) {
     heading(run.summary, run.summary.won ? "Feierabend!" : "Durchlauf beendet");
+    el(panel, "p", run.summary.won ? "Geschafft ? der Arbeitstag ist vorbei!" : "Dein Durchlauf ist zu Ende. Du kannst es erneut versuchen.", "office-event");
     el(panel, "p", `${FIGURES[run.start.character].name} \xB7 ${run.fights.filter((entry) => entry.won).length}/7 Siege`);
     el(panel, "p", `${run.summary.remainingHP} LP \xB7 ${hours(run.summary.hours)} \xDCberstunden \xB7 Seed ${run.seed}`);
     button(panel, "Neuer Zufallsdurchlauf", () => start(randomSeed()), { primary: true });
