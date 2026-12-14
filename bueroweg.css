@@ -341,12 +341,73 @@
 .office-initial { display: grid; place-items: center; border-radius: 50%; color: #202c26; background: var(--office-gold); font-size: 1.65rem; font-weight: bold; }
 .office-choices, .office-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: .45rem; }
 .office-choices button, .office-actions button { padding: .55rem; text-align: left; }
-.office-inventory { grid-template-columns: repeat(auto-fit, minmax(min(108px, 100%), 1fr)); }
-.office-inventory button:disabled { opacity: .73; }
-.office-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.office-actions button:first-child { grid-column: 1 / -1; }
-.office-actions button { align-content: start; }
+.office-inventory { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
+.office-inventory button { display: grid; align-content: center; gap: .2rem; min-width: 0; min-height: 0; aspect-ratio: 1; padding: .3rem .2rem; text-align: center; }
+.office-inventory .office-personal-slot { grid-column: 1; position: relative; }
+.office-slot-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; }
+.office-slot-badge { color: var(--office-dim); font-size: .6rem; font-weight: 800; line-height: 1; }
+.office-slot-duration { position: absolute; z-index: 1; left: -.25rem; bottom: -.25rem; transform: rotate(9deg); max-width: 110%; padding: .12rem .2rem; border-radius: .2rem; background: #d3d5ca; color: #1c3025; font-size: .55rem; font-weight: 800; line-height: 1.05; text-align: center; }
+.office-inventory button:disabled { opacity: .45; }
+.office-inventory button.office-passive-slot:disabled { opacity: 1; }
+.office-inventory-frame { padding: .6rem; border: 1px solid var(--office-line); border-radius: .7rem; background: #142a21; }
+.office-inventory-frame h3 { margin: 0 0 .45rem; }
+.office-combat-item-summary { grid-column: 2 / 5; min-width: 0; display: grid; align-content: start; gap: .25rem; padding: .35rem; box-sizing: border-box; border: 1px solid var(--office-line); border-radius: .4rem; background: #192f26; }
+.office-combat-item-name { font-size: .8rem; }
+.office-combat-item-summary .office-special-summary-row,
+.office-combat-special .office-special-summary-row { flex-wrap: wrap; }
+.office-combat-item-summary .office-special-summary-markers,
+.office-combat-special .office-special-summary-markers { flex-wrap: wrap; }
+.office-combat-special .office-special-summary { margin-top: .3rem; }
+.office-actions { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); }
+.office-actions .office-focus-toggle { grid-column: 2; grid-row: 1; padding: .3rem .1rem; text-align: center; font-size: .72rem; overflow-wrap: anywhere; }
+.office-actions .office-action-attack { grid-column: 1; grid-row: 1; }
+.office-actions .office-action-guard { grid-column: 3; grid-row: 1; }
+.office-actions .office-combat-special { grid-column: 1 / -1; }
+.office-actions button { align-content: start; min-width: 0; padding: .4rem; }
+.office-actions .office-chance-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: .2rem; }
+.office-chance-label { font-size: .6rem; font-weight: 750; }
+.office-chance-markers { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: .2rem; }
+.office-combat-special .office-special-summary { justify-items: start; width: 100%; }
+.office-combat-special .office-special-summary-row { justify-content: flex-start; }
+.office-combat-special .office-special-summary-markers { justify-content: flex-start; }
 .office-intent, .office-event { background: #293d32; border-left: 3px solid var(--office-gold); padding: .5rem .7rem; }
+.office-combat-scene { min-height: clamp(150px, 30vw, 260px); }
+.office-combat-view { overflow: hidden; border: 1px solid #718079; border-radius: .8rem; }
+.office-combat-view .office-arena { border: 0; border-radius: 0; }
+.office-story { border-top: 1px solid #8a9690; background: #3d4545; color: #fffaf0; padding: .8rem 1rem; line-height: 1.5; min-height: 3.5rem; }
+.office-story strong { color: var(--office-gold); }
+.office-will-bar { width: min(120px, 90%); height: .75rem; position: relative; overflow: hidden; border-radius: 1rem; background: #472e2c; border: 1px solid #d5c6a0; }
+.office-will-fill { display: block; height: 100%; background: #98cf8e; }
+.office-will-loss { position: absolute; top: 0; height: 100%; background: #fff; transform-origin: left center; animation: will-loss 1.5s ease-out forwards; }
+@keyframes will-loss {
+  0%, 24%, 48% { opacity: 1; transform: scaleX(1); }
+  12%, 36% { opacity: .25; transform: scaleX(1); }
+  50% { opacity: 1; transform: scaleX(1); }
+  100% { opacity: 1; transform: scaleX(0); }
+}
+.office-hit-fx { position: absolute; z-index: 4; display: grid; justify-items: center; gap: .1rem; font-weight: 900; text-shadow: 0 2px 6px #000; animation: hit-pop 950ms cubic-bezier(.2,.8,.25,1) both; }
+.office-hit-player { left: 22%; top: 24%; }
+.office-hit-enemy { right: 22%; top: 24%; }
+.office-hit-fx strong { color: #fff0a5; font-size: clamp(1.1rem, 5vw, 1.7rem); }
+.office-hit-fx span { color: #fff; font-size: 1.15rem; }
+.office-hit-fx.is-critical strong { color: #ff9a67; font-size: clamp(1.35rem, 7vw, 2rem); }
+.office-hit-fx.is-miss strong { color: #d7e6ff; }
+@keyframes hit-pop { 0% { opacity: 0; transform: translateY(18px) scale(.5); } 18% { opacity: 1; transform: translateY(-8px) scale(1.2); } 36% { transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-18px) scale(.98); } }
+@keyframes fighter-lunge { 0%,100% { translate: 0 0; } 45% { translate: 22px -5px; } }
+@media (prefers-reduced-motion: reduce) {
+  .office-will-loss { display: none; }
+  .office-hit-fx, .office-player-strike .office-fighter, .office-enemy-strike .office-fighter { animation-duration: 1ms; }
+}
+.office-effect-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; padding: .55rem .7rem; background: #142a21; border: 1px solid var(--office-line); border-radius: .65rem; font-size: .88rem; }
+.office-effects-dialog { inset: 50% auto auto 50%; transform: translate(-50%, -50%); margin: 0; }
+.office-effects-dialog p { padding: .4rem; border-bottom: 1px solid var(--office-line); }
+.office-effects-dialog h4 { margin: 1rem 0 .45rem; }
+.office-breakdown-grid { display: grid; gap: .3rem; }
+.office-breakdown { margin: 0 !important; }
+.office-breakdown summary { cursor: pointer; list-style: none; padding: .2rem 0; }
+.office-breakdown summary::after { content: " ▾"; color: var(--office-dim); }
+.office-breakdown p { margin: 0; padding: .2rem .5rem; border: 0; font-size: .85rem; }
+.office-effect-details { margin: .5rem 0; }
 .office-last, .office-awards { color: var(--office-dim); }
 
 .office-arena {
@@ -369,7 +430,10 @@
 .office-fighter .office-group-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .office-fighter meter { width: min(120px, 90%); height: .75rem; }
 .office-fighter small { font-size: .8rem; }
-.office-cartons { display: grid; grid-template-columns: repeat(2, 1.25rem); grid-auto-rows: .95rem; min-height: 1.9rem; gap: .05rem; position: absolute; left: 12%; bottom: 1.6rem; transform: rotate(-6deg); }
+.office-fighter-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; }
+.office-cartons { display: grid; grid-template-columns: repeat(2, 1.7rem); grid-auto-rows: 1.3rem; min-height: 2.6rem; gap: .05rem; position: absolute; z-index: 2; bottom: 0; pointer-events: none; }
+.office-fighter:first-child .office-cartons { right: -0.5rem; transform: rotate(-6deg); }
+.office-fighter:last-child .office-cartons { left: -0.5rem; transform: rotate(6deg); }
 .office-cartons i { border: 1px solid #392316; border-radius: 2px; background: linear-gradient(90deg, #b27b44 42%, #eed099 42% 60%, #c39561 60%); grid-row: 2; }
 .office-cartons i:nth-child(3) { grid-row: 1; grid-column: 1; transform: translateX(50%); }
 .office-defeated { display: grid; justify-items: center; align-self: end; padding: 2rem 0 1.7rem; transform: rotate(-7deg); }
@@ -402,8 +466,6 @@
 .office-log-round { border-bottom: 1px solid #527362; padding: .5rem 0; }
 .office-log-round p { margin: .2rem 0; }
 @media (max-width: 540px) {
-  .office-actions { grid-template-columns: 1fr; }
-  .office-cartons { left: 4%; }
 }
 @media (max-height: 700px) {
   .office-equipment-layout { gap: .5rem; }
@@ -474,3 +536,50 @@
   .office-sliding .office-preview-card, .office-stat-track span,
   .office-stat-label, .office-stat-value, .office-stat-track, .radar-plot, .radar-labels { transition: none; }
 }
+.office-combat-scene .fighter-sprite { --head-size: 4.1rem; --body-size: 3.3rem; width: 7rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .office-combat-scene .fighter-sprite { transform-origin: 50% 96%; animation: idle-shift 3.9s ease-in-out -1.7s infinite; }
+  .office-combat-scene .office-fighter:last-child .fighter-sprite { animation-duration: 4.7s; animation-delay: -.3s; }
+  .office-combat-scene .stick-arm { animation: idle-sparring 13s ease-in-out -1.3s infinite; }
+  .office-combat-scene .stick-arm::after { animation: idle-elbow 13s ease-in-out -1.3s infinite; }
+  .office-combat-scene .office-fighter:last-child .stick-arm,
+  .office-combat-scene .office-fighter:last-child .stick-arm::after { animation-duration: 15.7s; animation-delay: -7.2s; }
+  .office-player-strike .office-fighter:first-child .fighter-sprite { animation: office-attack-right .65s ease-in-out; }
+  .office-enemy-strike .office-fighter:last-child .fighter-sprite { animation: office-attack-left .65s ease-in-out .75s; }
+}
+.office-enemy-guard .office-fighter:last-child .fighter-sprite, .office-player-guard .office-fighter:first-child .fighter-sprite { filter: drop-shadow(0 0 7px #9cdeff); }
+.office-hit-player { animation-delay: 1.04s; }
+.office-hit-enemy { animation-delay: .29s; }
+@keyframes office-attack-right { 45% { transform: translateX(24px) rotate(9deg); } }
+@keyframes office-attack-left { 45% { transform: translateX(-24px) rotate(-9deg); } }
+.office-effect-row span { display: block; }
+@media (prefers-reduced-motion: reduce) { .office-combat-scene .fighter-sprite { animation: none !important; } }
+
+.office .fighter-sprite::before { display: none; }
+.office-enemy-speech { position: absolute; z-index: 3; left: 36%; top: 28%; max-width: 32%; padding: .35rem .5rem; border-radius: .6rem; background: #fff3d4; color: #23392d; font-size: .75rem; text-align: center; }
+.office-enemy-speech::after { content: ""; position: absolute; right: -.45rem; top: 50%; border: .5rem solid transparent; border-left-color: #fff3d4; border-right: 0; }
+.office-chance-label { padding: .15rem .25rem; background: #d3d5ca; color: #1c3025; border-radius: .2rem; }
+.office-special-marker-value { color: #fffaf0; }
+@media (prefers-reduced-motion: reduce) { .office-hit-fx { animation-delay: 0s; } }
+
+.office .office-fighter-info { min-height: 2rem; padding: .2rem .55rem; font-size: .75rem; }
+.office-fighter .fighter-sprite[role="button"] { cursor: pointer; }
+.office-fighter .fighter-sprite[role="button"]:focus-visible { outline: 2px solid #fff3ac; outline-offset: 2px; }
+.office-damage-main, .office-damage-secondary { display: block; line-height: 1.2; }
+.office-damage-main { font-size: .83rem; }
+.office-damage-secondary { font-size: .7rem; }
+.office-action-attack .office-damage-secondary { color: #23392d; }
+
+.office-fighter-stage { position: relative; }
+.office-fighter[role="button"] { cursor: pointer; }
+.office-fighter[role="button"]:focus-visible { outline: 2px solid #fff3ac; outline-offset: 2px; }
+.office .office-fighter-info { position: absolute; top: 45%; opacity: .6; padding: 0; font-size: .72rem; color: #fff; }
+.office-fighter:first-child .office-fighter-info { left: 0; }
+.office-fighter:last-child .office-fighter-info { right: 0; }
+
+body:has(.office) main > header h1, body:has(.office) main > header .run-settings { display: none; }
+body:has(.office) main > header:has(.log-button[hidden]) { display: none; }
+.office-actions .office-combat-special { position: relative; padding-right: 7rem; }
+.office-actions .office-focus-toggle { display: grid; justify-items: center; gap: .2rem; }
+.office-focus-cost { display: block; font-size: .65rem; }
+.office-cartons { bottom: .45rem; }

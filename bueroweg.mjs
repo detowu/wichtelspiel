@@ -32,10 +32,7 @@ function itemOptions(state, locked) {
   const canUse = id => id !== "karton" || state.cartons < CARTON_COVER.max;
   const options = state.inventory.map((id, index) => ({ id, index }))
     .filter(option => canUse(option.id));
-  if (!locked && !state.personalUsed && ITEMS[state.personalItem]?.effect && canUse(state.personalItem)) {
-    options.push({ id: state.personalItem, index: "personal" });
-  }
-  if (!locked && !state.gearUsed && ITEMS[state.gear]?.kind === "active") {
+  if (!locked && !state.gearUsed && ITEMS[state.gear]?.effect && canUse(state.gear)) {
     options.push({ id: state.gear, index: "gear" });
   }
   return options;
@@ -47,23 +44,26 @@ function actionPower(action, traits, modifiers) {
   return Math.max(1, traits.attack + (modifiers.attack ?? 0) + Number(action.boost));
 }
 
-function chanceSheet(actor, opponent, action, opposingAction, own, other, climate, opening) {
+function chanceSheet(actor, opponent, action, opposingAction, own, other, climate, opening, ownItem = {}, otherItem = {}) {
   const traits = FIGURES[actor.id];
   const opponentTraits = FIGURES[opponent.id];
-  const passive = mergeEffects(ITEMS[actor.personalItem]?.passive, ITEMS[actor.gear]?.passive);
+  const passive = ITEMS[actor.gear]?.passive ?? {};
+  const gear = ITEMS[actor.gear]?.passive ?? {};
+  const passiveFactors = key => [[gear[key], "Ausrüstung"]];
+  const activeFactors = (effect, item, key, label) => [[(effect[key] ?? 0) - (item[key] ?? 0), label], [item[key], "Gewählter Gegenstand"]];
   const attackMiss = [
-    [traits.miss, "Grundwert"], [passive.miss, "Ausrüstung"], [own.miss, "Eigener Einsatz"],
-    [other.enemyMiss, "Gegnerischer Einsatz"], [opposingAction.special?.miss, "Gegnerische Spezialattacke"],
+    [traits.miss, "Grundwert"], ...passiveFactors("miss"), ...activeFactors(own, ownItem, "miss", "Aktiver Effekt"),
+    ...activeFactors(other, otherItem, "enemyMiss", "Gegnerischer Effekt"), [opposingAction.special?.miss, "Gegnerische Spezialattacke"],
     [opponent.cartons * CARTON_COVER.missPerCarton, "Kartondeckung"], [opening?.miss, "Auftakt"],
     [climate === "Kälte" ? 6 : 0, "Kälte"],
     [traits.group === "project" && opponentTraits.group === "it" ? 8 : 0, "IT-Vorteil"],
   ];
   const criticalFactors = [
-    [traits.critical, "Grundwert"], [passive.critical, "Ausrüstung"], [action.special?.critical, "Spezialattacke"],
+    [traits.critical, "Grundwert"], ...passiveFactors("critical"), [action.special?.critical, "Spezialattacke"],
     [traits.group === "art" && opponentTraits.group === "it" ? 8 : 0, "Artists-Vorteil"],
   ];
   const parryFactors = [
-    [traits.parry, "Grundwert"], [passive.parry, "Ausrüstung"], [own.parry, "Voriger Einsatz"],
+    [traits.parry, "Grundwert"], ...passiveFactors("parry"), ...activeFactors(own, ownItem, "parry", "Aktiver Effekt"),
     [traits.group === "project" && opponentTraits.group === "art" ? 8 : 0, "Projektleitungs-Vorteil"],
   ];
   const total = factors => factors.reduce((sum, [value]) => sum + (value ?? 0), 0);
@@ -81,7 +81,9 @@ function chanceSheet(actor, opponent, action, opposingAction, own, other, climat
     miss, critical, hit: 100 - miss - critical, fail, parry, guard: 100 - fail - parry, block,
     damage, cartonProtection,
     influences: { miss: attackMiss.filter(([value]) => value), critical: criticalFactors.filter(([value]) => value),
-      parry: parryFactors.filter(([value]) => value) },
+      parry: parryFactors.filter(([value]) => value),
+      attack: [[traits.attack, "Grundwert"], ...passiveFactors("attack"), ...activeFactors(own, ownItem, "attack", "Aktiver Effekt"), [-(actor.attackPenalty ?? 0), "Angriffsmalus"], [Number(action.boost), "Fokus"]].filter(([value]) => value),
+      block: [[traits.guard, "Grundwert"], ...passiveFactors("block"), ...activeFactors(own, ownItem, "block", "Aktiver Effekt"), [climate === "Hitze" ? -1 : 0, "Hitze"], [Number(action.type === "guard" && action.boost), "Fokus"]].filter(([value]) => value) },
   };
 }
 
@@ -115,8 +117,8 @@ export function roundPreview(step, command = {}) {
   return {
     action, enemyAction, selection, player, enemy, own, other,
     allowed: type !== "special" || player.focus >= action.special.cost,
-    outgoing: chanceSheet(player, enemy, action, enemyAction, own, other, step.climate, step.opening),
-    incoming: chanceSheet(enemy, player, enemyAction, action, other, own, step.climate),
+    outgoing: chanceSheet(player, enemy, action, enemyAction, own, other, step.climate, step.opening, ITEMS[selection?.id]?.effect, ITEMS[step.intent.item?.id]?.effect),
+    incoming: chanceSheet(enemy, player, enemyAction, action, other, own, step.climate, undefined, ITEMS[step.intent.item?.id]?.effect, ITEMS[selection?.id]?.effect),
   };
 }
 
@@ -127,7 +129,6 @@ function applyHeal(actor, amount) {
 function useItem(actor, selection, effect, round, notes) {
   if (!selection) return;
   if (selection.index === "gear") actor.gearUsed = true;
-  else if (selection.index === "personal") actor.personalUsed = true;
   else actor.inventory.splice(selection.index, 1);
   applyHeal(actor, effect.heal);
   if (effect.delayedHeal) actor.pending.push({ round: round + 2, heal: effect.delayedHeal });
@@ -205,7 +206,7 @@ function* fight(state, encounter, context, random) {
   const player = state;
   const startCartons = () => pick([0, 0, 1, 1, 2], random);
   for (const actor of [player, enemy]) {
-    Object.assign(actor, { cartons: startCartons(), gearUsed: false, personalUsed: false, next: {}, active: {}, pending: [] });
+    Object.assign(actor, { cartons: startCartons(), gearUsed: false, next: {}, active: {}, pending: [] });
   }
   player.focus = limit(player.openingFocus, 0, MAX_FOCUS);
   const opening = player.opening;
@@ -274,6 +275,7 @@ function shopOffers(state, stage, random) {
 function take(state, id, replace) {
   if (ITEMS[id].kind) {
     state.gear = id;
+    state.gearIsSubscription = false;
     return true;
   }
   if (state.inventory.length < INVENTORY_SIZE) {
@@ -317,7 +319,7 @@ export function* playOffice(seed, { recovery = 8 } = {}) {
   const item = START_ITEMS.includes(choice.item) || choice.item === "energy" ? choice.item : START_ITEMS[0];
   const special = [0, 1, 2].includes(choice.special) ? choice.special : 0;
   const state = { id, hp: FIGURES[id].hp, maxHP: FIGURES[id].hp, focus: 0, special,
-    hours: 0, inventory: [], personalItem: item, gear: undefined, openingFocus: 0, opening: {} };
+    hours: 0, inventory: [], gear: item, gearIsSubscription: !ITEMS[item].kind, openingFocus: 0, opening: {} };
   const route = officeRoute(seed, id, branch);
   const encounters = route.map((opponent, stage) =>
     ({ id: opponent, stage, room: ROOMS[branch][stage], climate: CLIMATE[season][ROOMS[branch][stage]] ?? "Angenehm" }));
