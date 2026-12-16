@@ -1,0 +1,1180 @@
+"use strict";
+
+const cards = [
+  { name: "Einwand", attack: 4, defense: 0, miss: 12, critical: 5 },
+  { name: "Ordner", icon: "📁", attack: 3, defense: 2, miss: -4, critical: -12 },
+  { name: "Rollwagen", attack: 2, defense: 3 },
+  { name: "Paketband", attack: 1, defense: 4 },
+  { name: "Klemmbrett", attack: 2, defense: 2 },
+  { name: "Konferenzmikrofon", attack: 5, defense: -1, miss: 22, critical: 10 },
+  { name: "Schreibtisch", attack: 0, defense: 5 },
+  { name: "Firmenchat", attack: 3, defense: 1 },
+  { name: "Thermoskanne", attack: 1, defense: 3 },
+  { name: "Volles Risiko", icon: "⚠", attack: 0, defense: 0, multiplier: 2 },
+];
+const robinCards = [
+  { name: "Aktenstapel", attack: 0, defense: 3 },
+  { name: "Ansage", attack: 5, defense: 0, miss: 12, critical: 8 },
+  { name: "Bürostuhl", attack: 2, defense: 2 },
+  { name: "Lieferschein", attack: 1, defense: 2 },
+  { name: "Zeitdruck", attack: 4, defense: 1 },
+  { name: "Kabelsalat", attack: 3, defense: -2 },
+];
+const abo = { name: "Karton", icon: "📦", attack: 1, defense: 5 };
+const manipulations = [
+  { id: "mute", name: "Stummschalten", description: "Karte zählt bis Zyklusende nicht", weight: 1 },
+  { id: "freeze", name: "Festkleben", description: "Karte behält Slot und Seite beim Wechsel", weight: 2 },
+  { id: "boost", name: "Nachschärfen", description: "Aktueller Wert +2", weight: 4 },
+  { id: "weaken", name: "Malus verstärken", description: "Negativer Wert −2", weight: 2 },
+  { id: "shield", name: "Versiegeln", description: "Beide Seiten · blockt die gegnerische MP", weight: 3 },
+  { id: "rotate", name: "Drehen", description: "Beide Seiten · anderer Wert zählt", weight: 1 },
+  { id: "swap", name: "Tauschen", description: "Bei Bestätigung eine Zufallskarte derselben Seite ziehen", weight: 2 },
+];
+const { angi, robin } = window.wichtelFigurenBasiswerte;
+let traits = { player: angi, robin };
+const multiplierSlotMiss = [0, 5, 15];
+let maxHealth = { player: angi.hp, enemy: robin.hp };
+const byId = id => document.getElementById(id);
+const main = document.querySelector("main");
+let state;
+let acknowledgeResult;
+let office;
+let talent;
+let officeItem;
+const random = () => office ? office.random() : Math.random();
+const enemyName = () => office?.figures.enemy.name ?? "Robin";
+const officeCommand = () => ({ phase: state.phase, item: officeItem });
+
+function draw(cards, count, exclude) {
+  const pool = cards.filter(card => card !== exclude);
+  return Array.from({ length: count }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
+}
+
+function drawHand(excluded = []) {
+  return draw(cards.filter(card => !excluded.includes(card)), 5);
+}
+
+function drawManipulations(roll = random) {
+  const pool = [...manipulations];
+  return Array.from({ length: 2 }, () => {
+    let remaining = roll() * pool.reduce((sum, card) => sum + card.weight, 0);
+    const index = pool.findIndex(card => (remaining -= card.weight) < 0);
+    return { ...pool.splice(index, 1)[0], spent: false, target: null };
+  });
+}
+
+function start() {
+  state = { ...maxHealth, round: 0, aboUsed: false, halfDefense: false,
+    mode: new URLSearchParams(location.search).get("mp") === "open" ? "open" : "hidden",
+    log: enemyName() + " versperrt den Weg." };
+  if (office) {
+    state.player = office.round.player.hp;
+    state.enemy = office.round.enemy.hp;
+  }
+  newCycle();
+  render();
+}
+
+function newCycle() {
+  state.round++;
+  Object.assign(state, {
+    phase: random() < 0.5 ? "attack" : "defense", second: false, step: "layout",
+    slots: [null, null, null], hand: drawHand(), dealPending: true, fanFocus: -1, turningCards: [],
+    flyingCards: new Set(), attachments: [], robin: draw(robinCards, 3),
+    mods: drawManipulations(),
+    selected: null, carried: null, robinCarried: null, activeMod: null, muted: null, frozen: null,
+    robinSpent: [false, false], robinMoves: [], robinLocked: null, lastTotals: null,
+  });
+}
+
+function statFor(side, phase = state.phase) {
+  return (side === "player") === (phase === "attack") ? "attack" : "defense";
+}
+
+const layoutFor = side => side === "player" ? state.slots : state.robin;
+const cardSide = card => state.slots.includes(card) ? "player" : "robin";
+
+const opposite = stat => stat === "attack" ? "defense" : "attack";
+const applied = (id, card) => card && state.mods.some(mod => mod.id === id && !mod.spent && mod.target === card);
+function faceFor(card, stat) {
+  const normalFace = state.frozen?.target === card ? state.frozen.face : stat;
+  return applied("rotate", card) ? opposite(normalFace) : normalFace;
+}
+
+function odds(card, side, index, multiplying = false) {
+  const slotMiss = multiplying ? multiplierSlotMiss[index] ?? 0 : 0;
+  const miss = Math.min(95, Math.max(0, traits[side].miss + (card.miss ?? 0) + slotMiss));
+  const critical = Math.min(100 - miss, Math.max(0, traits[side].critical + (card.critical ?? 0)));
+  return { miss, critical };
+}
+
+function chooseRobinMoves() {
+  const moves = [];
+  const scoreAfter = turns => total("player", undefined, turns).value - total("robin", undefined, turns).value;
+  let score = scoreAfter([]);
+  for (const [index, spent] of state.robinSpent.entries()) {
+    if (spent) continue;
+    const candidates = [...state.slots, ...state.robin].filter(card => card && !moves.some(move => move.target === card));
+    const ranked = candidates.map(target => ({
+      target, value: scoreAfter([...moves, { target }]),
+    })).sort((a, b) => a.value - b.value);
+    const best = ranked[0];
+    // In der ersten Phase hebt Robin kleine Vorteile für die zweite auf.
+    const minimum = state.second ? 1 : moves.length ? 3 : 2;
+    if (!best || score - best.value < minimum) break;
+    const side = cardSide(best.target);
+    moves.push({ index, target: best.target, side, slot: layoutFor(side).indexOf(best.target) });
+    score = best.value;
+  }
+  return moves;
+}
+
+function plannedRobinMoves() {
+  const selected = state.mode === "hidden" ? state.robinLocked ?? [] : chooseRobinMoves();
+  return selected.map(move => ({
+    ...move, blocked: applied("shield", move.target), evaded: !layoutFor(move.side).includes(move.target),
+  }));
+}
+
+function activeFace(card, stat, moves = state.robinMoves) {
+  const face = faceFor(card, stat);
+  return moves.some(move => move.target === card && !move.blocked && !move.evaded && !move.countered) ? opposite(face) : face;
+}
+
+function total(side, roll, moves = state.robinMoves) {
+  const stat = statFor(side);
+  const layout = layoutFor(side);
+  const base = stat === "attack" ? traits[side].attack : traits[side].guard + (traits[side].protection ?? 0);
+  let value = base;
+  const steps = [];
+  const attackTalent = side === "player" && stat === "attack" ? talent : undefined;
+  let previousHit = false;
+  let comboUsed = false;
+  for (const [index, card] of layout.entries()) {
+    const mods = state.mods.filter(mod => card && !mod.spent && mod.target === card);
+    if (!card || card === state.muted || mods.some(mod => mod.id === "mute")) {
+      steps.push({ value, label: card ? "Stumm" : "Leer" });
+      previousHit = false;
+      continue;
+    }
+    const face = activeFace(card, stat, moves);
+    const multiplying = card.multiplier && face === "attack";
+    let attackRoll = multiplying && roll ? Math.floor(roll() * 100) : undefined;
+    if (multiplying && attackRoll < odds(card, side, index, true).miss) {
+      steps.push({ value, label: "MISS", outcome: "MISS", attackRoll });
+      previousHit = false;
+      continue;
+    }
+    if (multiplying) value *= card.multiplier;
+    let points = card[face];
+    if (mods.some(mod => mod.id === "boost")) points += 2;
+    if (mods.some(mod => mod.id === "weaken")) points -= 2;
+    let outcome;
+    let triggered;
+    if (roll && stat === "attack" && card[face] > 0 && points > 0) {
+      const { miss, critical } = odds(card, side);
+      attackRoll = Math.floor(roll() * 100);
+      if (attackRoll < miss && !multiplying && index === layout.length - 1 && attackTalent?.id === "timing" &&
+          (attackTalent.chance === 100 || roll() * 100 < attackTalent.chance)) {
+        attackRoll = Math.floor(roll() * 100);
+        triggered = attackTalent.name;
+      }
+      if (attackRoll < miss) {
+        points = 0;
+        outcome = "MISS";
+      } else if (attackRoll < miss + critical) {
+        points *= 2;
+        outcome = "CRIT";
+      }
+    }
+    const hit = !multiplying && points > 0;
+    if (hit && previousHit && !comboUsed && attackTalent?.id === "pressure") {
+      points += attackTalent.bonus;
+      triggered = attackTalent.name;
+      comboUsed = true;
+    }
+    previousHit = hit;
+    value += points;
+    const label = multiplying ? "×" + card.multiplier : outcome === "CRIT" ? "CRITICAL" : outcome;
+    steps.push({ value, outcome, attackRoll, triggered,
+      label: label ? label + (points ? " " + signed(points) : "") : signed(points) });
+  }
+  if (side === "player" && stat === "defense" && state.halfDefense) {
+    return { base, value: Math.floor(value / 2), steps };
+  }
+  return { base, value: stat === "attack" ? Math.max(0, value) : value, steps };
+}
+
+function signed(value) {
+  return value < 0 ? "−" + Math.abs(value) : "+" + value;
+}
+
+function makeCard(name, details, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "card";
+  const title = document.createElement("strong");
+  title.textContent = name;
+  button.append(title);
+  if (details) {
+    const stats = document.createElement("small");
+    stats.textContent = details;
+    button.append(stats);
+  }
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function makeCardExpression(value) {
+  const expression = document.createElement("span");
+  expression.className = "card-expression";
+  expression.dataset.effect = value.startsWith("−") ? "negative" : value === "+0" ? "neutral" : "positive";
+  const operator = document.createElement("span");
+  operator.className = "card-operator";
+  operator.textContent = value[0];
+  const number = document.createElement("span");
+  number.className = "card-number";
+  number.textContent = value.slice(1);
+  expression.append(operator, number);
+  return expression;
+}
+
+function makeCombatCard(card, side, phase, index, labels, onClick) {
+  const button = makeCard(card.name, "", onClick);
+  button.classList.add("combat-card");
+  const stat = statFor(side, phase);
+  const face = activeFace(card, stat);
+  const multiplying = card.multiplier && face === "attack";
+  const value = face => card.multiplier && face === "attack" ? "×" + card.multiplier : signed(card[face]);
+  const top = document.createElement("span");
+  top.className = "card-value active";
+  top.append(makeCardExpression(value(face)));
+  if (multiplying || stat === "attack" && card[face] > 0) {
+    const { miss, critical } = odds(card, side, index, multiplying);
+    const risk = document.createElement("span");
+    risk.className = "card-risk";
+    const missDisplay = multiplying && index === undefined
+      ? multiplierSlotMiss.map((_, slot) => odds(card, side, slot, true).miss).join("/") : miss;
+    risk.textContent = missDisplay + "% MISS" + (multiplying ? "" : " · " + critical + "% CRIT");
+    top.append(risk);
+  }
+  const bottom = document.createElement("span");
+  bottom.className = "card-value inactive";
+  bottom.append(makeCardExpression(value(opposite(face))));
+  const faceElement = document.createElement("span");
+  faceElement.className = "card-face";
+  const title = button.firstElementChild;
+  if (card.icon) {
+    const icon = document.createElement("span");
+    icon.className = "card-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = card.icon;
+    title.prepend(icon);
+  }
+  faceElement.append(top, title, bottom);
+  button.append(faceElement);
+  if (card === abo) title.append(" · Abo");
+  if (multiplying && stat === "attack" && index !== undefined) labels.push("Danach ½ Abwehr");
+  if (labels.length) {
+    const status = document.createElement("small");
+    status.textContent = labels.join(" · ");
+    button.append(status);
+  }
+  return button;
+}
+
+function chooseSlot(index) {
+  const card = state.slots[index];
+  if (state.step === "layout" && card && card === state.frozen?.target) return;
+  if (state.step === "carry") {
+    if (state.frozen?.side === "player" && card !== state.frozen.target) return;
+    state.carried = card;
+    state.selected = index;
+  } else if (state.selected === index) {
+    if (card !== state.carried) state.slots[index] = null;
+    state.selected = null;
+  } else if (state.selected !== null) {
+    const selected = state.selected;
+    [state.slots[selected], state.slots[index]] = [state.slots[index], state.slots[selected]];
+    state.selected = null;
+  } else if (card) {
+    state.selected = index;
+  }
+  render();
+}
+
+function moveIntoSlot(card, index, source) {
+  const animate = source && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const origin = animate ? source.getBoundingClientRect() : null;
+  const flight = animate ? source.cloneNode(true) : null;
+  const previous = animate ? stackPositions() : null;
+  const battle = state;
+  if (flight) battle.flyingCards.add(card);
+  state.slots[index] = card;
+  state.selected = null;
+  render();
+  if (!flight) return;
+  animateStackShift(previous);
+  const destination = boardCard(card).getBoundingClientRect();
+  flight.classList.remove("fan-focus");
+  flight.classList.add("slot-flight");
+  flight.tabIndex = -1;
+  flight.setAttribute("aria-hidden", "true");
+  Object.assign(flight.style, {
+    left: origin.left + "px", top: origin.top + "px",
+    width: origin.width + "px", height: origin.height + "px",
+  });
+  main.append(flight);
+  const motion = flight.animate([
+    { transformOrigin: "top left", transform: "translate(0, 0) scale(1)" },
+    { transformOrigin: "top left", transform: "translate(" + (destination.left - origin.left) + "px, " +
+      (destination.top - origin.top) + "px) scale(" + destination.width / origin.width + ", " +
+      destination.height / origin.height + ")" },
+  ], { duration: 330, easing: "cubic-bezier(.22,.7,.25,1)", fill: "forwards" });
+  const finish = () => {
+    flight.remove();
+    battle.flyingCards.delete(card);
+    if (battle === state) boardCard(card)?.classList.remove("arriving");
+  };
+  void motion.finished.then(finish, finish);
+}
+
+function playHandCard(card, source) {
+  if (state.step !== "layout") return;
+  const index = state.selected ?? state.slots.indexOf(null);
+  if (index < 0 || state.slots[index] && state.slots[index] === state.carried) return;
+  moveIntoSlot(card, index, source);
+}
+
+function reserveCards(side) {
+  const pool = side === "player" ? state.hand : robinCards;
+  const layout = layoutFor(side);
+  return pool.filter(card => !layout.includes(card));
+}
+
+function canTarget(mod, side, card) {
+  if (!mod || mod.spent || !card) return false;
+  if (mod.id === "swap") return reserveCards(side).length > 0;
+  if (mod.id === "freeze") return !state.second;
+  if (mod.id === "mute") return card !== state.muted;
+  if (mod.id === "weaken") return card[faceFor(card, statFor(side))] < 0 && card !== state.muted;
+  return true;
+}
+
+function clearInvalidWeakening() {
+  const weaken = state.mods.find(mod => mod.id === "weaken" && mod.target);
+  if (weaken && !canTarget(weaken, cardSide(weaken.target), weaken.target)) weaken.target = null;
+}
+
+function animateTurn(card) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const face = boardCard(card)?.querySelector(".card-face");
+  face?.animate([{ transform: "rotate(180deg)" }, { transform: "rotate(0deg)" }],
+    { duration: 280, easing: "ease-out" });
+}
+
+function assign(side, card) {
+  const mod = state.activeMod;
+  if (!canTarget(mod, side, card)) return;
+  mod.target = card;
+  state.activeMod = null;
+  clearInvalidWeakening();
+  render();
+  if (mod.id === "rotate") animateTurn(card);
+}
+
+function selectMod(mod) {
+  const previous = mod.target;
+  if (previous) {
+    mod.target = null;
+    state.activeMod = null;
+  } else {
+    state.activeMod = state.activeMod === mod ? null : mod;
+  }
+  clearInvalidWeakening();
+  render();
+  if (previous && mod.id === "rotate") animateTurn(previous);
+}
+
+function hasTarget(mod) {
+  return state.slots.some(card => canTarget(mod, "player", card))
+    || state.robin.some(card => canTarget(mod, "robin", card));
+}
+
+function renderBoard(side, planned = []) {
+  const own = side === "player";
+  const layout = layoutFor(side);
+  const board = byId(own ? "slots" : "enemy-slots");
+  board.replaceChildren();
+  for (const [index, card] of layout.entries()) {
+    const targeting = canTarget(state.activeMod, side, card);
+    const assigned = state.mods.filter(mod => !mod.spent && mod.target === card);
+    const labels = [];
+    if (card && (card === state.muted || assigned.some(mod => mod.id === "mute"))) labels.push("Stumm");
+    if (assigned.some(mod => mod.id === "freeze") || state.frozen?.target === card) labels.push("Fest");
+    if (assigned.some(mod => mod.id === "boost")) labels.push("+2");
+    if (assigned.some(mod => mod.id === "weaken")) labels.push("−2");
+    if (assigned.some(mod => mod.id === "shield")) labels.push("Versiegelt");
+    if (assigned.some(mod => mod.id === "rotate")) labels.push("Gedreht");
+    if (assigned.some(mod => mod.id === "swap")) {
+      labels.push(state.step === "manipulate" ? "Tausch geplant" : "Getauscht");
+    }
+    const pending = planned.find(move => move.target === card);
+    const resolved = state.robinMoves.find(move => move.target === card);
+    if (pending) labels.push(pending.blocked ? "MP blockiert" : "Gegnerisches Ziel");
+    if (resolved) labels.push(resolved.countered || (resolved.blocked ? "MP blockiert" : "Von " + enemyName() + " gedreht"));
+    const carried = own ? state.carried : state.robinCarried;
+    if (card && card === carried && state.second) labels.push("Mitgenommen");
+    const onClick = () => state.step === "manipulate" ? assign(side, card) : chooseSlot(index);
+    const button = card ? makeCombatCard(card, side, state.phase, index, labels, onClick)
+      : makeCard("Slot " + (index + 1), "", onClick);
+    button.classList.add("board");
+    if (!own) button.classList.add("enemy");
+    if (!card) button.classList.add("combat-card", "empty");
+    if (card === abo) button.classList.add("abo");
+    if (state.flyingCards.has(card)) button.classList.add("arriving");
+    if (pending) button.classList.add("robin-target");
+    if (own && state.selected === index) button.classList.add("selected");
+    if (targeting) button.classList.add("target");
+    button.disabled = state.step === "manipulate" ? !targeting
+      : !own || !["layout", "carry"].includes(state.step) ||
+        state.step === "layout" && Boolean(card && card === state.frozen?.target) ||
+        state.step === "carry" && state.frozen?.side === "player" && card !== state.frozen.target;
+    const slot = document.createElement("div");
+    slot.className = "combat-slot";
+    const risk = document.createElement("small");
+    risk.className = "slot-risk";
+    risk.textContent = "+" + multiplierSlotMiss[index] + " % MISS bei ×";
+    risk.title = "+" + multiplierSlotMiss[index] + " Prozentpunkte MISS für Multiplikatoren";
+    slot.append(button, risk);
+    const attachments = state.attachments.filter(mp => mp.target === card);
+    if (attachments.length) {
+      const strip = document.createElement("div");
+      strip.className = "attached-mps";
+      for (const mp of attachments) {
+        const tag = document.createElement("span");
+        tag.textContent = mp.name;
+        if (mp.enemy) tag.classList.add("robin-mp");
+        tag.title = (mp.enemy ? "Gegnerische MP: " : "Deine MP: ") + mp.name + (mp.blocked ? " · blockiert" : "");
+        if (mp.blocked) tag.textContent += " ×";
+        strip.append(tag);
+      }
+      slot.append(strip);
+    }
+    board.append(slot);
+  }
+}
+
+function emptyMpSlot() {
+  const slot = makeCard("Leer", "", () => {});
+  slot.classList.add("mp-card", "mp-empty");
+  slot.disabled = true;
+  return slot;
+}
+
+function renderMpTable(step) {
+  const options = byId("manipulations");
+  options.replaceChildren();
+  for (const [index, mod] of state.mods.entries()) {
+    if (mod.spent || step === "resolve" && mod.target) continue;
+    const details = mod.target ? mod.target.name + " · lösen" : mod.description;
+    const inspection = step === "layout" || step === "carry";
+    const inspect = () => {
+      options.querySelector(".mp-inspecting")?.classList.remove("mp-inspecting");
+      button.classList.add("mp-inspecting");
+      byId("mp-inspect").textContent = mod.name + " · " + details;
+    };
+    const button = makeCard(mod.name, mod.target ? "✓" : "", () => {
+      if (inspection) inspect();
+      else if (step === "manipulate") selectMod(mod);
+    });
+    button.title = details;
+    button.setAttribute("aria-label", mod.name + " · " + details);
+    button.classList.add("mp-card", "own-mp");
+    button.dataset.mpIndex = index;
+    button.dataset.stackId = "mp:" + mod.id;
+    button.disabled = !inspection && (step !== "manipulate" || !mod.target && !hasTarget(mod));
+    button.classList.toggle("unavailable", inspection || button.disabled);
+    if (inspection) {
+      button.addEventListener("pointerover", inspect);
+      button.addEventListener("focus", inspect);
+    }
+    button.classList.toggle("selected", mod === state.activeMod || Boolean(mod.target));
+    options.append(button);
+  }
+  byId("player-mps").hidden = step === "end" || !options.childElementCount;
+  const robinSlots = byId("robin-mp-slots");
+  robinSlots.replaceChildren();
+  for (const spent of state.robinSpent) {
+    const card = spent ? emptyMpSlot() : makeCard("Verdeckt", "", () => {});
+    if (!spent) card.classList.add("mp-card", "robin-mp", "mp-back");
+    card.disabled = true;
+    robinSlots.append(card);
+  }
+}
+
+const damageFrom = (attack, defense) => Math.max(0, Math.max(0, attack) - defense);
+const displayValue = value => String(value).replace("-", "−");
+
+function drawHealth(side, { block = 0, incoming = 0, settled = false, scaleBlock = block, building = false } = {}) {
+  const capacity = maxHealth[side] + Math.max(0, scaleBlock);
+  const attack = Math.max(0, incoming);
+  const damage = damageFrom(attack, block);
+  const healthLeft = settled ? Math.max(0, state[side] - damage) : state[side];
+  const guardLeft = Math.max(0, block - attack);
+  const guardShown = settled ? guardLeft : Math.max(0, block);
+  const preview = settled || building ? 0 : Math.min(attack + Math.max(0, -block), healthLeft + guardShown);
+  const vitals = byId(side + "-vitals");
+  const health = vitals.querySelector(".health-fill");
+  const guard = vitals.querySelector(".guard-fill");
+  const white = vitals.querySelector(".damage-preview");
+  const percent = points => points / capacity * 100 + "%";
+  health.style.width = percent(healthLeft);
+  guard.style.left = percent(healthLeft);
+  guard.style.width = percent(guardShown);
+  white.style.left = percent(healthLeft + guardShown - preview);
+  white.style.width = percent(preview);
+  byId(side).textContent = (side === "player" ? "Du" : enemyName()) + " · " + healthLeft + " LP";
+  vitals.querySelector(".health-metrics").hidden = statFor(side === "enemy" ? "robin" : "player") === "attack";
+  vitals.querySelector(".guard-count").textContent = (building ? guardShown : guardLeft) + " Abwehr";
+  vitals.querySelector(".damage-count").textContent = (building ? 0 : damage) + " Schaden";
+}
+
+function drawScore(side, value) {
+  const score = byId((side === "player" ? "player" : "enemy") + "-score");
+  const stat = statFor(side);
+  score.dataset.stat = stat;
+  score.querySelector(".score-amount").textContent = displayValue(value);
+  score.lastElementChild.textContent = stat === "attack" ? "Angriff" : "Abwehr";
+}
+
+function render() {
+  const { phase, step } = state;
+  if (office && ["layout", "carry", "manipulate"].includes(step)) {
+    const preview = office.prepare(officeCommand());
+    traits = { player: preview.player, robin: preview.robin };
+    talent = preview.talent;
+    const item = byId("office-round-item");
+    const options = [new Option("Gegenstand wählen", ""), ...preview.options.map(option =>
+      new Option(office.itemName(option.id), option.index))];
+    item.replaceChildren(...options);
+    item.value = officeItem ?? "";
+    item.disabled = !preview.options.length;
+    const talentLabel = byId("office-round-talent");
+    talentLabel.hidden = !talent;
+    talentLabel.textContent = talent?.name ?? "";
+  }
+  if (office) byId("office-round-controls").inert = !["layout", "carry", "manipulate"].includes(step);
+  const finished = step === "end";
+  const attack = phase === "attack";
+  const choosingCarry = step === "carry";
+  main.dataset.step = step;
+  main.toggleAttribute("data-targeting", step === "manipulate" && Boolean(state.activeMod));
+  const planned = step === "manipulate" && state.mode === "open" ? plannedRobinMoves() : [];
+  const own = total("player", undefined, step === "manipulate" ? planned : state.robinMoves);
+  const robin = total("robin", undefined, step === "manipulate" ? planned : state.robinMoves);
+  drawScore("player", state.lastTotals?.player ?? own.value);
+  drawScore("robin", state.lastTotals?.robin ?? robin.value);
+  const forecast = ["layout", "manipulate", "reveal"].includes(step);
+  drawHealth("player", forecast && !attack ? { block: own.value, incoming: robin.value } : {});
+  drawHealth("enemy", forecast && attack ? { block: robin.value, incoming: own.value } : {});
+  byId("enemy-section").hidden = finished;
+  byId("robin-mps").hidden = finished;
+  byId("threat").textContent = enemyName() + " · " + (attack ? "Abwehr " : "Angriff ") + robin.value;
+  byId("penalty").textContent = !attack && state.halfDefense ? "Deine Abwehr halbiert" : "";
+  const robinPlan = byId("robin-plan");
+  robinPlan.hidden = finished || (state.robinSpent.every(Boolean) && !state.robinMoves.length);
+  robinPlan.textContent = state.robinMoves.length
+    ? robinMoveText(state.robinMoves)
+    : state.mode === "hidden"
+      ? state.robinLocked ? "Die gegnerische MP-Wahl steht fest."
+        : enemyName() + " wählt die MPs verdeckt."
+      : enemyName() + " dreht Karten bei einem Vorteil.";
+  byId("hint").textContent = {
+    end: "Starte erneut für andere Karten und Phasen.",
+    carry: state.frozen?.side === "player" ? "Deine festgeklebte Karte bleibt liegen."
+      : "Schau dir die neuen Karten an und tippe den Slot an, den du behalten willst.",
+    layout: "Karten antippen. Zwei Slots antippen, um sie zu tauschen.",
+    reveal: "Die gewählten MPs werden aufgedeckt.",
+    resolve: "Die Karten werden von links nach rechts verrechnet.",
+    manipulate: state.activeMod ? state.activeMod.description + ". Tippe eine markierte Karte an."
+      : "Setze bis zu zwei Manipulationen ein. Ungenutzte bleiben bis Zyklusende.",
+  }[step];
+  renderBoard("player", planned);
+  renderBoard("robin", planned);
+  byId("center-strip").hidden = step !== "resolve" && step !== "reveal";
+  const preview = byId("preview");
+  preview.hidden = step !== "resolve";
+  preview.textContent = "";
+  const revealed = byId("mp-reveal");
+  revealed.hidden = step !== "reveal";
+  revealed.textContent = "";
+
+  const handSection = byId("hand-section");
+  const layingOut = step === "layout";
+  const aboInPlay = state.slots.includes(abo);
+  if (layingOut || choosingCarry || finished) byId("player-side").style.removeProperty("--locked-player-height");
+  handSection.classList.toggle("hand-concealed", finished);
+  handSection.inert = finished;
+  byId("hand-title").textContent = choosingCarry
+    ? "Neue Karten für " + (attack ? "den Angriff" : "die Abwehr")
+    : layingOut ? "Deine Karten" : "Übrige Karten";
+  const hand = byId("hand");
+  hand.replaceChildren();
+  for (const card of reserveCards("player")) {
+    const button = makeCombatCard(card, "player", phase, undefined, [], event => playHandCard(card, event.currentTarget));
+    button.dataset.stackId = "hand:" + card.name;
+    if (!layingOut) {
+      button.classList.add("board", "unavailable");
+      button.setAttribute("aria-disabled", "true");
+    }
+    hand.append(button);
+  }
+  if (!aboInPlay && !state.aboUsed) {
+    const startCard = makeCombatCard(abo, "player", phase, undefined, [], event => playHandCard(abo, event.currentTarget));
+    startCard.classList.add("abo", "board", "start-card");
+    startCard.dataset.stackId = "hand:abo";
+    if (!layingOut) {
+      startCard.classList.add("unavailable");
+      startCard.setAttribute("aria-disabled", "true");
+    }
+    startCard.setAttribute("aria-label", "Karton-Abo");
+    hand.append(startCard);
+  }
+  hand.style.setProperty("--fan-count", Math.max(2, hand.children.length));
+  byId("mp-inspect").textContent = "";
+  renderMpTable(step);
+  const confirm = byId("confirm");
+  confirm.textContent = {
+    end: "Neuer Kampf",
+    carry: "Karte behalten",
+    layout: "Karten festlegen",
+    manipulate: attack ? "Angreifen" : "Abwehren",
+    reveal: "MPs werden aufgedeckt …",
+    resolve: "Wird aufgelöst …",
+  }[step];
+  confirm.disabled = step === "resolve" || step === "reveal" ||
+    (step === "carry" ? !state.carried : step === "layout" && state.slots.includes(null));
+  byId("log").textContent = finished ? (state.player ? "Sieg! " : "Niederlage. ") + state.log : state.log;
+  fitCards();
+  openFan(Math.min(state.fanFocus, hand.children.length - 1));
+  if (state.dealPending && (layingOut || choosingCarry)) {
+    state.dealPending = false;
+    if (choosingCarry) {
+      for (const card of state.turningCards) animateTurn(card);
+      state.turningCards = [];
+    }
+    animateHand(choosingCarry ? 180 : 0);
+  }
+}
+
+function animateHand(lead = 0) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cards = Array.from(byId("hand").querySelectorAll(".combat-card"));
+  cards.forEach((card, index) => {
+    const rect = card.getBoundingClientRect();
+    const fromLeft = -Math.max(110, rect.right + 18);
+    const fromBottom = Math.max(34, innerHeight - rect.top + 10);
+    const landed = { transform: "translate(0, 0) rotate(0deg) scale(1)", opacity: 1 };
+    const outside = { transform: "translate(" + fromLeft + "px, " + fromBottom +
+      "px) rotate(-17deg) scale(.8)", opacity: 0 };
+    card.animate([
+      outside,
+      { transform: "translate(-16px, 6px) rotate(-4deg) scale(1.02)", opacity: 1, offset: .78 },
+      landed,
+    ], {
+      duration: 430,
+      delay: lead + index * 70,
+      easing: "ease-out",
+      fill: "backwards",
+    });
+  });
+}
+
+function stackPositions() {
+  const buttons = byId("hand-section").querySelectorAll("[data-stack-id]");
+  return new Map(Array.from(buttons, button => [button.dataset.stackId, button.getBoundingClientRect()]));
+}
+
+function animateStackShift(previous) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const button of byId("hand-section").querySelectorAll("[data-stack-id]")) {
+    const from = previous.get(button.dataset.stackId);
+    if (!from) continue;
+    const to = button.getBoundingClientRect();
+    const transform = getComputedStyle(button).transform;
+    const base = transform === "none" ? "" : " " + transform;
+    button.animate([
+      { transformOrigin: "top left", transform: "translate(" + (from.left - to.left) + "px, " +
+        (from.top - to.top) + "px) scale(" + from.width / to.width + ", " + from.height / to.height + ")" + base },
+      { transformOrigin: "top left", transform: transform },
+    ], { duration: 230, easing: "ease-out" });
+  }
+}
+
+function fitCards() {
+  const height = document.documentElement.clientHeight;
+  const width = byId("slots").clientWidth;
+  const playerSide = byId("player-side");
+  const limit = Math.max(50, Math.floor((width - 8) / 3 * 7 / 5));
+  let low = 50;
+  let high = limit;
+  while (low < high) {
+    const size = Math.ceil((low + high) / 2);
+    main.style.setProperty("--card-height", size + "px");
+    if (main.offsetHeight <= height && playerSide.scrollHeight <= playerSide.clientHeight + 1) low = size;
+    else high = size - 1;
+  }
+  main.style.setProperty("--card-height", low + "px");
+}
+
+function finishCarry() {
+  const stat = statFor("robin");
+  const pinnedRobin = state.frozen?.side === "robin" ? state.frozen.target : null;
+  const retained = pinnedRobin ?? state.robin.reduce((best, card) => {
+    const score = option => option === state.muted ? 0 : option[stat];
+    return score(card) > score(best) ? card : best;
+  });
+  const replacements = draw(reserveCards("robin"), 2);
+  state.robin = state.robin.map(card => card === retained ? card : replacements.shift());
+  state.robinCarried = retained;
+  if (retained !== state.muted && state.carried !== state.muted) state.muted = null;
+  if (state.carried !== abo) state.hand.push(state.carried);
+  state.slots = state.slots.map(card => card === state.carried ? card : null);
+  Object.assign(state, { step: "layout", selected: null });
+  state.log += " " + enemyName() + " behält „" + retained.name + "“.";
+}
+
+async function animateResolution(own, robin, attack, damage) {
+  state.step = "resolve";
+  render();
+  const defendingSide = attack ? "enemy" : "player";
+  const defendingScore = attack ? "robin" : "player";
+  const attackingScore = attack ? "player" : "robin";
+  const defendingFighter = byId(defendingSide + "-fighter");
+  const attackingFighter = byId(attack ? "player-fighter" : "enemy-fighter");
+  const attacker = attack ? own : robin;
+  const defender = attack ? robin : own;
+  const scaleBlock = Math.max(defender.value, ...defender.steps.map(step => step.value));
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const attackerSlots = byId(attack ? "slots" : "enemy-slots");
+  const defenderSlots = byId(attack ? "enemy-slots" : "slots");
+  const attackCards = attack ? state.slots : state.robin;
+  const defenseCards = attack ? state.robin : state.slots;
+  async function showSteps(board, steps, update) {
+    for (const [index, step] of steps.entries()) {
+      const card = board.children[index].firstElementChild;
+      card.classList.add("resolving");
+      if (step.outcome) card.dataset.result = step.outcome;
+      if (step.triggered) card.dataset.talent = step.triggered;
+      byId("preview").textContent = [step.triggered, update(step, index)].filter(Boolean).join(" · ");
+      await pause(700);
+      attackingFighter.removeAttribute("data-move");
+      defendingFighter.removeAttribute("data-move");
+      await pause(reduced ? 150 : 400);
+      card.removeAttribute("data-result");
+      card.removeAttribute("data-talent");
+      defendingFighter.removeAttribute("data-result");
+      card.classList.remove("resolving");
+    }
+  }
+  drawHealth(defendingSide, { block: defender.base, scaleBlock, building: true });
+  defendingFighter.toggleAttribute("data-guarding", defender.base > 0);
+  drawScore(defendingScore, defender.base);
+  drawScore(attackingScore, 0);
+  await pause(100);
+  await showSteps(defenderSlots, defender.steps, (step, index) => {
+    const last = index === defender.steps.length - 1;
+    const block = last ? defender.value : step.value;
+    defendingFighter.toggleAttribute("data-guarding", block > 0);
+    if (last && block < 0) defendingFighter.dataset.move = "hit";
+    drawHealth(defendingSide, { block, scaleBlock, building: !last || block >= 0, settled: last && block < 0 });
+    drawScore(defendingScore, block);
+    return (attack ? "Gegnerische Abwehr" : "Deine Abwehr") + " · " + defenseCards[index].name +
+      ": " + step.label + (last && block < 0 ? ". " + (-block) + " Schaden durch negative Abwehr."
+        : ". Abwehr: " + displayValue(block) + ".");
+  });
+  function showAttack(value, previousAttack, outcome) {
+    drawHealth(defendingSide, { block: defender.value, incoming: value, settled: true, scaleBlock });
+    drawScore(attackingScore, value);
+    const remaining = Math.max(0, defender.value - Math.max(0, value));
+    const lost = Math.min(state[defendingSide], damageFrom(value, defender.value));
+    defendingFighter.toggleAttribute("data-guarding", remaining > 0);
+    if (outcome) defendingFighter.dataset.result = outcome;
+    if (outcome === "MISS") {
+      attackingFighter.dataset.move = "miss";
+      defendingFighter.dataset.move = "dodge";
+    } else if (Math.max(0, value) > Math.max(0, previousAttack)) {
+      attackingFighter.dataset.move = "strike";
+      defendingFighter.dataset.move = damageFrom(value, defender.value) > damageFrom(previousAttack, defender.value)
+        ? "hit" : "block";
+    }
+    return remaining ? "Noch " + remaining + " Schild." : lost ? lost + " LP verloren." : "Schild aufgebraucht.";
+  }
+  if (attacker.base > 0) {
+    byId("preview").textContent = "Grundangriff: " + attacker.base + ". " + showAttack(attacker.base, 0);
+    await pause(700);
+    attackingFighter.removeAttribute("data-move");
+    defendingFighter.removeAttribute("data-move");
+    await pause(reduced ? 150 : 200);
+  }
+  await showSteps(attackerSlots, attacker.steps, (step, index) => {
+    const feedback = showAttack(step.value, attacker.steps[index - 1]?.value ?? attacker.base, step.outcome);
+    return attackCards[index].name + ": " + step.label + ". " + feedback;
+  });
+  defendingFighter.removeAttribute("data-guarding");
+  byId("preview").textContent = attacker.value + " Angriff " + (defender.value < 0
+    ? "+ " + (-defender.value) + " aus negativer Abwehr"
+    : "− " + defender.value + " Abwehr") + " · " + damage + " Schaden";
+  const confirm = byId("confirm");
+  confirm.textContent = "Weiter";
+  confirm.disabled = false;
+  await new Promise(resolve => { acknowledgeResult = resolve; });
+}
+
+function boardCard(card) {
+  const side = cardSide(card);
+  const index = layoutFor(side).indexOf(card);
+  return byId(side === "player" ? "slots" : "enemy-slots").children[index]?.firstElementChild;
+}
+
+function clearMpSource(source, enemy) {
+  if (enemy) source.replaceWith(emptyMpSlot());
+  else {
+    source.remove();
+    byId("player-mps").hidden = !byId("manipulations").childElementCount;
+  }
+}
+
+async function flyMp(source, target, name, enemy) {
+  const origin = source.getBoundingClientRect();
+  const destination = target.getBoundingClientRect();
+  const slot = target.parentElement.getBoundingClientRect();
+  const clipped = enemy ? Math.max(0, byId("robin-side").getBoundingClientRect().top - origin.top) : 0;
+  const startClip = "inset(" + Math.min(origin.height, clipped) + "px 0 0)";
+  const flight = document.createElement("div");
+  flight.className = "mp-flight " + (enemy ? "robin-mp" : "own-mp");
+  flight.setAttribute("aria-hidden", "true");
+  Object.assign(flight.style, {
+    left: origin.left + "px", top: origin.top + "px",
+    width: origin.width + "px", height: origin.height + "px",
+  });
+  const token = document.createElement("div");
+  token.className = "mp-flight-token";
+  const front = document.createElement("span");
+  front.className = "mp-flight-face mp-flight-front";
+  front.textContent = name;
+  token.append(front);
+  if (enemy) {
+    const back = document.createElement("span");
+    back.className = "mp-flight-face mp-flight-back";
+    back.textContent = "Verdeckt";
+    token.append(back);
+  }
+  flight.append(token);
+  const width = Math.min(innerWidth, document.documentElement.clientWidth);
+  const side = destination.left + destination.width / 2 < width / 2 ? 1 : -1;
+  const miniWidth = Math.min(42, origin.width * 0.55);
+  const scale = miniWidth / origin.width;
+  const miniatureHeight = origin.height * scale;
+  const alreadyAttached = target.parentElement.querySelector(".attached-mps")?.children.length ?? 0;
+  const x = slot.right - miniWidth / 2 - origin.left - origin.width / 2;
+  const y = slot.top + slot.height * 0.16 + (miniatureHeight + 2) * alreadyAttached +
+    miniatureHeight / 2 - origin.top - origin.height / 2;
+  const arrival = "translate(" + x + "px, " + y + "px) scale(" + scale + ")";
+  clearMpSource(source, enemy);
+  document.body.append(flight);
+  const motion = flight.animate([
+    { transform: "translate(0, 0) scale(1)", clipPath: startClip },
+    { transform: "translate(" + (x * 0.53 + side * 26) + "px, " + (y * 0.42 - 34) + "px) rotate(" + side * 13 + "deg) scale(.8)", clipPath: "inset(0px)", offset: 0.55 },
+    { transform: arrival, clipPath: "inset(0px)" },
+  ], { duration: 760, easing: "ease-in-out", fill: "forwards" });
+  if (enemy) {
+    token.animate([{ transform: "rotateY(0deg)" }, { transform: "rotateY(180deg)" }],
+      { duration: 460, delay: 110, fill: "forwards" });
+  }
+  await motion.finished;
+  return flight;
+}
+
+function robinMoveText(moves) {
+  return enemyName() + ": " + moves.map(move => move.target.name +
+    (move.evaded ? " wurde ausgetauscht" : move.blocked ? " bleibt versiegelt"
+      : move.countered ? " wurde zurückgedreht" : " wird gedreht")).join(" · ");
+}
+
+async function resolvePhase() {
+  const command = office ? officeCommand() : null;
+  if (office) {
+    const preview = office.prepare(command);
+    traits = { player: preview.player, robin: preview.robin };
+    talent = preview.talent;
+    state.player = preview.playerHP;
+    state.enemy = preview.enemyHP;
+  }
+  const swap = state.mods.find(mod => mod.id === "swap" && mod.target);
+  const swappedCard = swap?.target;
+  if (swappedCard) {
+    const side = cardSide(swappedCard);
+    const layout = layoutFor(side);
+    const [replacement] = draw(reserveCards(side), 1);
+    layout[layout.indexOf(swappedCard)] = replacement;
+    for (const mod of state.mods) {
+      if (mod.target === swappedCard) mod.target = null;
+    }
+    swap.target = replacement;
+  }
+  const moves = plannedRobinMoves();
+  if (moves.length || state.mods.some(mod => mod.target)) {
+    state.step = "reveal";
+    render();
+    window.scrollTo(0, 0);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    async function showMp(source, target, name, enemy, caption) {
+      byId("mp-reveal").textContent = caption;
+      if (!reduced) return flyMp(source, boardCard(target), name, enemy);
+      clearMpSource(source, enemy);
+      return null;
+    }
+    for (const [index, mod] of state.mods.entries()) {
+      if (!mod.target) continue;
+      const flight = await showMp(byId("manipulations").querySelector('[data-mp-index="' + index + '"]'), mod.target, mod.name, false,
+        mod === swap ? swappedCard.name + " wird zu " + mod.target.name + "."
+          : "Du spielst „" + mod.name + "“ auf „" + mod.target.name + "“.");
+      state.attachments.push({ target: mod.target, name: mod.name, enemy: false });
+      renderBoard(cardSide(mod.target));
+      flight?.remove();
+      await new Promise(resolve => setTimeout(resolve, reduced ? 650 : 450));
+    }
+    for (const move of moves) {
+      const visualTarget = move.evaded ? layoutFor(move.side)[move.slot] : move.target;
+      const flight = await showMp(byId("robin-mp-slots").children[move.index], visualTarget, "Drehen", true,
+        enemyName() + " spielt eine verdeckte MP.");
+      state.robinSpent[move.index] = true;
+      state.robinMoves.push(move);
+      if (!move.evaded) state.attachments.push({ target: move.target, name: "Drehen", enemy: true, blocked: move.blocked });
+      byId("mp-reveal").textContent = robinMoveText([move]);
+      renderBoard(move.side);
+      flight?.remove();
+      if (!move.blocked && !move.evaded) animateTurn(move.target);
+      await new Promise(resolve => setTimeout(resolve, 750));
+    }
+    if (talent?.id === "control") {
+      const candidates = moves.filter(move => move.side === "player" && !move.blocked && !move.evaded);
+      if (candidates.length && random() * 100 < talent.chance) {
+        const [move] = draw(candidates, 1);
+        move.countered = talent.name;
+        const attachment = state.attachments.findLast(mp => mp.target === move.target && mp.enemy && mp.name === "Drehen");
+        attachment.name = "Drehen · zurück";
+        byId("mp-reveal").textContent = talent.name + " dreht „" + move.target.name + "“ zurück.";
+        renderBoard("player");
+        animateTurn(move.target);
+        await new Promise(resolve => setTimeout(resolve, 650));
+      }
+    }
+  }
+  const attack = state.phase === "attack";
+  const own = total("player", random);
+  const robin = total("robin", random);
+  const damage = attack ? damageFrom(own.value, robin.value) : damageFrom(robin.value, own.value);
+  await animateResolution(own, robin, attack, damage);
+  state.lastTotals = { player: own.value, robin: robin.value };
+  if (attack) {
+    state.enemy = Math.max(0, state.enemy - damage);
+    state.halfDefense ||= state.slots.some(card => card.multiplier && activeFace(card, "attack") === "attack");
+  } else {
+    state.player = Math.max(0, state.player - damage);
+    state.halfDefense = false;
+  }
+  state.aboUsed ||= state.slots.includes(abo);
+  state.log = (attack ? enemyName() + " erleidet " : "Du erleidest ") + damage + " Schaden.";
+  const facesBeforeSwitch = [
+    ...state.slots.map(card => ({ card, side: "player", face: activeFace(card, statFor("player")) })),
+    ...state.robin.map(card => ({ card, side: "robin", face: activeFace(card, statFor("robin")) })),
+  ];
+  const frozen = state.mods.find(mod => mod.id === "freeze" && mod.target);
+  if (frozen) {
+    const side = cardSide(frozen.target);
+    state.frozen = { target: frozen.target, side, face: activeFace(frozen.target, statFor(side)) };
+  }
+  for (const mod of state.mods) {
+    if (!mod.target) continue;
+    if (mod.id === "mute") state.muted = mod.target;
+    mod.spent = true;
+    mod.target = null;
+  }
+  state.activeMod = null;
+  state.robinMoves = [];
+  state.robinLocked = null;
+  if (office) {
+    const attacker = attack ? own : robin;
+    const next = office.complete({
+      ...command, cards: {
+        damage, attack: attacker.value,
+        attackRoll: attacker.steps.find(step => step.attackRoll !== undefined)?.attackRoll,
+        miss: attacker.value === 0 && attacker.steps.some(step => step.outcome === "MISS"),
+        critical: attacker.steps.some(step => step.outcome === "CRIT"),
+      },
+    });
+    if (!next) return;
+    office.round = next;
+    officeItem = undefined;
+    state.player = next.player.hp;
+    state.enemy = next.enemy.hp;
+  }
+  if (!state.player || !state.enemy) {
+    state.step = "end";
+  } else if (state.second) {
+    newCycle();
+  } else {
+    state.phase = opposite(state.phase);
+    state.second = true;
+    state.turningCards = facesBeforeSwitch
+      .filter(({ card, side, face }) => face !== activeFace(card, statFor(side)))
+      .map(({ card }) => card);
+    state.step = "carry";
+    state.carried = state.frozen?.side === "player" ? state.frozen.target : null;
+    state.selected = state.carried ? state.slots.indexOf(state.carried) : null;
+    state.lastTotals = null;
+    state.hand = drawHand(state.slots);
+    state.dealPending = true;
+    state.fanFocus = -1;
+  }
+}
+
+byId("confirm").addEventListener("click", async () => {
+  if (acknowledgeResult) {
+    const next = acknowledgeResult;
+    acknowledgeResult = null;
+    byId("confirm").disabled = true;
+    next();
+    return;
+  }
+  if (state.step === "end") {
+    start();
+    return;
+  }
+  if (state.step === "carry") {
+    finishCarry();
+    render();
+    return;
+  } else if (state.step === "layout") {
+    if (state.mode === "hidden") state.robinLocked = chooseRobinMoves();
+    const side = byId("player-side");
+    side.style.setProperty("--locked-player-height", side.getBoundingClientRect().height + "px");
+    const previous = stackPositions();
+    state.fanFocus = -1;
+    state.step = "manipulate";
+    state.selected = null;
+    render();
+    animateStackShift(previous);
+    return;
+  } else if (state.step === "manipulate") {
+    await resolvePhase();
+  }
+  render();
+});
+
+const fan = byId("hand");
+let finger = null;
+let scrubbed = false;
+
+function openFan(index) {
+  state.fanFocus = index;
+  for (const [position, card] of Array.from(fan.children).entries()) {
+    card.classList.toggle("fan-focus", position === index);
+    const offset = index < 0 ? 0 : Math.sign(position - index) * 5;
+    card.style.setProperty("--fan-offset", offset + "px");
+  }
+}
+
+function fanIndex(x) {
+  const first = fan.firstElementChild;
+  const last = fan.lastElementChild;
+  if (!first || first === last) return 0;
+  const step = (last.offsetLeft - first.offsetLeft) / (fan.children.length - 1);
+  const start = fan.getBoundingClientRect().left + 4;
+  const index = Math.max(0, Math.min(fan.children.length - 1, Math.floor((x - start) / step)));
+  const available = Array.from(fan.children, (card, position) => ({ card, position }))
+    .filter(({ card }) => !card.classList.contains("empty"));
+  return available.reduce((nearest, { position }) =>
+    nearest < 0 || Math.abs(position - index) < Math.abs(nearest - index) ? position : nearest, -1);
+}
+
+fan.addEventListener("pointerdown", event => {
+  scrubbed = false;
+  if (event.pointerType === "mouse") return;
+  finger = { id: event.pointerId, x: event.clientX, card: event.target.closest("button:not(:disabled)") };
+  openFan(fanIndex(event.clientX));
+});
+fan.addEventListener("pointermove", event => {
+  if (event.pointerType !== "mouse" && finger?.id !== event.pointerId) return;
+  if (finger && Math.abs(event.clientX - finger.x) > 7 && !scrubbed) {
+    scrubbed = true;
+    fan.setPointerCapture(event.pointerId);
+  }
+  openFan(fanIndex(event.clientX));
+});
+function endScrub() {
+  finger = null;
+}
+fan.addEventListener("pointerup", event => {
+  const tapped = finger?.id === event.pointerId && !scrubbed ? finger.card : null;
+  endScrub();
+  if (tapped) {
+    scrubbed = true;
+    tapped.click();
+  }
+});
+fan.addEventListener("pointercancel", endScrub);
+fan.addEventListener("click", event => {
+  if (!scrubbed || event.detail === 0) return;
+  event.stopPropagation();
+  event.preventDefault();
+}, true);
+fan.addEventListener("focusin", event => {
+  if (event.target.matches(":focus-visible")) openFan(Array.from(fan.children).indexOf(event.target));
+});
+
+window.addEventListener("resize", () => {
+  if (!state) return;
+  const side = byId("player-side");
+  const locked = side.style.getPropertyValue("--locked-player-height");
+  if (locked) side.style.removeProperty("--locked-player-height");
+  fitCards();
+  if (locked) side.style.setProperty("--locked-player-height", side.getBoundingClientRect().height + "px");
+});
+
+byId("office-round-item").addEventListener("change", event => {
+  const { value } = event.currentTarget;
+  officeItem = value === "" ? undefined : value === "gear" ? "gear" : Number(value);
+  render();
+});
+
+function setPortrait(side, figure) {
+  const head = document.createElement(figure.portrait ? "img" : "span");
+  head.className = "fighter-head";
+  if (figure.portrait) {
+    head.alt = "";
+    head.addEventListener("error", () => setPortrait(side, {}), { once: true });
+    head.src = "./grafik/" + figure.portrait + "-kopf.png";
+  } else head.classList.add("portrait-placeholder");
+  byId(side + "-fighter").firstElementChild.replaceWith(head);
+}
+
+if (new URLSearchParams(location.search).has("bueroweg")) {
+  window.wichtelKartenkampf = {
+    start(bridge) {
+      office = bridge;
+      maxHealth = { player: bridge.round.player.maxHP, enemy: bridge.round.enemy.maxHP };
+      setPortrait("player", bridge.figures.player);
+      setPortrait("enemy", bridge.figures.enemy);
+      const scene = main.querySelector(".combat-scene");
+      if (bridge.room) scene.style.setProperty("--combat-room", 'url("./grafik/raeume/' + bridge.room + '.jpg")');
+      byId("robin-mps").setAttribute("aria-label", "Gegnerische MPs");
+      byId("office-round-controls").hidden = false;
+      start();
+    },
+  };
+} else start();

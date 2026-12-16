@@ -1,5 +1,9 @@
-import { CRITICAL_DAMAGE_BONUS, INVENTORY_SIZE, MAX_FOCUS, playOffice, roundPreview } from "./bueroweg.mjs?v=14";
-import { BOSSES, CARTON_COVER, FIGURES, GROUPS, ITEMS, SPECIAL_ATTACK_OPENINGS, STAT_BADGES } from "./spielwerte.mjs?v=8";
+import { INVENTORY_SIZE, officeCardPreview, playOffice } from "./bueroweg.mjs?v=20";
+import { button, el } from "./bueroweg-dom.mjs";
+import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=7";
+import { statChange, statTag } from "./bueroweg-stat-tags.mjs?v=2";
+import { randomSource } from "./kampf.mjs";
+import { BOSSES, CARD_ITEMS as ITEMS, CARTON_COVER, FIGURES, GROUPS, STAT_BADGES } from "./spielwerte.mjs?v=13";
 
 const panel = document.querySelector("#game");
 const seedInput = document.querySelector("#seed");
@@ -36,23 +40,6 @@ const voiceIds = {
 };
 const jawCuts = { angi: 84, samira: 73, rappl: 72, philip: 71, david: 76, sabrina: 64 };
 const statValue = (value, index) => index >= 3 ? `${value} %` : String(value);
-
-function el(parent, tag, content = "", className) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  node.textContent = content;
-  parent.append(node);
-  return node;
-}
-
-function button(parent, text, click, options = {}) {
-  const node = el(parent, "button", text, options.primary ? "office-primary" : "");
-  node.type = "button";
-  node.disabled = !!options.disabled;
-  if (options.pressed !== undefined) node.setAttribute("aria-pressed", options.pressed);
-  node.addEventListener("click", click);
-  return node;
-}
 
 function clearTimers() {
   for (const id of currentTimers) clearTimeout(id);
@@ -108,12 +95,10 @@ function portrait(parent, figure) {
 function figureValues(figure) {
   return [
     ["hp", figure.hp, 100, "Maximale Lebenspunkte"],
-    ["attack", figure.attack, 10, "Schaden beim Standardangriff"],
-    ["guard", figure.guard, 10, "Abgefangener Schaden beim Abwehren"],
-    ["reliability", 100 - figure.fail, 100, "Chance auf gelungene Abwehr"],
-    ["parry", figure.parry, 45, "Paradechance für extra Schutz und Fokus"],
-    ["accuracy", 100 - figure.miss, 100, "Trefferchance"],
-    ["critical", figure.critical, 25, `Krit-Chance · +${CRITICAL_DAMAGE_BONUS} % Schaden`],
+    ["attack", figure.attack, 10, "Grundwert vor Angriffskarten"],
+    ["guard", figure.guard, 10, "Grundwert vor Abwehrkarten"],
+    ["miss", figure.miss, 25, "Chance, dass eine Angriffskarte verfehlt"],
+    ["critical", figure.critical, 25, "Chance auf den doppelten Beitrag einer Angriffskarte"],
   ].map(([id, value, max, description], index) => ({
     value, max, description, scale: index < 3 ? max : null, ...STAT_BADGES[id],
   }));
@@ -131,23 +116,19 @@ function radar(parent, axes) {
   const outerGap = 15;
   const outerHeight = 66;
   const middleHeight = 54;
-  const tagWidth = 42;
-  const tagHeight = 18;
   const outerWidth = 96;
   const leftEdge = 6;
   const rightEdge = 2 * cx - leftEdge;
   const top = cy - radius - outerGap - outerHeight;
-  const middle = cy - middleHeight / 2;
+  const middle = cy - middleHeight - 4;
   const bottom = cy + radius + outerGap;
   const bottomInset = 18;
   const calloutBoxes = [
     { x: 110, y: top, w: 100, h: outerHeight, edge: "bottom" },
-    { x: rightEdge - outerWidth, y: top, w: outerWidth, h: outerHeight, edge: "bottom" },
     { x: rightEdge - 94, y: middle, w: 94, h: middleHeight, edge: "left" },
     { x: rightEdge - outerWidth - bottomInset, y: bottom, w: outerWidth, h: outerHeight, edge: "top" },
     { x: leftEdge + bottomInset, y: bottom, w: outerWidth, h: outerHeight, edge: "top" },
     { x: leftEdge, y: middle, w: 94, h: middleHeight, edge: "right" },
-    { x: leftEdge, y: top, w: outerWidth, h: outerHeight, edge: "bottom" },
   ];
   const point = (index, distance) => [
     cx + Math.sin(index * 2 * Math.PI / axes.length) * distance,
@@ -180,7 +161,7 @@ function radar(parent, axes) {
   }
 
   drawPolygon();
-  for (const [index, { label, value, scale, code, color }] of axes.entries()) {
+  for (const [index, { label, value, scale, color }] of axes.entries()) {
     const [axisX, axisY] = point(index, radius);
     const { x, y, w, h, edge } = calloutBoxes[index];
     const textX = x + w / 2;
@@ -190,22 +171,13 @@ function radar(parent, axes) {
     shape(callout, "line", { x1: axisX, y1: axisY, x2: edgeX, y2: edgeY });
     shape(callout, "circle", { cx: axisX, cy: axisY, r: 2 });
     shape(callout, "rect", { x, y, width: w, height: h, rx: 5, class: "radar-card" });
-    shape(callout, "path", {
-      d: `M ${x} ${y + 5} a 5 5 0 0 1 5 -5 h ${tagWidth - 5} v ${tagHeight - 4} q 0 4 -4 4 H ${x} Z`,
-      class: "radar-code-tag",
-    });
-    const headerY = y + 14;
-    shape(callout, "text", { x: x + tagWidth / 2, y: headerY, "text-anchor": "middle", class: "radar-code" }, code);
-    const reading = shape(callout, "text", { x: x + w - 6, y: headerY, "text-anchor": "end", class: "radar-value" });
+    const reading = shape(callout, "text", { x: textX, y: y + 17, "text-anchor": "middle", class: "radar-value" });
     readouts.push(shape(reading, "tspan", {}, statValue(value, index)));
     if (scale) shape(reading, "tspan", { class: "office-stat-scale" }, ` / ${scale}`);
-    const twoLines = label === "Durchsetzungsfähigkeit";
-    const titleY = y + (twoLines ? 36 : h === middleHeight ? 40 : 44);
-    const title = shape(callout, "text", { x: textX, y: titleY, "text-anchor": "middle", class: "radar-label" });
-    if (twoLines) {
-      shape(title, "tspan", {}, "Durchsetzungs-");
-      shape(title, "tspan", { x: textX, dy: 12 }, "fähigkeit");
-    } else title.textContent = label;
+    const labelY = y + (h === middleHeight ? 39 : 44);
+    shape(callout, "rect", { x: x + 5, y: labelY - 13, width: w - 10, height: 19, rx: 4, class: "radar-label-tag" });
+    shape(callout, "text", { x: textX, y: labelY,
+      "text-anchor": "middle", class: "radar-label" }, label);
   }
 
   return function update(nextAxes) {
@@ -259,79 +231,6 @@ function previewSprite(parent, figure, character) {
   return sprite;
 }
 
-const specialTitleMeasure = document.createElement("canvas").getContext("2d");
-if (specialTitleMeasure) specialTitleMeasure.font = "750 100px system-ui";
-
-function renderSpecial(card, { name, cost, damage, guard, heal, miss, recoil, critical, lock }, { showChanceModifiers = true } = {}) {
-  card.classList.add("office-special-card");
-  const heading = el(card, "span", "", "office-special-heading");
-  const title = el(heading, "span", name, "office-special-name");
-  const titleWidth = specialTitleMeasure?.measureText(name.toLocaleUpperCase("de")).width;
-  if (titleWidth > 0) title.style.setProperty("--special-title-fit", `${9850 / titleWidth}cqw`);
-  const price = el(card, "span", "", "office-special-price");
-  price.dataset.costTier = cost < 3 ? "low" : cost < 4 ? "medium" : "high";
-  el(price, "span", "Kostet ");
-  el(price, "strong", `${cost} Fokus `);
-  el(price, "span", "pro Benutzung", "office-special-price-unit");
-  const opening = SPECIAL_ATTACK_OPENINGS[name];
-  const mainEffect = damage ? "damage" : "heal";
-  function effectText(key, plain, consequence) {
-    const lead = key === "miss" && name === "Kindergebrüll" ? "An {stat} ist nicht zu denken" : key === mainEffect ? opening : "";
-    return lead ? `${lead}, darum ${consequence}` : plain;
-  }
-  const effects = [
-    guard && {
-      target: "self",
-      label: "Schutz",
-      delta: guard,
-      text: "Gut abgeschirmt – du fängst diese Runde bis zu {value} Schaden ab.",
-      detail: "Du bekommst den Schutz auch ohne Abwehraktion.",
-    },
-    heal && { target: "self", stat: "hp", delta: heal,
-      text: effectText("heal", "Du gewinnst bis zu {value} {stat}n zurück.", "gewinnst du bis zu {value} {stat}n zurück.") },
-    recoil && { target: "self", stat: "hp", delta: -recoil,
-      text: "Wenn du triffst, spürst du den Rückstoß selbst und verlierst {value} {stat}n." },
-    critical && {
-      target: "self",
-      stat: "critical",
-      delta: critical,
-      unit: " %-Pkt.",
-      text: showChanceModifiers
-        ? `Deine Chance auf einen {stat} ${critical > 0 ? "steigt" : "sinkt"} bei diesem Angriff um {value}.`
-        : `Mit diesem Angriff gelingt dir ${critical > 0 ? "leichter" : "seltener"} ein {stat}.`,
-    },
-    damage && {
-      target: "opponent",
-      stat: "hp",
-      delta: -damage,
-      hint: "Grundschaden vor Abwehr",
-      text: effectText("damage", "Der {stat} deines Gegners sinkt um {value}.", "sinkt der {stat} deines Gegners um {value}."),
-    },
-    miss && {
-      target: "opponent",
-      stat: "accuracy",
-      delta: -miss,
-      unit: " %-Pkt.",
-      text: showChanceModifiers
-        ? effectText("miss",
-          `Der {stat} deines Gegners ${miss > 0 ? "leidet" : "zahlt sich aus"}. Seine Trefferchance ${miss > 0 ? "sinkt" : "steigt"} diese Runde um {value}.`,
-          `${miss > 0 ? "sinkt" : "steigt"} die Trefferchance deines Gegners diese Runde um {value}.`)
-        : `Dein Gegner trifft diese Runde ${miss > 0 ? "seltener" : "häufiger"}, weil sein {stat} ${miss > 0 ? "sinkt" : "steigt"}.`,
-    },
-    lock && { target: "opponent", label: "Gegenstand", state: "gesperrt", text: "Dein Gegner kann seinen ausgerüsteten Gegenstand diese Runde nicht einsetzen." },
-  ].filter(Boolean);
-  const groups = renderEffectSummary(heading, effects, { showChanceModifiers });
-  const description = el(card, "small", "", "office-special-effects");
-  for (const group of groups) {
-    const section = el(description, "span", "", "office-special-effect-group");
-    for (const entry of group.effects) {
-      const effect = el(section, "span");
-      renderSpecialSentence(effect, entry.text, entry);
-      if (entry.detail) renderSpecialSentence(el(effect, "span", "", "office-special-detail"), entry.detail, entry);
-    }
-  }
-}
-
 function renderEffectSummary(parent, effects, { showChanceModifiers = true } = {}) {
   const groups = [
     { title: "Du", effects: effects.filter(effect => effect.target === "self") },
@@ -356,21 +255,11 @@ function renderEffectSummary(parent, effects, { showChanceModifiers = true } = {
       const label = el(row, "span", title, "office-special-marker-target");
       if (when) label.classList.add("office-effect-row-time");
       const markers = el(row, "span", "", "office-special-summary-markers");
-      for (const effect of rowEffects) renderEffectMarker(markers, effect);
+      for (const effect of rowEffects) statChange(markers, effect);
       if (condition) el(markers, "span", condition, "office-special-marker-condition");
     }
   }
   return groups;
-}
-
-function renderEffectMarker(parent, { stat, label, delta, state, hint, unit = "" }) {
-  const marker = el(parent, "span", "", "office-special-stat-marker");
-  if (stat) specialStatBadge(marker, STAT_BADGES[stat]);
-  else el(marker, "span", label, "office-special-marker-label");
-  const value = state ?? `${delta < 0 ? "−" : "+"}${Math.abs(delta)}${unit}`;
-  const amount = el(marker, "strong", value, "office-special-marker-value");
-  amount.dataset.direction = delta > 0 ? "positive" : "negative";
-  if (hint) amount.title = hint;
 }
 
 function itemEffectMarkers({ effect = {}, passive = {} }) {
@@ -382,12 +271,9 @@ function itemEffectMarkers({ effect = {}, passive = {} }) {
   if (effect.delayedHeal) {
     markers.push({ target: "self", stat: "hp", delta: effect.delayedHeal, when: "in 2 Rd." });
   }
-  if (effect.noGuardFocus) {
-    markers.push({ target: "self", label: "Abwehrfokus", state: "aus", hint: "Diese Runde kein Fokus durch Abwehr" });
-  }
   if (effect.carton) {
     markers.push(
-      { target: "opponent", stat: "accuracy", delta: -effect.carton * CARTON_COVER.missPerCarton, unit: " %-Pkt." },
+      { target: "opponent", stat: "miss", delta: effect.carton * CARTON_COVER.missPerCarton, unit: " %-Pkt." },
       { target: "self", condition: `bei ${CARTON_COVER.max} Kartons`, label: "Schutz", delta: CARTON_COVER.fullProtection,
         hint: "Schutz bei jeder Aktion nach dem Volltrefferbonus" },
     );
@@ -399,49 +285,17 @@ function personalItemName({ name, kind, subscriptionName }) {
   return subscriptionName ?? (kind ? name : `${name}-Abo`);
 }
 
-function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, parry, critical, focus, carton }, when) {
+function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, critical, carton }, when) {
   return [
     heal && { stat: "hp", delta: heal },
     attack && { stat: "attack", delta: attack },
     guard && { label: "Schutz", delta: guard },
     block && { stat: "guard", delta: block },
-    miss && { stat: "accuracy", delta: -miss, unit: " %-Pkt." },
-    parry && { stat: "parry", delta: parry, unit: " %-Pkt." },
+    miss && { stat: "miss", delta: miss, unit: " %-Pkt." },
     critical && { stat: "critical", delta: critical, unit: " %-Pkt." },
-    focus && { label: "Fokus", delta: focus },
     carton && { label: "Karton", delta: carton },
-    enemyMiss && { target: "opponent", stat: "accuracy", delta: -enemyMiss, unit: " %-Pkt." },
+    enemyMiss && { target: "opponent", stat: "miss", delta: enemyMiss, unit: " %-Pkt." },
   ].filter(Boolean).map(marker => ({ target: "self", when, ...marker }));
-}
-
-function specialStatBadge(parent, { code, color, label }) {
-  const badge = el(parent, "abbr", code, "office-stat-code office-special-stat-code");
-  badge.title = label;
-  badge.style.setProperty("--stat-bar", color);
-}
-
-function renderSpecialSentence(parent, text, { stat, delta, unit }) {
-  for (const part of text.split(/(\{stat\}|\{value\})/)) {
-    if (part === "{stat}") {
-      const badge = STAT_BADGES[stat];
-      const word = el(parent, "span", "", "office-special-stat-name");
-      specialStatBadge(word, badge);
-      word.append(badge.label.slice(badge.code.length));
-    } else if (part === "{value}") {
-      const amount = el(parent, "strong", `${Math.abs(delta)}${unit ? "%-Punkte" : " Punkte"}`, "office-special-marker-value");
-      amount.dataset.direction = delta > 0 ? "positive" : "negative";
-    } else {
-      parent.append(part);
-    }
-  }
-}
-
-function specialChoices(parent, figure, value, onSelect) {
-  const row = el(parent, "div", "", "office-choices");
-  for (const [index, special] of figure.specials.entries()) {
-    const card = button(row, "", () => onSelect(index), { pressed: value === index });
-    renderSpecial(card, special);
-  }
 }
 
 function setup(step) {
@@ -458,7 +312,6 @@ function setup(step) {
   let sprite;
   let voiceId;
   let item;
-  let special;
   let deckHintTimer;
   let startHintTimer;
   const hintDelay = 5000;
@@ -513,13 +366,12 @@ function setup(step) {
   const list = el(plot, "span", "", "office-stat-list");
   list.setAttribute("aria-hidden", "true");
   const initialAxes = figureValues(FIGURES[figureAt(0)]);
-  const stats = initialAxes.map(({ label, description, code, color }) => {
+  const stats = initialAxes.map(({ label, description, color }) => {
     const row = el(list, "span", "", "office-stat-row");
     row.style.setProperty("--stat-bar", color);
     const caption = el(row, "span", "", "office-stat-label");
     const title = el(caption, "span", "", "office-stat-title");
-    el(title, "span", code, "office-stat-code");
-    el(title, "span", label);
+    statTag(title, { label, color });
     el(caption, "span", description, "office-stat-description");
     const rail = el(row, "span", "", "office-stat-rail");
     const track = el(rail, "span", "", "office-stat-track");
@@ -531,17 +383,37 @@ function setup(step) {
   const updateRadar = radar(el(plot, "span", "", "office-radar-layer"), initialAxes);
   const back = deckLink(picker, "Zurück", 0, true);
   const loadout = el(track, "section", "", "office-specials-page office-deck-card");
-  const forward = deckLink(loadout, "Spezialattacken", 1);
-  const specialsHeading = el(loadout, "h2", "Spezialattacken", "office-heading office-loadout-title");
-  specialsHeading.tabIndex = -1;
-  const loadoutContent = el(loadout, "div", "", "office-loadout");
-  const loadoutLayout = el(loadoutContent, "div", "", "office-loadout-layout");
-  const attacks = el(loadoutLayout, "section", "", "office-loadout-attacks");
-  el(attacks, "p", "Du sammelst Fokus beim erfolgreichen Abwehren und verbrauchst ihn für Spezialattacken.", "office-muted");
-  const choices = el(attacks, "div", "", "office-special-choices");
+  const forward = deckLink(loadout, "Skilltree", 1);
+  const skilltreeHeading = el(loadout, "h2", "Skilltree", "office-heading office-loadout-title");
+  skilltreeHeading.tabIndex = -1;
+  const loadoutContent = el(loadout, "div", "", "office-loadout office-skilltree-scroll");
+  const skilltree = el(loadoutContent, "section", "", "office-skilltree");
   const equipmentBack = deckLink(loadout, "Zurück", 1, true);
   const equipment = el(track, "section", "", "office-equipment-page office-deck-card");
   const equipmentForward = deckLink(equipment, "Persönliche Ausrüstung", 2);
+  const skilltreeAtEnd = () => loadoutContent.scrollHeight - loadoutContent.clientHeight - loadoutContent.scrollTop <= 2;
+  let endSwipe;
+  loadoutContent.addEventListener("wheel", event => {
+    if (activeCard !== 1 || !skilltreeAtEnd() || event.deltaY <= Math.abs(event.deltaX)) return;
+    event.preventDefault();
+    snapDeck(2);
+  }, { passive: false });
+  loadoutContent.addEventListener("touchstart", event => {
+    endSwipe = undefined;
+    if (activeCard !== 1 || event.touches.length !== 1 || event.target.closest(".office-skilltree-levels") ||
+        loadoutContent.scrollHeight <= loadoutContent.clientHeight || !skilltreeAtEnd()) return;
+    endSwipe = event.touches[0];
+  }, { passive: true });
+  loadoutContent.addEventListener("touchend", event => {
+    const start = endSwipe;
+    endSwipe = undefined;
+    if (activeCard !== 1 || !start) return;
+    const touch = Array.from(event.changedTouches).find(point => point.identifier === start.identifier);
+    if (!touch) return;
+    const up = start.clientY - touch.clientY;
+    if (up > 32 && up > Math.abs(touch.clientX - start.clientX)) snapDeck(2);
+  }, { passive: true });
+  loadoutContent.addEventListener("touchcancel", () => { endSwipe = undefined; });
   const equipmentHeading = el(equipment, "h2", "Persönliche Ausrüstung", "office-heading office-loadout-title");
   equipmentHeading.tabIndex = -1;
   const equipmentContent = el(equipment, "div", "", "office-loadout");
@@ -553,7 +425,7 @@ function setup(step) {
   const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
   const start = button(equipmentFooter, "Durchlauf starten", () => {
     cue();
-    advance({ character: figureAt(0), item, special });
+    advance({ character: figureAt(0), item });
   }, { primary: true, disabled: true });
   const directoryBack = button(equipment, "↓ Zurück zur persönlichen Ausrüstung", () => snapDeck(2));
   directoryBack.className = "office-deck-back";
@@ -571,7 +443,9 @@ function setup(step) {
   const deckCards = [picker, loadout, equipment, directory];
 
   function deckLink(parent, title, index, isBack = false) {
-    const link = button(parent, "", () => snapDeck(index));
+    const link = button(parent, "", () => {
+      if (activeCard !== index) snapDeck(index);
+    });
     link.className = isBack ? "office-deck-back office-arrow-back" : "office-deck-teaser";
     el(link, "span", "‹", "office-deck-arrow").setAttribute("aria-hidden", "true");
     el(link, "span", title, isBack ? "" : "office-loadout-title");
@@ -625,7 +499,7 @@ function setup(step) {
     scheduleDeckHint(duration);
     updateDeckAccess();
     fitSelection();
-    [forward, specialsHeading, equipmentHeading, directoryHeading][index].focus({ preventScroll: true });
+    [forward, skilltreeHeading, equipmentHeading, directoryHeading][index].focus({ preventScroll: true });
   }
 
   function updateDeckAccess() {
@@ -758,7 +632,7 @@ function setup(step) {
     quote.textContent = `„${figurenstimmen[voiceId]}“`;
     name.textContent = "";
     el(name, "span", figure.name);
-    specialsHeading.setAttribute("aria-label", `Spezialattacken von ${figure.name}`);
+    skilltreeHeading.setAttribute("aria-label", "Skilltree von " + figure.name);
     showGroup(picker, group, figure);
     note.textContent = figure.note;
     noteToggle.setAttribute("aria-label", `Figureninfo zu ${figure.name} öffnen`);
@@ -772,16 +646,9 @@ function setup(step) {
       fill.style.transform = `scaleX(${value / max})`;
     });
     updateRadar(axes);
-    choices.textContent = "";
-    specialChoices(choices, figure, special, index => {
-      if (special === undefined) {
-        nextDeckHintAt[1] = performance.now() + hintDelay;
-        scheduleDeckHint();
-      }
-      special = index;
-      Array.from(choices.querySelectorAll("button")).forEach((card, i) => card.setAttribute("aria-pressed", i === index));
-      updateLoadoutSelection();
-    });
+    skilltree.replaceChildren();
+    showSkilltree(skilltree, character);
+    loadoutContent.scrollTop = 0;
     updateLoadoutSelection();
     fitSelectionContent(profile, profileContent);
     speak();
@@ -806,7 +673,6 @@ function setup(step) {
     deckHint?.cancel();
     function finish() {
       position = (position + direction + figures.length) % figures.length;
-      special = undefined;
       nextDeckHintAt[1] = undefined;
       moving = false;
       stage.classList.remove("office-sliding");
@@ -862,6 +728,8 @@ function setup(step) {
     dragged = false;
     if (!event.isPrimary || event.pointerType !== "touch") return;
     if (notePopup || moving || event.target.closest("input, select, textarea")) return;
+    if (event.target.closest(".office-skilltree-levels")) return;
+    if (loadoutContent.contains(event.target) && loadoutContent.scrollHeight > loadoutContent.clientHeight) return;
     if (itemGallery.contains(event.target) || (itemDetail.contains(event.target) && itemDetail.scrollHeight > itemDetail.clientHeight)) return;
     stage.classList.remove("office-sliding");
     swipe = {
@@ -957,16 +825,12 @@ function setup(step) {
   }
   function fitSelection() {
     fitSelectionContent(profile, profileContent);
-    fitSelectionContent(loadoutContent, loadoutLayout);
     fitSelectionContent(directoryContent, directoryLayout);
   }
   function updateLoadoutSelection() {
-    const needsSpecial = special === undefined;
-    choices.classList.toggle("office-special-pending", needsSpecial);
-    itemChoices.classList.toggle("office-item-pending", !needsSpecial && item === undefined);
+    itemChoices.classList.toggle("office-item-pending", item === undefined);
     itemChoices.classList.toggle("office-item-selected", item !== undefined);
-    start.disabled = needsSpecial || item === undefined;
-    fitSelectionContent(loadoutContent, loadoutLayout);
+    start.disabled = item === undefined;
   }
   const gestures = { keydown, pointerdown, pointermove, pointerup, pointercancel: resetCards, click: suppressSwipeClick };
   document.body.classList.add("office-choosing");
@@ -1039,127 +903,12 @@ function showGroup(card, label, figure) {
   el(label, "span", groupCodes[figure.group], "office-group-code").setAttribute("aria-hidden", "true");
 }
 
-function fighter(parent, state) {
-  const figure = FIGURES[state.id];
-  const card = el(parent, "div", "", "office-fighter");
-  el(card, "strong", figure.name);
-  showGroup(card, el(card, "span", "", "office-group-label"), figure);
-  const stage = el(card, "div", "", "office-fighter-stage");
-  previewSprite(stage, figure, state.id);
-  const stats = el(card, "div", "", "office-fighter-stats");
-  const hpTag = el(stats, "span", "", "office-special-stat-marker");
-  specialStatBadge(hpTag, STAT_BADGES.hp);
-  const hpValue = el(hpTag, "strong", `${state.hp}/${state.maxHP}`, "office-special-marker-value");
-  const focusTag = el(stats, "span", "", "office-special-stat-marker");
-  el(focusTag, "span", "FOKUS", "office-special-marker-label");
-  el(focusTag, "strong", `${state.focus}/${MAX_FOCUS}`, "office-special-marker-value");
-  const bar = el(card, "div", "", "office-will-bar");
-  bar.setAttribute("role", "meter");
-  bar.setAttribute("aria-label", `Arbeitswille von ${figure.name}`);
-  bar.setAttribute("aria-valuemin", "0");
-  bar.setAttribute("aria-valuemax", String(state.maxHP));
-  bar.setAttribute("aria-valuenow", String(state.hp));
-  const fill = el(bar, "span", "", "office-will-fill");
-  const previous = screen?.value?.previous;
-  const loss = previous?.received?.defender === state.id ? previous.received.damage + previous.dealt.recoil
-    : previous?.dealt?.defender === state.id ? previous.dealt.damage + previous.received.recoil : 0;
-  const priorHP = Math.min(state.maxHP, state.hp + loss);
-  fill.style.width = `${100 * state.hp / state.maxHP}%`;
-  if (loss > 0) {
-    const delay = state.id === screen.value.player.id ? 1040 : 290;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduced) {
-      hpValue.textContent = `${priorHP}/${state.maxHP}`;
-      bar.setAttribute("aria-valuenow", String(priorHP));
-      setTimeout(() => {
-        hpValue.textContent = `${state.hp}/${state.maxHP}`;
-        bar.setAttribute("aria-valuenow", String(state.hp));
-      }, delay);
-    }
-  }
-  if (loss > 0) {
-    const lost = el(bar, "span", "", "office-will-loss");
-    lost.style.animationDelay = state.id === screen.value.player.id ? "1.04s" : ".29s";
-    lost.style.left = `${100 * state.hp / state.maxHP}%`;
-    lost.style.width = `${100 * (priorHP - state.hp) / state.maxHP}%`;
-  }
-  if (state.cartons) {
-    const stack = el(stage, "div", "", "office-cartons");
-    stack.setAttribute("role", "img");
-    stack.setAttribute("aria-label", `${figure.name}: ${state.cartons} Kartons in Deckung`);
-    for (let index = 0; index < state.cartons; index++) el(stack, "i");
-  }
-  return card;
-}
-
 function outcome(strike) {
-  if (strike.attackRoll === null) return "";
-  if (strike.miss) return strike.focus ? `MISS · Abwehr +${strike.focus} Fokus` : "MISS";
-  const tokens = [strike.critical && "CRITICAL", strike.parried && "Parade",
-    strike.guarded && !strike.parried && "Abwehr", `${strike.damage} Schaden`,
-    strike.recoil && `${strike.recoil} LP Rückstoß`, strike.focus && `+${strike.focus} Fokus durch Abwehr`];
+  if (strike.attackRoll === null && !strike.damage && !strike.recoil && !strike.miss && !strike.critical) return "";
+  if (strike.miss) return "MISS";
+  const tokens = [strike.critical && "CRITICAL", `${strike.damage} Schaden`,
+    strike.recoil && `${strike.recoil} LP Rückstoß`];
   return tokens.filter(Boolean).join(" · ");
-}
-
-function story(parent, text, className = "office-story") {
-  const box = el(parent, "div", "", className);
-  box.setAttribute("aria-live", "polite");
-  const content = el(box, "span", "", "office-story-content");
-  const chunks = [];
-  for (const chunk of text.split(/(<strong>.*?<\/strong>)/g)) {
-    if (!chunk) continue;
-    const strong = chunk.startsWith("<strong>") && chunk.endsWith("</strong>");
-    const value = strong ? chunk.slice(8, -9) : chunk;
-    const node = document.createTextNode("");
-    if (strong) el(content, "strong").append(node);
-    else content.append(node);
-    chunks.push({ node, characters: Array.from(value) });
-  }
-  const reserve = content.cloneNode(true);
-  reserve.className = "office-story-reserve";
-  reserve.setAttribute("aria-hidden", "true");
-  const reserveNodes = document.createTreeWalker(reserve, NodeFilter.SHOW_TEXT);
-  for (const chunk of chunks) {
-    const node = reserveNodes.nextNode();
-    if (node) node.data = chunk.characters.join("");
-  }
-  box.append(reserve);
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    for (const chunk of chunks) chunk.node.data = chunk.characters.join("");
-    return box;
-  }
-  let chunkIndex = 0;
-  let charIndex = 0;
-  let revealed = 0;
-  function revealNext() {
-    const chunk = chunks[chunkIndex];
-    if (!chunk || !box.isConnected) return;
-    const char = chunk.characters[charIndex++];
-    chunk.node.appendData(char);
-    if (sound.checked && char.trim() && revealed % 3 === 0) cue();
-    revealed++;
-    if (charIndex === chunk.characters.length) { chunkIndex++; charIndex = 0; }
-    if (chunkIndex < chunks.length) later(24, revealNext);
-  }
-  revealNext();
-  return box;
-}
-
-function statBreakdown(parent, stat, base, current, factors, percent = false) {
-  const section = el(parent, "details", "", "office-breakdown");
-  const summary = el(section, "summary");
-  const tag = el(summary, "span", "", "office-special-stat-marker");
-  if (STAT_BADGES[stat]) specialStatBadge(tag, STAT_BADGES[stat]);
-  else el(tag, "span", stat, "office-special-marker-label");
-  const delta = current - base;
-  const value = el(tag, "strong", `${current}${percent ? " %" : ""}${delta ? ` (${delta > 0 ? "+" : "−"}${Math.abs(delta)}${percent ? " %-Pkt." : ""})` : ""}`, "office-special-marker-value");
-  if (delta) value.dataset.direction = delta > 0 ? "positive" : "negative";
-  el(section, "p", `Basis: ${base}${percent ? " %" : ""}`);
-  for (const [amount, source] of factors) if (source !== "Grundwert" && amount) {
-    el(section, "p", `${source}: ${amount > 0 ? "+" : "−"}${Math.abs(amount)}${percent ? " %-Pkt." : ""}`);
-  }
-  const sum = factors.reduce((result, [amount]) => result + (amount || 0), 0);
-  if (sum !== current) el(section, "p", `Begrenzung: ${current - sum > 0 ? "+" : "−"}${Math.abs(current - sum)}${percent ? " %-Pkt." : ""}`);
 }
 
 function roundReport(parent, step) {
@@ -1168,263 +917,6 @@ function roundReport(parent, step) {
     const text = outcome(strike);
     if (text) el(parent, "p", `${name} · ${text}`);
   }
-}
-
-function roundChanceSummary(card, label, changes, effect) {
-  const row = el(card, "small", "", "office-chance-row");
-  el(row, "span", label, "office-chance-label");
-  const markers = el(row, "span", "", "office-chance-markers");
-  if (effect) renderEffectMarker(markers, effect);
-  for (const [stat, before, after] of changes) {
-    const delta = after - before;
-    const text = `${after}%${delta ? ` (${delta > 0 ? "+" : "−"}${Math.abs(delta)})` : ""}`;
-    const chance = el(markers, "span", "", "office-special-stat-marker");
-    specialStatBadge(chance, STAT_BADGES[stat]);
-    const amount = el(chance, "strong", text, "office-special-marker-value");
-    if (delta) amount.title = `Änderung um ${delta > 0 ? "+" : "−"}${Math.abs(delta)} Prozentpunkte`;
-    if (delta) amount.dataset.direction = delta > 0 ? "positive" : "negative";
-  }
-}
-
-function roundScreen(step) {
-  status(step, `${step.room} \u00b7 Runde ${step.round}`);
-  const combatView = el(panel, "section", "", "office-combat-view");
-  story(combatView, step.combatEvent ?? `Kampf gegen ${FIGURES[step.enemy.id].name} \u00b7 Runde ${step.round}.`, "office-event office-story");
-  const scene = arena(combatView, step, step.room);
-  scene.classList.add("office-combat-scene");
-  if (step.combatEvent) {
-    const name = step.combatEvent.startsWith("Siggi") ? "Siggi" : step.combatEvent.startsWith("Elke") ? "Elke" : step.combatEvent.includes("Michael Mack") ? "Michael Mack" : null;
-    if (name) {
-      const placeholder = el(scene, "div", "", "office-event-figure");
-      placeholder.setAttribute("aria-label", `${name} erscheint beim Ereignis`);
-      el(placeholder, "strong", name);
-      el(placeholder, "span", "?", "office-event-figure-art");
-    }
-  }
-  const pair = el(scene, "div", "", "office-fighters");
-  const playerCard = fighter(pair, step.player);
-  const enemyCard = fighter(pair, step.enemy);
-  const eventFigure = scene.querySelector(".office-event-figure");
-  if (eventFigure) {
-    const stage = playerCard.querySelector(".office-fighter-stage");
-    const alignEventFigure = () => {
-      if (!scene.isConnected) { observer.disconnect(); return; }
-      const sceneBottom = scene.getBoundingClientRect().bottom;
-      const stageBottom = stage.getBoundingClientRect().bottom;
-      const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
-      eventFigure.style.bottom = `${sceneBottom - stageBottom + .45 * 16 * scale}px`;
-    };
-    const observer = new ResizeObserver(alignEventFigure);
-    observer.observe(scene);
-    observer.observe(stage);
-    alignEventFigure();
-  }
-  if (step.previous) {
-    for (const [result, side, motion] of [[step.previous.dealt, "enemy", "player"], [step.previous.received, "player", "enemy"]]) {
-      if (result.attackRoll === null) continue;
-      pair.classList.add(`office-${motion}-strike`);
-      if (result.guarded) pair.classList.add(`office-${side}-guard`);
-      const fx = el(scene, "div", "", `office-hit-fx office-hit-${side} ${result.miss ? "is-miss" : result.critical ? "is-critical" : "is-hit"}`);
-      el(fx, "strong", result.miss ? "MISS" : result.parried ? "PARADE" : result.guarded ? "ABWEHR" : result.critical ? "KRIT!" : "TREFFER");
-      if (!result.miss) el(fx, "span", `−${result.damage} ARB`);
-    }
-  }
-  const announced = step.intent.action.special?.name ?? labels[step.intent.action.type];
-  const extra = step.intent.item ? `; ich nutze ${ITEMS[step.intent.item.id].name}` : "";
-  if (!step.resolving) {
-    const speech = el(scene, "div", `Ich w\u00e4hle ${announced}${extra}!`, "office-enemy-speech");
-    speech.setAttribute("aria-label", `${FIGURES[step.enemy.id].name}: ${speech.textContent}`);
-  }
-  const narrative = step.resolving ? [] : step.notes.filter(note => note !== step.combatEvent);
-  if (!step.previous && !step.resolving) {
-    const enemy = FIGURES[step.enemy.id];
-    const player = FIGURES[step.player.id];
-    const entrances = {
-      robin: "Robin tritt in den Weg und lockert schon mal die F\u00e4uste.",
-      micha: "Micha erscheint. Hoffentlich hat er die Adminrechte nicht dabei.",
-      hardwareFaul: "Faul taucht auf. Ein Testger\u00e4t blinkt verd\u00e4chtig.",
-      finale: "Wagner erscheint. Das Thermostat steht auf Konfrontation.",
-    };
-    narrative.unshift(`${entrances[step.enemy.id] ?? `${enemy.name} erscheint und ist bereit f\u00fcr eine Runde B\u00fcrokr\u00e4fte-Messen.`} ${player.name} stellt sich dem Duell.`);
-  }
-  if (step.previous) {
-    for (const [label, strike] of [["Dein Angriff", step.previous.dealt], ["Gegnerangriff", step.previous.received]]) {
-      if (strike.miss) narrative.push(`${label}: <strong>MISS</strong>.`);
-      else if (strike.attackRoll !== null) narrative.push(`${label}: ${strike.critical ? "<strong>Kritischer Treffer</strong>" : "Treffer"} · <strong>${strike.damage} Schaden</strong>${strike.guarded ? " · abgewehrt" : ""}.`);
-    }
-  }
-  story(combatView, narrative.join(" "));
-  if (step.resolving) return;
-  const climate = ({ Kälte: "Kälte · +6 Prozentpunkte MISS auf beiden Seiten.", Hitze: "Hitze · −1 Abwehrstärke auf beiden Seiten." })[step.climate] ?? "Angenehme Raumtemperatur";
-  for (const pending of step.player.pending) el(panel, "p", `Pausensnack wirkt in Runde ${pending.round}.`, "office-muted");
-  if (step.error) el(panel, "p", step.error, "office-event");
-  const inventory = el(panel, "section", "", "office-inventory-frame");
-  inventory.setAttribute("aria-label", "Ausrüstung und Inventar");
-  const consumables = el(inventory, "div", "", "office-choices office-inventory");
-  const itemSummary = document.createElement("div");
-  itemSummary.className = "office-combat-item-summary";
-  const actions = el(panel, "div", "", "office-actions");
-  panel.style.setProperty("--combat-top", `${Math.max(0, panel.getBoundingClientRect().top)}px`);
-  let selectedItem;
-  let boost = false;
-  function draw() {
-    consumables.textContent = "";
-    itemSummary.textContent = "";
-    actions.textContent = "";
-    const addItem = (id, index, enabled, title) => {
-      const card = button(consumables, title, () => { selectedItem = selectedItem === index ? undefined : index; draw(); },
-        { pressed: selectedItem === index, disabled: !enabled });
-      return card;
-    };
-    for (let index = 0; index < INVENTORY_SIZE; index++) {
-      const id = step.player.inventory[index];
-      const slot = addItem(id, index, step.options.some(option => option.index === index), "");
-      slot.setAttribute("aria-label", id ? `Inventarplatz ${index + 1}: ${ITEMS[id].name}` : `Inventarplatz ${index + 1}: leer`);
-      el(slot, "span", id ? ITEMS[id].name : "Leer", "office-slot-name");
-    }
-    const gear = step.player.gear;
-    const gearEntry = ITEMS[gear];
-    const gearName = gearEntry && (step.player.gearIsSubscription ? personalItemName(gearEntry) : gearEntry.name);
-    const gearSlot = addItem(gear, "gear", step.options.some(option => option.index === "gear"), "");
-    gearSlot.classList.add("office-personal-slot");
-    gearSlot.setAttribute("aria-label", gear ? `Ausrüstung: ${gearName}` : "Keine Ausrüstung");
-    el(gearSlot, "span", "AUSR.", "office-slot-badge");
-    el(gearSlot, "span", gearName ?? "Leer", "office-slot-name");
-    if (gearEntry) el(gearSlot, "span", gearEntry.passive ? "Permanent" : "1× pro Kampf", "office-slot-duration");
-    if (gearEntry?.passive) gearSlot.classList.add("office-passive-slot");
-    consumables.append(itemSummary);
-    const selected = step.options.find(option => option.index === selectedItem);
-    const shownItem = selected?.id;
-    if (shownItem) {
-      renderEffectSummary(itemSummary, itemEffectMarkers(ITEMS[shownItem]));
-    }
-    const preview = roundPreview(step, { item: selectedItem });
-    const focusButton = button(actions, "FOKUS BOOST", () => { boost = !boost; draw(); },
-      { pressed: boost && preview.player.focus > 0, disabled: preview.player.focus < 1 });
-    focusButton.classList.add("office-focus-toggle");
-    const boostTitle = el(focusButton, "span", "Fokus\nBoost", "office-action-title");
-    focusButton.firstChild.remove();
-    renderEffectSummary(focusButton, [
-      { target: "self", stat: "attack", delta: 1 },
-      { target: "self", stat: "guard", delta: 1 },
-    ]);
-    const boostPrice = el(focusButton, "span", "", "office-special-price");
-    boostPrice.dataset.costTier = "low";
-    el(boostPrice, "span", "Kostet");
-    el(boostPrice, "strong", "1 Fokus");
-    el(boostPrice, "span", "pro Benutzung", "office-special-price-unit");
-    focusButton.setAttribute("aria-label", "Einen Fokus einsetzen: plus 1 Angriffsschaden oder Abwehrstärke, nicht für Spezialattacken");
-    for (const type of ["attack", "guard", "special"]) {
-      const action = { type, boost, item: selectedItem };
-      const plan = roundPreview(step, action);
-      const { outgoing, incoming } = plan;
-      const special = plan.action.special;
-      const card = button(actions, special ? special.name : labels[type],
-        () => { cue(); advance(action); }, { primary: type === "attack", disabled: !plan.allowed });
-      card.classList.add(`office-action-${type}`);
-      if (type === "attack") actions.insertBefore(card, focusButton);
-      if (special) {
-        card.classList.add("office-combat-special");
-        const title = el(card, "span", special.name, "office-action-title");
-        card.firstChild.remove();
-        const price = el(card, "span", "", "office-special-price");
-        price.dataset.costTier = special.cost < 3 ? "low" : special.cost < 4 ? "medium" : "high";
-        el(price, "span", "Kostet");
-        el(price, "strong", `${special.cost} Fokus`);
-        el(price, "span", "pro Benutzung", "office-special-price-unit");
-        renderEffectSummary(card, [
-          special.heal && { target: "self", stat: "hp", delta: special.heal },
-          special.guard && { target: "self", label: "Schutz", delta: special.guard },
-          special.recoil && { target: "self", stat: "hp", delta: -special.recoil },
-          special.damage && { target: "opponent", stat: "hp", delta: -special.damage, hint: "Grundschaden vor Abwehr" },
-          special.miss && { target: "opponent", stat: "accuracy", delta: -special.miss, unit: " %-Pkt." },
-          special.critical && { target: "self", stat: "critical", delta: special.critical, unit: " %-Pkt." },
-          special.lock && { target: "opponent", label: "Gegenstand", state: "gesperrt" },
-        ].filter(Boolean));
-      }
-      if (type === "attack") {
-        const protection = incoming.cartonProtection + (plan.other.guard ?? 0) + (plan.enemyAction.special?.guard ?? 0)
-          + (plan.enemyAction.type === "guard" ? incoming.block : 0);
-        renderEffectMarker(el(card, "span", "", "office-action-value"), { label: "Schaden", state: String(Math.max(0, outgoing.damage - protection)), hint: "Schaden bei einem normalen Treffer und erfolgreicher gegnerischer Abwehr, falls angek\u00fcndigt" });
-      }
-      if (type === "guard") {
-        if (!incoming.damage) el(card, "small", "Gegner greift nicht an", "office-damage-secondary");
-        else {
-          const damage = Math.max(0, incoming.damage - outgoing.cartonProtection - (plan.own.guard ?? 0) - outgoing.block);
-          renderEffectMarker(el(card, "span", "", "office-action-value"), { label: "Schaden", state: String(damage), hint: "Schaden bei einem normalen Treffer und erfolgreicher Abwehr" });
-        }
-      }
-    }
-  }
-  const details = el(panel, "dialog", "", "office-dialog office-effects-dialog");
-  el(details, "h3", "Aktive Effekte und Werte");
-  el(details, "p", `ARB ${step.player.hp}/${step.player.maxHP} · Fokus ${step.player.focus}/${MAX_FOCUS} · Kartons ${step.player.cartons ?? 0}`);
-  function showEffects(showPlayer) {
-    details.replaceChildren();
-    el(details, "h3", "Effektübersicht");
-    const plan = roundPreview(step, { item: selectedItem, boost });
-    el(details, "p", "Vorschau für den Standardangriff. Tippe auf einen Wert für seine Berechnung.", "office-muted");
-    for (const [label, state, sheet, isPlayer] of [["Du", plan.player, plan.outgoing, true], ["Gegner", plan.enemy, plan.incoming, false]]) {
-      if (isPlayer !== showPlayer) continue;
-      const traits = FIGURES[state.id];
-      el(details, "h4", `${label} · ${traits.name}`);
-      const grid = el(details, "div", "", "office-breakdown-grid");
-      statBreakdown(grid, "MISS", traits.miss, sheet.miss, sheet.influences.miss, true);
-      statBreakdown(grid, "critical", traits.critical, sheet.critical, sheet.influences.critical, true);
-      statBreakdown(grid, "parry", traits.parry, sheet.parry, sheet.influences.parry, true);
-      statBreakdown(grid, "guard", traits.guard, sheet.block, sheet.influences.block);
-      const standardAttack = Math.max(1, sheet.influences.attack.reduce((sum, [value]) => sum + (value || 0), 0));
-      statBreakdown(grid, "attack", traits.attack, standardAttack, sheet.influences.attack);
-      statBreakdown(grid, "reliability", 100 - traits.fail, 100 - sheet.fail, [[100 - traits.fail, "Grundwert"]], true);
-      if (state.gear) el(details, "p", `Ausr\u00fcstung: ${ITEMS[state.gear]?.name ?? state.gear}`, "office-muted");
-      el(details, "p", `ARB ${state.hp}/${state.maxHP} · Fokus ${state.focus}/${MAX_FOCUS} · SCHUTZ ${sheet.cartonProtection}`, "office-muted");
-      const selection = isPlayer ? plan.selection : step.intent.item;
-      const effect = ITEMS[selection?.id]?.effect;
-      if (effect) {
-        const group = el(details, "div", "", "office-effect-details");
-        el(group, "strong", `${ITEMS[selection.id].name} · bei Einsatz`);
-        renderEffectSummary(group, itemEffectMarkers(ITEMS[selection.id]));
-      }
-      if (state.active?.guard || state.active?.noGuardFocus) el(details, "p", `Aktiver Schutz: ${state.active.guard ?? 0}${state.active.noGuardFocus ? " · kein Abwehrfokus" : ""}`);
-      for (const pending of state.pending ?? []) el(details, "p", `Runde ${pending.round}: ARB +${pending.heal}`);
-      if (Object.keys(state.next ?? {}).length) {
-        const laterEffects = itemModifierMarkers(state.next, "Nächste Runde");
-        renderEffectSummary(details, laterEffects);
-      }
-    }
-    button(details, "Schließen", () => details.close());
-    details.showModal();
-  }
-  for (const [card, isPlayer] of [[playerCard, true], [enemyCard, false]]) {
-    const open = () => showEffects(isPlayer);
-    card.setAttribute("role", "button");
-    card.setAttribute("tabindex", "0");
-    card.setAttribute("aria-label", `Stats von ${FIGURES[(isPlayer ? step.player : step.enemy).id].name} anzeigen`);
-    card.addEventListener("click", open);
-    card.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
-    el(card, "span", "Stats", "office-fighter-info").setAttribute("aria-hidden", "true");
-  }
-  const strengthRows = [playerCard, enemyCard].map(card => {
-    const row = document.createElement("div");
-    row.className = "office-fighter-stats office-enemy-strengths";
-    card.querySelector(".office-will-bar").after(row);
-    return row;
-  });
-  function updateEnemyStats() {
-    const plan = roundPreview(step, { item: selectedItem, boost });
-    for (const [row, sheet] of [[strengthRows[0], plan.outgoing], [strengthRows[1], plan.incoming]]) {
-      row.replaceChildren();
-      const attack = Math.max(1, sheet.influences.attack.reduce((sum, [value]) => sum + (value || 0), 0));
-      for (const [stat, value] of [["attack", attack], ["guard", sheet.block]]) {
-        const tag = el(row, "span", "", "office-special-stat-marker");
-        specialStatBadge(tag, STAT_BADGES[stat]);
-        el(tag, "strong", String(value), "office-special-marker-value");
-      }
-    }
-  }
-  const oldDraw = draw;
-  draw = () => { oldDraw(); updateEnemyStats(); };
-  draw();
 }
 
 function offerCard(parent, label, description, activate, disabled) {
@@ -1467,6 +959,7 @@ function resultScreen(step) {
   const summary = el(panel, "p", `${step.result.rounds.length} Runden · ${step.result.damageTaken} Schaden erlitten · ${step.player.hp} LP übrig`);
   if (step.result.timedOut) el(summary, "small", " · Das Kampflimit wurde erreicht.");
   const reasons = el(panel, "ul", "", "office-awards");
+  const talents = step.result.won && step.player.talents ? el(panel, "section", "", "office-talents") : null;
   const choices = el(panel, "div", "", "office-choices office-loot");
   choices.hidden = true;
   const after = el(panel, "div", "", "office-after");
@@ -1485,15 +978,17 @@ function resultScreen(step) {
       el(reasons, "li", `In diesem Kampf verdient · +${hours(step.player.hours - step.previousHours)}`);
     }
     choices.hidden = false;
+    const draft = talents ? talentEditor(talents, step.player.id, step.player.talents) : undefined;
     for (const id of step.loot) {
       const item = ITEMS[id];
       const suffix = item.rare ? " · Selten" : item.kind ? " · Ausrüstung" : "";
       const currentGear = ITEMS[step.player.gear];
       const replacement = item.kind && currentGear ? `Ersetzt ${step.player.gearIsSubscription ? personalItemName(currentGear) : currentGear.name}. ` : "";
       offerCard(choices, item.name + suffix, replacement + item.description, () =>
-        chooseReplacement(panel, step.player.inventory, id, replace => advance({ item: id, replace })));
+        chooseReplacement(panel, step.player.inventory, id, replace => advance({ item: id, replace, talents: draft })));
     }
-    button(after, step.finished || !step.result.won ? "Durchlauf ansehen" : "Weitergehen", () => advance({}), { primary: true });
+    button(after, step.finished || !step.result.won ? "Durchlauf ansehen" : "Weitergehen",
+      () => advance({ talents: draft }), { primary: true });
   }
   const skip = step.result.won && !reduced ? button(after, "Animation überspringen", reveal) : undefined;
   if (!skip) { reveal(); return; }
@@ -1517,14 +1012,7 @@ function resultScreen(step) {
 function routeScreen(step) {
   heading(step, `Weiter ins ${step.branchName === "IT" ? "IT-Büro" : "Lager"}`);
   el(panel, "p", `Nächster Kampf · ${FIGURES[step.next.id].name} · ${step.next.room}`, "office-intent");
-  let selected = step.player.special;
-  const choices = el(panel, "div");
-  function renderChoices() {
-    choices.textContent = "";
-    specialChoices(choices, FIGURES[step.player.id], selected, index => { selected = index; renderChoices(); });
-  }
-  renderChoices();
-  button(panel, "Spezialattacke bestätigen", () => advance({ special: selected }), { primary: true });
+  button(panel, "Weitergehen", () => advance({}), { primary: true });
 }
 
 function pauseScreen(step) {
@@ -1563,16 +1051,15 @@ function showLog() {
       const row = el(section, "div", "", "office-log-round");
       el(row, "strong", `Runde ${round.round} · ${labels[round.action] ?? round.action}`);
       roundReport(row, round);
-      for (const [title, odds, hit, defense] of [
-        ["Dein Angriff", round.outgoing, round.dealt, round.received],
-        ["Gegner", round.incoming, round.received, round.dealt],
+      for (const [title, odds, hit] of [
+        ["Dein Angriff", round.outgoing, round.dealt],
+        ["Gegner", round.incoming, round.received],
       ]) {
         const detail = el(row, "details");
         el(detail, "summary", `${title} · Chancen und Würfe`);
         el(detail, "p", `MISS ${odds.miss} % · CRITICAL ${odds.critical} % · Angriffswurf ${hit.attackRoll ?? "–"}`);
-        el(detail, "p", `Abwehrfehler ${odds.fail} % · Parade ${odds.parry} % · Abwehrwurf ${defense.defenseRoll ?? "–"}`);
         for (const [kind, influences] of Object.entries(odds.influences)) {
-          if (influences.length) el(detail, "p", `${{ miss: "MISS", critical: "CRITICAL", parry: "Parade", attack: "Angriff", block: "Abwehrstärke" }[kind]} · ${influences.map(([value, name]) => `${name} ${value > 0 ? "+" : ""}${value}`).join(", ")}`);
+          if (influences.length) el(detail, "p", `${{ miss: "MISS", critical: "CRITICAL", attack: "Angriff", block: "Abwehr" }[kind]} · ${influences.map(([value, name]) => `${name} ${value > 0 ? "+" : ""}${value}`).join(", ")}`);
         }
       }
     }
@@ -1591,42 +1078,63 @@ function finished(run) {
   button(panel, "Gleichen Seed wiederholen", () => start(run.seed));
 }
 
-const screens = { setup, round: roundScreen, route: routeScreen, pause: pauseScreen, result: resultScreen };
+function cardRoundScreen(step) {
+  window.scrollTo(0, 0);
+  const frame = el(panel, "iframe", "", "office-card-frame");
+  frame.title = "Kartenkampf gegen " + FIGURES[step.enemy.id].name;
+  const run = game;
+  frame.addEventListener("load", () => {
+    if (game !== run || !frame.isConnected) return;
+    const cards = frame.contentWindow.wichtelKartenkampf;
+    if (!cards) {
+      frame.replaceWith(el(panel, "p", "Der Kartenkampf konnte nicht geladen werden.", "office-event"));
+      return;
+    }
+    cards.start({
+      round: step,
+      room: paths[step.room],
+      figures: { player: FIGURES[step.player.id], enemy: FIGURES[step.enemy.id] },
+      itemName: id => ITEMS[id].name,
+      random: randomSource((step.seed ^ Math.imul(step.position, 0x9e3779b9)) >>> 0),
+      prepare: command => officeCardPreview(screen.value, command),
+      complete: command => {
+        if (game !== run || !frame.isConnected) return null;
+        screen = game.next(command);
+        if (screen.value?.type === "card-round") return screen.value;
+        showScreen();
+        return null;
+      },
+    });
+  }, { once: true });
+  frame.src = "./kartenkampf.html?bueroweg=1";
+  const resize = new ResizeObserver(() => {
+    if (!frame.isConnected) return resize.disconnect();
+    frame.style.setProperty("--office-card-top", (frame.getBoundingClientRect().top + scrollY) + "px");
+  });
+  resize.observe(document.querySelector("main > header"));
+  resize.observe(frame);
+}
+
+const screens = { setup, "card-round": cardRoundScreen, route: routeScreen, pause: pauseScreen, result: resultScreen };
+
+function showScreen() {
+  panel.classList.toggle("office-card-mode", screen.value?.type === "card-round");
+  panel.textContent = "";
+  (screen.done ? finished : screens[screen.value.type])(screen.value);
+}
 
 function advance(action) {
   clearTimers();
   leaveSetup?.();
   leaveSetup = undefined;
   stopPreviewVoice();
-  const previousScreen = screen;
   screen = game.next(action);
-  if (previousScreen?.value?.type === "round" && screen.value?.type === "result") {
-    const resultScreenState = screen;
-    const last = screen.value.result.rounds.at(-1);
-    const prior = previousScreen.value;
-    const resolution = { ...prior, resolving: true, previous: last,
-      player: { ...prior.player, hp: last.playerHP, focus: last.focus },
-      enemy: { ...prior.enemy, hp: last.enemyHP } };
-    screen = { done: false, value: resolution };
-    panel.textContent = "";
-    roundScreen(resolution);
-    const continueToResult = () => {
-      clearTimers();
-      screen = resultScreenState;
-      panel.textContent = "";
-      resultScreen(screen.value);
-    };
-    button(panel, "Weiter zum Ergebnis", continueToResult);
-    later(6000, continueToResult);
-    return;
-  }
-  panel.textContent = "";
-  (screen.done ? finished : screens[screen.value.type])(screen.value);
+  showScreen();
 }
 
 const randomSeed = () => Math.floor(Math.random() * 0x100000000);
 function start(seed) {
-  game = playOffice(seed);
+  game = playOffice(seed, { combat: "cards" });
   log = [];
   logButton.hidden = true;
   seedInput.value = seed;

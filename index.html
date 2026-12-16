@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wichtel-Roguelike · Büro in der Europaallee</title>
   <link rel="stylesheet" href="./kampflayout.css">
-  <link rel="stylesheet" href="./bueroweg.css?v=89">
+  <link rel="stylesheet" href="./bueroweg.css?v=98">
 </head>
 <body>
   <main>
@@ -144,16 +144,64 @@ function figurenstimmeDatei(id) {
     return [...rooms, opponent, "micha", "finale"];
   }
 
-  // prototyp/spielwerte.mjs?v=8
+  // prototyp/angi-talente.mjs?v=2
+  var ANGI_TALENTS = [
+    {
+      id: "control",
+      name: "Kontrolle",
+      ability: "Gegenreaktion",
+      story: "Angi ist so selten im B\xFCro, dass ihr Platz fast als frei gilt. Kaum dreht jemand ihre Karte, ist sie schon wieder am Zug.",
+      description: "Dreht nach den MPs eine eigene, vom Gegner gedrehte Karte zur\xFCck.",
+      levels: [
+        { guard: 1, critical: -2 },
+        { guard: 2, critical: -4 },
+        { guard: 3, critical: -6, chance: 25 },
+        { guard: 4, critical: -8, chance: 35 }
+      ]
+    },
+    {
+      id: "pressure",
+      name: "Druck",
+      ability: "Tastatur-Kombo",
+      story: "Die Tastatur aus dem Homeoffice hat Angi dabei. Zwei Eingaben sp\xE4ter sucht der Gegner immer noch die Strg-Taste.",
+      description: "Zwei aufeinanderfolgende Trefferkarten ohne Multiplikator erh\xF6hen einmal pro Angriff die Summe.",
+      levels: [
+        { attack: 1, guard: -1 },
+        { attack: 2, guard: -1 },
+        { attack: 2, guard: -2, bonus: 1 },
+        { attack: 3, guard: -3, bonus: 2 }
+      ]
+    },
+    {
+      id: "timing",
+      name: "Timing",
+      ability: "Perfektes Timing",
+      story: "Beim Modellieren f\xE4llt Angi jeder Ruckler auf. Im Kampf reicht ihr der eine Frame, in dem der Gegner aufs Renderfenster schaut.",
+      description: "Eine positive Angriffskarte rechts darf einen Fehlschlag einmal neu w\xFCrfeln.",
+      levels: [
+        { critical: 5, miss: 3 },
+        { critical: 9, miss: 6 },
+        { critical: 13, miss: 9, chance: 50 },
+        { critical: 17, miss: 12, chance: 100 }
+      ]
+    }
+  ];
+
+  // prototyp/figuren-basiswerte.js
+  (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte = Object.freeze({
+    angi: Object.freeze({ hp: 39, attack: 6, guard: 5, fail: 6, parry: 34, miss: 4, critical: 17 }),
+    robin: Object.freeze({ hp: 47, attack: 7, guard: 6, fail: 8, parry: 25, miss: 9, critical: 12 })
+  });
+
+  // prototyp/spielwerte.mjs?v=13
+  var { angi, robin } = (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte;
   var GROUPS = { it: "IT & Hardware", project: "Projektleitung & Orga", art: "Artists" };
   var STAT_BADGES = {
-    hp: { code: "ARB", label: "Arbeitswille", color: "#b1d992" },
-    attack: { code: "DUR", label: "Durchsetzungsf\xE4higkeit", color: "#efa397" },
-    guard: { code: "NER", label: "Nervenkost\xFCm", color: "#91c8fa" },
-    reliability: { code: "ZUV", label: "Zuverl\xE4ssigkeit", color: "#d3d5ca" },
-    parry: { code: "AUF", label: "Aufmerksamkeit", color: "#d6b1ee" },
-    accuracy: { code: "PER", label: "Perfektionismus", color: "#87d8c6" },
-    critical: { code: "VOL", label: "Volltreffer", color: "#f7bc77" }
+    hp: { label: "LP", color: "#b1d992" },
+    attack: { label: "Angriff", color: "#efa397" },
+    guard: { label: "Abwehr", color: "#91c8fa" },
+    miss: { label: "MISS-Chance", color: "#87d8c6" },
+    critical: { label: "CRITICAL-Chance", color: "#f7bc77" }
   };
   var SPECIAL_ATTACK_OPENINGS = {
     "Kindergebr\xFCll": "Bei dem Geschrei kann doch niemand arbeiten",
@@ -253,6 +301,7 @@ function figurenstimmeDatei(id) {
   function figure(name, group, portrait2, hp, attack, guard, fail, parry, miss, critical, note, specials, coffee = true) {
     return { name, group, portrait: portrait2, hp, attack, guard, fail, parry, miss, critical, note, specials, coffee };
   }
+  var statValues = ({ hp, attack, guard, fail, parry, miss, critical }) => [hp, attack, guard, fail, parry, miss, critical];
   function placeholder(name, group, portrait2, style, note, labels2, coffee = true) {
     const stats = {
       power: [43, 7, 5, 12, 19, 13, 14],
@@ -286,7 +335,7 @@ function figurenstimmeDatei(id) {
       special("Powernap", 3, { heal: 9, guard: 7 }),
       special("Abheben", 4, { damage: 14, miss: 25 })
     ]),
-    angi: figure("Angi", "art", "angela-schiemann", 39, 6, 5, 6, 34, 4, 17, "Angi bringt ihre Gaming-Reflexe mit ins B\xFCro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
+    angi: figure("Angi", "art", "angela-schiemann", ...statValues(angi), "Angi bringt ihre Gaming-Reflexe mit ins B\xFCro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
       special("Blitzreaktion", 2, { damage: 7, guard: 6 }),
       special("Tastatur-Kombo", 3, { damage: 12, critical: 20 }),
       special("Perfektes Timing", 4, { damage: 11, miss: 50 })
@@ -326,7 +375,7 @@ function figurenstimmeDatei(id) {
     michaelM: placeholder("Michael Mack", "project", "michael-mack", "support", "Eine kurze Freigabe kann bei Michael viel in Bewegung setzen. Im Kampf ist er mit solider Abwehr und Heilung auf l\xE4ngere Begegnungen eingestellt. Projekt freigegeben verbindet einen Angriff mit Heilung, wenn die bisherigen Runden schon Kraft gekostet haben.", ["Kurze Freigabe", "Neue Priorit\xE4t", "Projekt freigegeben"]),
     elke: placeholder("Elke", "project", null, "guard", "Elke schafft auch dann Ordnung, wenn gerade viel los ist. Im Spiel h\xE4lt sie einiges aus und kann sich auf ihre Abwehr verlassen. Freie Bahn gibt ihr ein Zeitfenster, in dem sie angreifen und den Gegenschlag abfedern kann.", ["Platz da", "Freie Bahn", "Alles sauber"], false),
     christian: placeholder("Christian", "art", "christian-roder", "support", "Christian erscheint als Andenken und modelliert etwas f\xFCr dich.", ["Skizze", "Low-Poly-Modell", "Kleines Andenken"]),
-    robin: figure("Robin", "project", null, 47, 7, 6, 8, 25, 9, 12, "Robin setzt seine Kampfsporterfahrung ein.", [
+    robin: figure("Robin", "project", null, ...statValues(robin), "Robin setzt seine Kampfsporterfahrung ein.", [
       special("Knockout-Konter", 2, { damage: 7, guard: 4 }),
       special("Lindt-Erpressungsnachricht", 3, { damage: 12 }),
       special("Letzter Konter", 4, { damage: 12, guard: 6 })
@@ -434,6 +483,19 @@ function figurenstimmeDatei(id) {
     tester: { name: "Fauls Testger\xE4t", kind: "active", description: "Gegnerischer MISS +32, eigener MISS +12 Prozentpunkte.", effect: { enemyMiss: 32, miss: 12 } },
     thermostat: { name: "Wagners Thermostat", kind: "active", description: "+2 Schutz f\xFCr diese Runde, danach \u22121 Abwehrst\xE4rke.", effect: { guard: 2, later: { block: -1 } } }
   };
+  var cardItemChanges = {
+    energy: { effect: { attack: 2, later: { block: -1 } }, description: "+2 Angriff in dieser Phase. In der n\xE4chsten Phase \u22121 Grundabwehr." },
+    monster: { effect: { attack: 3, later: { block: -1 } }, description: "+3 Angriff in dieser Phase. In der n\xE4chsten Phase \u22121 Grundabwehr." },
+    goennrgy: { effect: { attack: 2, heal: 4, miss: 8 }, description: "+2 Angriff, bis zu +4 LP und +8 Prozentpunkte MISS-Chance in dieser Phase." },
+    kekse: { effect: { heal: 7 }, description: "Bis zu +7 LP." },
+    handy: { effect: { attack: 1, later: { block: -1 } }, description: "+1 Angriff in dieser Phase. In der n\xE4chsten Phase \u22121 Grundabwehr." },
+    stift: { passive: { miss: -4, block: -1 }, description: "\u22124 Prozentpunkte MISS-Chance und \u22121 Grundabwehr." },
+    admin: { effect: { attack: 2, later: { block: -1 } }, description: "+2 Angriff in dieser Phase. In der n\xE4chsten Phase \u22121 Grundabwehr." }
+  };
+  var CARD_ITEMS = Object.fromEntries(Object.entries(ITEMS).map(([id, item]) => [
+    id,
+    cardItemChanges[id] ? { ...item, ...cardItemChanges[id], startDescription: void 0 } : item
+  ]));
   var CONSUMABLES = Object.keys(ITEMS).filter((id) => !ITEMS[id].kind);
   var START_ITEMS = [
     "monster",
@@ -457,7 +519,59 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=14
+  // prototyp/spielertalente.mjs
+  var abilityOrder = {
+    katha: [1, 2, 0],
+    wuerger: [1, 2, 0],
+    viktorib: [1, 2, 0]
+  };
+  var playerTrees = new Map(PLAYABLE.map((character) => {
+    var _a;
+    if (character === "angi") return [character, { branches: ANGI_TALENTS, provisional: false }];
+    const { specials } = FIGURES[character];
+    const order = (_a = abilityOrder[character]) != null ? _a : [1, 0, 2];
+    const branches = ANGI_TALENTS.map((branch, index) => {
+      var _a2, _b;
+      const ability = (_b = (_a2 = specials[order[index]]) == null ? void 0 : _a2.name) != null ? _b : branch.ability;
+      const opening = SPECIAL_ATTACK_OPENINGS[ability];
+      return { ...branch, ability, story: opening ? opening + "." : "Ein erster Entwurf f\xFCr " + FIGURES[character].name + "." };
+    });
+    return [character, { branches, provisional: true }];
+  }));
+  var playerSkilltree = (character) => playerTrees.get(character);
+  function updateTalents(character, tree, changes) {
+    var _a;
+    if (!(changes == null ? void 0 : changes.levels)) return tree;
+    const levels = {};
+    let spent = 0;
+    for (const { id, levels: stages } of playerSkilltree(character).branches) {
+      const level = (_a = changes.levels[id]) != null ? _a : 0;
+      if (!Number.isInteger(level) || level < 0 || level > stages.length) return tree;
+      levels[id] = level;
+      spent += level;
+    }
+    if (spent > tree.points) return tree;
+    const equipped = levels[changes.equipped] >= 3 ? changes.equipped : null;
+    return { points: tree.points, levels, equipped };
+  }
+  function talentEffects(character, tree) {
+    var _a, _b;
+    const stats = { attack: 0, guard: 0, critical: 0, miss: 0 };
+    let ability;
+    if (!tree) return { stats, ability };
+    for (const branch of playerSkilltree(character).branches) {
+      const level = (_a = tree.levels[branch.id]) != null ? _a : 0;
+      const effects = branch.levels[level - 1];
+      if (!effects) continue;
+      for (const stat of Object.keys(stats)) stats[stat] += (_b = effects[stat]) != null ? _b : 0;
+      if (level >= 3 && tree.equipped === branch.id) {
+        ability = { id: branch.id, name: branch.ability, chance: effects.chance, bonus: effects.bonus };
+      }
+    }
+    return { stats, ability };
+  }
+
+  // prototyp/bueroweg.mjs?v=20
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -496,23 +610,24 @@ function figurenstimmeDatei(id) {
     if (action.type !== "attack") return 0;
     return Math.max(1, traits.attack + ((_b = modifiers.attack) != null ? _b : 0) + Number(action.boost));
   }
-  function chanceSheet(actor, opponent, action, opposingAction, own, other, climate, opening, ownItem = {}, otherItem = {}) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
+  function chanceSheet(actor, opponent, action, opposingAction, own, other, climate, opening, ownItem, otherItem, items) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
     const traits = FIGURES[actor.id];
     const opponentTraits = FIGURES[opponent.id];
-    const passive = (_b = (_a = ITEMS[actor.gear]) == null ? void 0 : _a.passive) != null ? _b : {};
-    const gear = (_d = (_c = ITEMS[actor.gear]) == null ? void 0 : _c.passive) != null ? _d : {};
-    const passiveFactors = (key) => [[gear[key], "Ausr\xFCstung"]];
+    const passive = (_b = (_a = items[actor.gear]) == null ? void 0 : _a.passive) != null ? _b : {};
+    const { stats: talents } = talentEffects(actor.id, actor.talents);
+    const passiveFactors = (key) => [[passive[key], "Ausr\xFCstung"]];
     const activeFactors = (effect, item, key, label) => {
       var _a2, _b2;
       return [[((_a2 = effect[key]) != null ? _a2 : 0) - ((_b2 = item[key]) != null ? _b2 : 0), label], [item[key], "Gew\xE4hlter Gegenstand"]];
     };
     const attackMiss = [
       [traits.miss, "Grundwert"],
+      [talents.miss, "Talente"],
       ...passiveFactors("miss"),
       ...activeFactors(own, ownItem, "miss", "Aktiver Effekt"),
       ...activeFactors(other, otherItem, "enemyMiss", "Gegnerischer Effekt"),
-      [(_e = opposingAction.special) == null ? void 0 : _e.miss, "Gegnerische Spezialattacke"],
+      [(_c = opposingAction.special) == null ? void 0 : _c.miss, "Gegnerische Spezialattacke"],
       [opponent.cartons * CARTON_COVER.missPerCarton, "Kartondeckung"],
       [opening == null ? void 0 : opening.miss, "Auftakt"],
       [climate === "K\xE4lte" ? 6 : 0, "K\xE4lte"],
@@ -520,51 +635,50 @@ function figurenstimmeDatei(id) {
     ];
     const criticalFactors = [
       [traits.critical, "Grundwert"],
+      [talents.critical, "Talente"],
       ...passiveFactors("critical"),
-      [(_f = action.special) == null ? void 0 : _f.critical, "Spezialattacke"],
+      [(_d = action.special) == null ? void 0 : _d.critical, "Spezialattacke"],
       [traits.group === "art" && opponentTraits.group === "it" ? 8 : 0, "Artists-Vorteil"]
     ];
-    const parryFactors = [
+    const parryFactors = items === ITEMS ? [
       [traits.parry, "Grundwert"],
       ...passiveFactors("parry"),
       ...activeFactors(own, ownItem, "parry", "Aktiver Effekt"),
       [traits.group === "project" && opponentTraits.group === "art" ? 8 : 0, "Projektleitungs-Vorteil"]
-    ];
+    ] : [];
     const total = (factors) => factors.reduce((sum, [value]) => sum + (value != null ? value : 0), 0);
     const fail = traits.fail;
     const parry = limit(total(parryFactors), 0, 100 - fail);
     const miss = limit(total(attackMiss), 0, 95);
     const critical = limit(total(criticalFactors), 0, 100 - miss);
-    const block = Math.max(0, traits.guard + ((_g = passive.block) != null ? _g : 0) + ((_h = own.block) != null ? _h : 0) - Number(climate === "Hitze") + Number(action.type === "guard" && action.boost));
+    const block = Math.max(0, traits.guard + talents.guard + ((_e = passive.block) != null ? _e : 0) + ((_f = own.block) != null ? _f : 0) - Number(climate === "Hitze") + Number(action.type === "guard" && action.boost));
     const damage = actionPower(action, traits, {
-      attack: ((_i = own.attack) != null ? _i : 0) + ((_j = passive.attack) != null ? _j : 0) - ((_k = actor.attackPenalty) != null ? _k : 0)
+      attack: talents.attack + ((_g = own.attack) != null ? _g : 0) + ((_h = passive.attack) != null ? _h : 0) - ((_i = actor.attackPenalty) != null ? _i : 0)
     });
     const cartonProtection = actor.cartons === CARTON_COVER.max ? CARTON_COVER.fullProtection : 0;
     return {
       miss,
       critical,
       hit: 100 - miss - critical,
-      fail,
-      parry,
-      guard: 100 - fail - parry,
       block,
+      ...items === ITEMS ? { fail, parry, guard: 100 - fail - parry } : {},
       damage,
       cartonProtection,
       influences: {
         miss: attackMiss.filter(([value]) => value),
         critical: criticalFactors.filter(([value]) => value),
         parry: parryFactors.filter(([value]) => value),
-        attack: [[traits.attack, "Grundwert"], ...passiveFactors("attack"), ...activeFactors(own, ownItem, "attack", "Aktiver Effekt"), [-((_l = actor.attackPenalty) != null ? _l : 0), "Angriffsmalus"], [Number(action.boost), "Fokus"]].filter(([value]) => value),
-        block: [[traits.guard, "Grundwert"], ...passiveFactors("block"), ...activeFactors(own, ownItem, "block", "Aktiver Effekt"), [climate === "Hitze" ? -1 : 0, "Hitze"], [Number(action.type === "guard" && action.boost), "Fokus"]].filter(([value]) => value)
+        attack: [[traits.attack, "Grundwert"], [talents.attack, "Talente"], ...passiveFactors("attack"), ...activeFactors(own, ownItem, "attack", "Aktiver Effekt"), [-((_j = actor.attackPenalty) != null ? _j : 0), "Angriffsmalus"], [Number(action.boost), "Fokus"]].filter(([value]) => value),
+        block: [[traits.guard, "Grundwert"], [talents.guard, "Talente"], ...passiveFactors("block"), ...activeFactors(own, ownItem, "block", "Aktiver Effekt"), [climate === "Hitze" ? -1 : 0, "Hitze"], [Number(action.type === "guard" && action.boost), "Fokus"]].filter(([value]) => value)
       }
     };
   }
-  function effectivePlayer(player, selection) {
+  function effectivePlayer(player, selection, items) {
     var _a, _b, _c, _d;
-    const effect = (_b = (_a = ITEMS[selection == null ? void 0 : selection.id]) == null ? void 0 : _a.effect) != null ? _b : {};
+    const effect = (_b = (_a = items[selection == null ? void 0 : selection.id]) == null ? void 0 : _a.effect) != null ? _b : {};
     return {
       ...player,
-      focus: limit(player.focus + ((_c = effect.focus) != null ? _c : 0), 0, MAX_FOCUS),
+      ...items === ITEMS ? { focus: limit(player.focus + ((_c = effect.focus) != null ? _c : 0), 0, MAX_FOCUS) } : {},
       cartons: player.cartons + ((_d = effect.carton) != null ? _d : 0)
     };
   }
@@ -576,16 +690,18 @@ function figurenstimmeDatei(id) {
     }
     return merged;
   }
-  function roundPreview(step, command = {}) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  function roundPreview(step, command = {}, items = ITEMS) {
+    var _a, _b, _c, _d, _e;
     const selection = step.options.find((option) => option.index === command.item);
-    const player = effectivePlayer(step.player, selection);
-    const enemy = effectivePlayer(step.enemy, step.intent.item);
+    const player = effectivePlayer(step.player, selection, items);
+    const enemy = effectivePlayer(step.enemy, step.intent.item, items);
     const type = ["attack", "guard", "special"].includes(command.type) ? command.type : "attack";
-    const boost = type !== "special" && !!command.boost && player.focus >= 1;
+    const boost = items === ITEMS && type !== "special" && !!command.boost && player.focus >= 1;
     const action = { type, boost, special: type === "special" ? FIGURES[player.id].specials[player.special] : void 0 };
-    const own = mergeEffects(step.player.active, (_a = ITEMS[selection == null ? void 0 : selection.id]) == null ? void 0 : _a.effect);
-    const other = mergeEffects(step.enemy.active, (_c = ITEMS[(_b = step.intent.item) == null ? void 0 : _b.id]) == null ? void 0 : _c.effect);
+    const ownItem = (_b = (_a = items[selection == null ? void 0 : selection.id]) == null ? void 0 : _a.effect) != null ? _b : {};
+    const otherItem = (_e = (_d = items[(_c = step.intent.item) == null ? void 0 : _c.id]) == null ? void 0 : _d.effect) != null ? _e : {};
+    const own = mergeEffects(step.player.active, ownItem);
+    const other = mergeEffects(step.enemy.active, otherItem);
     const enemyAction = step.intent.action;
     return {
       action,
@@ -596,9 +712,70 @@ function figurenstimmeDatei(id) {
       own,
       other,
       allowed: type !== "special" || player.focus >= action.special.cost,
-      outgoing: chanceSheet(player, enemy, action, enemyAction, own, other, step.climate, step.opening, (_d = ITEMS[selection == null ? void 0 : selection.id]) == null ? void 0 : _d.effect, (_f = ITEMS[(_e = step.intent.item) == null ? void 0 : _e.id]) == null ? void 0 : _f.effect),
-      incoming: chanceSheet(enemy, player, enemyAction, action, other, own, step.climate, void 0, (_h = ITEMS[(_g = step.intent.item) == null ? void 0 : _g.id]) == null ? void 0 : _h.effect, (_i = ITEMS[selection == null ? void 0 : selection.id]) == null ? void 0 : _i.effect)
+      outgoing: chanceSheet(player, enemy, action, enemyAction, own, other, step.climate, step.opening, ownItem, otherItem, items),
+      incoming: chanceSheet(enemy, player, enemyAction, action, other, own, step.climate, void 0, otherItem, ownItem, items)
     };
+  }
+  function officeCardPreview(step, command = {}) {
+    var _a;
+    const attack = command.phase === "attack";
+    const fits = (move, attacking) => attacking || !move.damage || move.guard || move.heal || move.miss || move.lock;
+    const enemySpecial = step.intent.action.special;
+    const enemyAction = enemySpecial && fits(enemySpecial, !attack) ? step.intent.action : { type: attack ? "guard" : "attack", boost: false };
+    const selection = itemOptions(step.player, (_a = enemyAction.special) == null ? void 0 : _a.lock);
+    const cardStep = { ...step, options: selection, intent: { ...step.intent, action: enemyAction } };
+    const plan = roundPreview(cardStep, { item: command.item, type: attack ? "attack" : "guard" }, CARD_ITEMS);
+    const profile = (sheet, action, effects) => {
+      var _a2, _b, _c;
+      return {
+        attack: sheet.damage,
+        guard: sheet.block,
+        miss: sheet.miss,
+        critical: sheet.critical,
+        protection: sheet.cartonProtection + ((_b = (_a2 = action.special) == null ? void 0 : _a2.guard) != null ? _b : 0) + ((_c = effects.guard) != null ? _c : 0)
+      };
+    };
+    const hpAfter = (actor, chosenItem, action) => {
+      var _a2, _b, _c, _d, _e;
+      return Math.min(actor.maxHP, actor.hp + ((_c = (_b = (_a2 = CARD_ITEMS[chosenItem == null ? void 0 : chosenItem.id]) == null ? void 0 : _a2.effect) == null ? void 0 : _b.heal) != null ? _c : 0) + ((_e = (_d = action.special) == null ? void 0 : _d.heal) != null ? _e : 0));
+    };
+    return {
+      plan,
+      options: selection,
+      talent: talentEffects(step.player.id, step.player.talents).ability,
+      player: profile(plan.outgoing, plan.action, plan.own),
+      robin: profile(plan.incoming, plan.enemyAction, plan.other),
+      playerHP: hpAfter(step.player, plan.selection, plan.action),
+      enemyHP: hpAfter(step.enemy, step.intent.item, plan.enemyAction)
+    };
+  }
+  function cardStrikes(player, enemy, command, plan) {
+    var _a, _b, _c, _d;
+    const attack = command.phase === "attack";
+    const attacker = attack ? player : enemy;
+    const defender = attack ? enemy : player;
+    const action = attack ? plan.action : plan.enemyAction;
+    const result = (_a = command.cards) != null ? _a : {};
+    const damage = Number.isFinite(result.damage) ? limit(result.damage, 0, defender.hp) : 0;
+    const strike2 = {
+      attacker: attacker.id,
+      defender: defender.id,
+      attackRoll: (_b = result.attackRoll) != null ? _b : null,
+      miss: !!result.miss && !damage,
+      critical: !!result.critical,
+      damage,
+      recoil: result.attack > 0 ? (_d = (_c = action.special) == null ? void 0 : _c.recoil) != null ? _d : 0 : 0
+    };
+    const idle = {
+      attacker: defender.id,
+      defender: attacker.id,
+      attackRoll: null,
+      miss: false,
+      critical: false,
+      damage: 0,
+      recoil: 0
+    };
+    return attack ? [strike2, idle] : [idle, strike2];
   }
   function applyHeal(actor, amount) {
     actor.hp = Math.min(actor.maxHP, actor.hp + (amount != null ? amount : 0));
@@ -612,15 +789,16 @@ function figurenstimmeDatei(id) {
     actor.next = { ...actor.next, ...effect.later };
     notes.push(`${FIGURES[actor.id].name} nutzt ${ITEMS[selection.id].name}.`);
   }
-  function intentFor(enemy, round, random) {
+  function intentFor(enemy, round, random, useCards) {
     var _a, _b, _c, _d;
     const boss = BOSSES[enemy.id];
     const specials = FIGURES[enemy.id].specials;
     const item = boss && round >= 2 && !enemy.gearUsed ? { id: enemy.gear, index: "gear" } : void 0;
     const index = (_a = boss == null ? void 0 : boss.schedule[round]) != null ? _a : 0;
     const special2 = specials[index];
-    const focus = limit(enemy.focus + ((_d = (_c = (_b = ITEMS[item == null ? void 0 : item.id]) == null ? void 0 : _b.effect) == null ? void 0 : _c.focus) != null ? _d : 0), 0, MAX_FOCUS);
-    if (((boss == null ? void 0 : boss.schedule[round]) !== void 0 || round % 3 === 0) && focus >= special2.cost) {
+    const scheduled = (boss == null ? void 0 : boss.schedule[round]) !== void 0;
+    const useSpecial = useCards ? scheduled : (scheduled || round % 3 === 0) && limit(enemy.focus + ((_d = (_c = (_b = ITEMS[item == null ? void 0 : item.id]) == null ? void 0 : _b.effect) == null ? void 0 : _c.focus) != null ? _d : 0), 0, MAX_FOCUS) >= special2.cost;
+    if (useSpecial) {
       return { action: { type: "special", special: special2, boost: false }, item };
     }
     return { action: { type: round % 4 === 0 || random() < 0.12 ? "guard" : "attack", boost: false }, item };
@@ -661,8 +839,8 @@ function figurenstimmeDatei(id) {
     }
     actor.pending = actor.pending.filter((entry) => entry.round > round);
   }
-  function randomCombatEvent(player, enemy, random) {
-    var _a, _b, _c, _d;
+  function randomCombatEvent(player, enemy, random, useCards) {
+    var _a, _b, _c, _d, _e, _f;
     switch (roll(random) % 4) {
       case 0:
         player.active.miss = ((_a = player.active.miss) != null ? _a : 0) + 10;
@@ -677,34 +855,41 @@ function figurenstimmeDatei(id) {
         enemy.active.miss = ((_d = enemy.active.miss) != null ? _d : 0) + 18;
         return "Elke saugt im B\xFCro \xB7 Der Gegner wird abgelenkt.";
       default:
+        if (useCards) {
+          player.active.attack = ((_e = player.active.attack) != null ? _e : 0) + 1;
+          player.active.block = ((_f = player.active.block) != null ? _f : 0) + 1;
+          return "Kurze Freigabe von Michael Mack \xB7 +1 Angriff und Abwehr in dieser Phase.";
+        }
         player.focus = Math.min(MAX_FOCUS, player.focus + 1);
         return "Kurze Freigabe von Michael Mack \xB7 +1 Fokus.";
     }
   }
-  function* fight(state, encounter, context, random) {
+  function* fight(state, encounter, context, random, useCards) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
     const { stage, id, room, climate } = encounter;
     const boss = BOSSES[id];
-    const enemyHP = boss ? id === "finale" ? 32 : 21 + stage : 13 + stage * 2;
+    const enemyHP = useCards ? FIGURES[id].hp : boss ? id === "finale" ? 32 : 21 + stage : 13 + stage * 2;
     const enemy = {
       id,
       hp: enemyHP,
       maxHP: enemyHP,
-      focus: boss ? MAX_FOCUS : 0,
       gear: boss == null ? void 0 : boss.equipment,
       inventory: [],
       pending: [],
       special: 0,
       attackPenalty: 1
     };
+    if (!useCards) enemy.focus = boss ? MAX_FOCUS : 0;
     const player = state;
     const startCartons = () => pick2([0, 0, 1, 1, 2], random);
     for (const actor of [player, enemy]) {
       Object.assign(actor, { cartons: startCartons(), gearUsed: false, next: {}, active: {}, pending: [] });
     }
-    player.focus = limit(player.openingFocus, 0, MAX_FOCUS);
+    if (!useCards) {
+      player.focus = limit(player.openingFocus, 0, MAX_FOCUS);
+      player.openingFocus = 0;
+    }
     const opening = player.opening;
-    player.openingFocus = 0;
     player.opening = {};
     const targetRounds = boss ? 6 : 4;
     const eventRound = random() < 0.38 ? pick2([2, 3, 4], random) : 0;
@@ -715,11 +900,11 @@ function figurenstimmeDatei(id) {
       const notes = [];
       activatePending(player, round, notes);
       activatePending(enemy, round, notes);
-      const combatEvent = round === eventRound ? randomCombatEvent(player, enemy, random) : void 0;
+      const combatEvent = round === eventRound ? randomCombatEvent(player, enemy, random, useCards) : void 0;
       if (combatEvent) notes.push(combatEvent);
-      const intent = intentFor(enemy, round, random);
+      const intent = intentFor(enemy, round, random, useCards);
       const snapshot = {
-        type: "round",
+        type: useCards ? "card-round" : "round",
         ...context,
         ...encounter,
         position: stage + 1,
@@ -736,22 +921,30 @@ function figurenstimmeDatei(id) {
         time: clock(stage)
       };
       let command = (_b = yield snapshot) != null ? _b : {};
-      let plan = roundPreview(snapshot, command);
+      const preview = (command2) => useCards ? officeCardPreview(snapshot, command2).plan : roundPreview(snapshot, command2);
+      let plan = preview(command);
       while (!plan.allowed) {
         command = (_c = yield { ...snapshot, error: "F\xFCr diese Spezialattacke fehlt Fokus." }) != null ? _c : {};
-        plan = roundPreview(snapshot, command);
+        plan = preview(command);
       }
       const { action, enemyAction, outgoing, incoming, selection, own, other } = plan;
       player.cartons = plan.player.cartons;
-      player.focus = plan.player.focus - ((_e = (_d = action.special) == null ? void 0 : _d.cost) != null ? _e : Number(action.boost));
-      enemy.focus = plan.enemy.focus - ((_g = (_f = enemyAction.special) == null ? void 0 : _f.cost) != null ? _g : 0);
+      if (!useCards) {
+        player.focus = plan.player.focus - ((_e = (_d = action.special) == null ? void 0 : _d.cost) != null ? _e : Number(action.boost));
+        enemy.focus = plan.enemy.focus - ((_g = (_f = enemyAction.special) == null ? void 0 : _f.cost) != null ? _g : 0);
+      }
       useItem(player, selection, own, round, notes);
       useItem(enemy, intent.item, other, round, notes);
       applyHeal(player, (_h = action.special) == null ? void 0 : _h.heal);
       applyHeal(enemy, (_i = enemyAction.special) == null ? void 0 : _i.heal);
-      const dealt = strike(player, enemy, action, enemyAction, outgoing, incoming, other, random);
+      let dealt;
       let received;
-      if (dealt.damage >= enemy.hp) {
+      if (useCards) {
+        [dealt, received] = cardStrikes(player, enemy, command, plan);
+      } else {
+        dealt = strike(player, enemy, action, enemyAction, outgoing, incoming, other, random);
+      }
+      if (!useCards && dealt.damage >= enemy.hp) {
         if (incoming.damage) {
           roll(random);
           if (action.type === "guard") roll(random);
@@ -770,14 +963,16 @@ function figurenstimmeDatei(id) {
           recoil: 0,
           skipped: "besiegt"
         };
-      } else {
+      } else if (!useCards) {
         received = strike(enemy, player, enemyAction, action, incoming, outgoing, own, random);
       }
       damageTaken += received.damage + dealt.recoil;
       player.hp = Math.max(0, player.hp - received.damage - dealt.recoil);
       enemy.hp = Math.max(0, enemy.hp - dealt.damage - received.recoil);
-      player.focus = Math.min(MAX_FOCUS, player.focus + received.focus);
-      enemy.focus = Math.min(MAX_FOCUS, enemy.focus + dealt.focus);
+      if (!useCards) {
+        player.focus = Math.min(MAX_FOCUS, player.focus + received.focus);
+        enemy.focus = Math.min(MAX_FOCUS, enemy.focus + dealt.focus);
+      }
       rounds.push({
         round,
         action: (_k = (_j = action.special) == null ? void 0 : _j.name) != null ? _k : action.type,
@@ -792,7 +987,7 @@ function figurenstimmeDatei(id) {
         boost: action.boost,
         playerHP: player.hp,
         enemyHP: enemy.hp,
-        focus: player.focus
+        ...useCards ? {} : { focus: player.focus }
       });
     }
     return {
@@ -805,13 +1000,27 @@ function figurenstimmeDatei(id) {
       ...encounter
     };
   }
-  function shopOffers(state, stage, random) {
+  function shopOffers(state, stage, random, useCards) {
     if (stage < 3) {
       return [
         { station: "Trudie", item: "kekse", price: 8 },
         { station: "Trudie", item: pick2(["linzer", "snack"], random), price: 12 },
         { station: "Getr\xE4nkeschrank", item: "wasser", price: 6 },
         { station: "Getr\xE4nkeschrank", item: "energy", price: 10 }
+      ];
+    }
+    if (useCards) {
+      const coffee = FIGURES[state.id].coffee;
+      const miss = coffee ? -6 : -4;
+      return [
+        {
+          station: "Kaffeemaschine",
+          name: coffee ? "Kaffee" : "Tee",
+          description: `${miss} Prozentpunkte MISS beim Auftakt`,
+          opening: { miss },
+          price: coffee ? 10 : 9
+        },
+        { station: "Kaffeemaschine", name: "Wasser", description: "+5 LP sofort", heal: 5, price: 7 }
       ];
     }
     return [
@@ -839,43 +1048,47 @@ function figurenstimmeDatei(id) {
     const other = pick2([...CONSUMABLES, "tfg", "tuer", "handy", "hantel", "stift"].filter((item) => item !== first), random);
     return [first, other];
   }
-  function betweenEvent(stage, random) {
-    if (stage === 1) return { ...pick2(MEALS, random), title: "Mittagessen" };
+  function betweenEvent(stage, random, useCards) {
+    if (stage === 1) {
+      const meal = pick2(MEALS, random);
+      if (useCards && meal.openingFocus) return { name: meal.name, title: "Mittagessen", description: "+6 LP.", heal: 6 };
+      return { ...meal, title: "Mittagessen" };
+    }
     if (random() >= 0.28) return void 0;
     return pick2([
       { title: "1857 Burger ist da", name: "Smashburger", description: "+8 LP.", heal: 8 },
-      { title: "Ein ruhiger Moment", name: "Christians Low-Poly-Modell", description: "Ein Modell als Andenken. +1 Startfokus.", openingFocus: 1 }
+      useCards ? { title: "Ein ruhiger Moment", name: "Christians Low-Poly-Modell", description: "\u22124 Prozentpunkte MISS beim Auftakt.", opening: { miss: -4 } } : { title: "Ein ruhiger Moment", name: "Christians Low-Poly-Modell", description: "Ein Modell als Andenken. +1 Startfokus.", openingFocus: 1 }
     ], random);
   }
   function applyOffer(state, offer) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c;
     applyHeal(state, offer.heal);
-    state.openingFocus += (_a = offer.openingFocus) != null ? _a : 0;
-    state.opening.miss = ((_b = state.opening.miss) != null ? _b : 0) + ((_d = (_c = offer.opening) == null ? void 0 : _c.miss) != null ? _d : 0);
+    if (offer.openingFocus) state.openingFocus += offer.openingFocus;
+    state.opening.miss = ((_a = state.opening.miss) != null ? _a : 0) + ((_c = (_b = offer.opening) == null ? void 0 : _b.miss) != null ? _c : 0);
   }
-  function* playOffice(seed2, { recovery = 8 } = {}) {
+  function* playOffice(seed2, { recovery = 8, combat = "classic" } = {}) {
     var _a, _b, _c, _d, _e;
     const random = randomSource(seed2);
     const season = pick2(["Sommer", "Winter"], random);
     const branch = pick2(["it", "hardware"], random);
     const context = { seed: seed2, season };
-    const choice = (_a = yield { type: "setup", figures: PLAYABLE, items: START_ITEMS, ...context, time: clock(0) }) != null ? _a : {};
+    const choice = (_a = yield { type: "setup", figures: PLAYABLE, items: START_ITEMS, combat, ...context, time: clock(0) }) != null ? _a : {};
     const id = PLAYABLE.includes(choice.character) ? choice.character : PLAYABLE[0];
     const item = START_ITEMS.includes(choice.item) || choice.item === "energy" ? choice.item : START_ITEMS[0];
     const special2 = [0, 1, 2].includes(choice.special) ? choice.special : 0;
+    const useCards = combat === "cards";
     const state = {
       id,
       hp: FIGURES[id].hp,
       maxHP: FIGURES[id].hp,
-      focus: 0,
-      special: special2,
       hours: 0,
       inventory: [],
       gear: item,
       gearIsSubscription: !ITEMS[item].kind,
-      openingFocus: 0,
       opening: {}
     };
+    if (!useCards) Object.assign(state, { focus: 0, special: special2, openingFocus: 0 });
+    if (useCards) state.talents = { points: 0, levels: {}, equipped: null };
     const route = officeRoute(seed2, id, branch);
     const encounters = route.map((opponent, stage) => {
       var _a2;
@@ -885,12 +1098,13 @@ function figurenstimmeDatei(id) {
     let complete = false;
     for (const encounter of encounters) {
       const { stage, id: opponent } = encounter;
-      const result = yield* fight(state, encounter, context, random);
+      const result = yield* fight(state, encounter, context, random, useCards);
       const total = result.rounds.length;
       const noDamage = result.damageTaken === 0;
       const fast = total <= result.targetRounds;
       const awards = [];
       if (result.won) {
+        if (state.talents) state.talents.points++;
         awards.push({ name: "Sieg", value: 10 });
         if (noDamage || fast) {
           const reasons = [noDamage && "Ohne Schaden", fast && `Innerhalb von ${result.targetRounds} Runden`];
@@ -913,6 +1127,7 @@ function figurenstimmeDatei(id) {
         player: copyState(state),
         time: clock(stage + Number(result.won))
       }) != null ? _b : {};
+      if (result.won && state.talents) state.talents = updateTalents(id, state.talents, reward.talents);
       result.awards = awards;
       result.loot = loot;
       result.taken = loot.includes(reward.item) && take(state, reward.item, reward.replace) ? reward.item : null;
@@ -933,10 +1148,10 @@ function figurenstimmeDatei(id) {
           ...context,
           time: clock(stage + 1)
         }) != null ? _c : {};
-        if ([0, 1, 2].includes(change.special)) state.special = change.special;
+        if (!useCards && [0, 1, 2].includes(change.special)) state.special = change.special;
       }
-      const event = betweenEvent(stage, random);
-      const offers = shopOffers(state, stage, random);
+      const event = betweenEvent(stage, random, useCards);
+      const offers = shopOffers(state, stage, random, useCards);
       const purchase = (_d = yield { type: "pause", next, event, offers, player: copyState(state), ...context, time: clock(stage + 1) }) != null ? _d : {};
       if (event && purchase.acceptEvent) applyOffer(state, event);
       const offer = offers[purchase.offer];
@@ -955,6 +1170,222 @@ function figurenstimmeDatei(id) {
       summary: { won: complete, remainingHP: state.hp, hours: state.hours, time: clock(fights.filter((entry) => entry.won).length) },
       fights
     };
+  }
+
+  // prototyp/bueroweg-dom.mjs
+  function el(parent, tag, content = "", className) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = content;
+    parent.append(node);
+    return node;
+  }
+  function button(parent, text, click, options = {}) {
+    const node = el(parent, "button", text, options.primary ? "office-primary" : "");
+    node.type = "button";
+    node.disabled = !!options.disabled;
+    if (options.pressed !== void 0) node.setAttribute("aria-pressed", options.pressed);
+    node.addEventListener("click", click);
+    return node;
+  }
+
+  // prototyp/bueroweg-stat-tags.mjs?v=2
+  function statTag(parent, { label, color }) {
+    const tag = el(parent, "span", label, "office-stat-tag");
+    tag.style.setProperty("--stat-bar", color);
+    return tag;
+  }
+  function statChange(parent, { stat, label, delta, state, hint, unit = "" }) {
+    const marker = el(parent, "span", "", "office-special-stat-marker");
+    if (stat) {
+      const badge = STAT_BADGES[stat];
+      statTag(marker, { ...badge, label: label != null ? label : badge.label });
+    } else el(marker, "span", label, "office-special-marker-label");
+    const value = state != null ? state : `${delta < 0 ? "\u2212" : "+"}${Math.abs(delta)}${unit}`;
+    const amount = el(marker, "strong", value, "office-special-marker-value");
+    const benefit = stat === "miss" ? -delta : delta;
+    if (benefit) amount.dataset.direction = benefit > 0 ? "positive" : "negative";
+    if (hint) amount.title = hint;
+    return marker;
+  }
+
+  // prototyp/bueroweg-skilltree.mjs?v=7
+  function talentLevelEffects({ attack, guard, critical, miss, chance, bonus }) {
+    return [
+      attack && { stat: "attack", delta: attack },
+      guard && { stat: "guard", delta: guard },
+      critical && { stat: "critical", delta: critical, unit: " %-Pkt." },
+      miss && { stat: "miss", delta: miss, unit: " %-Pkt." },
+      chance && { label: "Ausl\xF6sechance", delta: chance, state: chance + " %" },
+      bonus && { stat: "attack", label: "Kombo-Angriff", delta: bonus }
+    ].filter(Boolean);
+  }
+  function talentLevelPicker(card, header, branch) {
+    const row = el(header, "div", "", "office-skilltree-levels");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", branch.name + " \xB7 Stufe ansehen");
+    let selected = 1;
+    let unlocked = 0;
+    let touchPointer;
+    let dragged = false;
+    const buttons = branch.levels.map((_, index) => {
+      const level = button(row, "", (event) => {
+        if (!dragged || event.detail === 0) preview(index);
+      }, { pressed: false });
+      el(level, "span", String(index + 1), "office-skilltree-circle");
+      return level;
+    });
+    const effects = el(card, "p", "", "office-skilltree-effects");
+    effects.setAttribute("aria-live", "polite");
+    const ability = el(card, "p", "", "office-skilltree-ability");
+    const name = el(ability, "strong");
+    const description = el(ability, "span", branch.description);
+    function preview(index) {
+      if (index >= 0 && selected !== index + 1) update(unlocked, index + 1);
+    }
+    function previewAt(x, y) {
+      const target = document.elementFromPoint(x, y);
+      const index = buttons.findIndex((level) => level.contains(target));
+      if (index >= 0 && selected !== index + 1) {
+        dragged = true;
+        preview(index);
+      }
+    }
+    buttons.forEach((level, index) => {
+      level.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "mouse") preview(index);
+      });
+      level.addEventListener("focus", () => {
+        if (level.matches(":focus-visible")) preview(index);
+      });
+    });
+    row.addEventListener("pointerdown", (event) => {
+      if (!event.isPrimary) return;
+      dragged = false;
+      const index = buttons.findIndex((level) => level.contains(event.target));
+      if (event.pointerType !== "touch" || index < 0) return;
+      touchPointer = event.pointerId;
+      preview(index);
+    });
+    row.addEventListener("pointermove", (event) => {
+      if (event.pointerId === touchPointer) previewAt(event.clientX, event.clientY);
+    });
+    row.addEventListener("pointerup", (event) => {
+      if (event.pointerId !== touchPointer) return;
+      previewAt(event.clientX, event.clientY);
+      touchPointer = void 0;
+    });
+    row.addEventListener("pointercancel", (event) => {
+      if (event.pointerId === touchPointer) touchPointer = void 0;
+    });
+    function update(activeLevel, previewLevel = selected) {
+      unlocked = activeLevel;
+      selected = previewLevel;
+      buttons.forEach((levelButton, index) => {
+        const level = index + 1;
+        levelButton.classList.toggle("office-skilltree-locked", level > unlocked);
+        levelButton.setAttribute("aria-label", branch.name + " \xB7 Stufe " + level + " \xB7 " + (level > unlocked ? "Vorschau" : "freigeschaltet"));
+        levelButton.setAttribute("aria-pressed", level === selected);
+      });
+      effects.replaceChildren();
+      for (const effect of talentLevelEffects(branch.levels[selected - 1])) statChange(effects, effect);
+      name.textContent = branch.ability + (selected < 3 ? " ab Stufe 3" : "");
+      description.hidden = selected < 3;
+    }
+    return update;
+  }
+  function showSkilltree(parent, character) {
+    const tree = playerSkilltree(character);
+    el(parent, "p", tree.provisional ? "Vorl\xE4ufige Werte und F\xE4higkeiten. Talentpunkte gibt es nach Siegen." : "Stufen ansehen. Freischalten kannst du sie nach einem Sieg.", "office-muted");
+    let selectedCard;
+    let selectedButton;
+    for (const branch of tree.branches) {
+      let mark = function() {
+        if (selectedCard === card) return;
+        selectedCard == null ? void 0 : selectedCard.removeAttribute("data-selected");
+        selectedButton == null ? void 0 : selectedButton.setAttribute("aria-pressed", "false");
+        card.setAttribute("data-selected", "");
+        select.setAttribute("aria-pressed", "true");
+        selectedCard = card;
+        selectedButton = select;
+      };
+      const card = el(parent, "article", "", "office-talent-branch office-special-card");
+      card.dataset.talentBranch = branch.id;
+      const select = button(card, "", mark, { pressed: false });
+      select.className = "office-skilltree-card-button";
+      select.setAttribute("aria-label", branch.name + " markieren");
+      let touchStart;
+      select.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "touch" && event.isPrimary) touchStart = event;
+      });
+      select.addEventListener("pointerup", (event) => {
+        if (event.pointerId !== (touchStart == null ? void 0 : touchStart.pointerId)) return;
+        const distance = Math.hypot(event.clientX - touchStart.clientX, event.clientY - touchStart.clientY);
+        touchStart = void 0;
+        if (distance < 10 && select.contains(document.elementFromPoint(event.clientX, event.clientY))) mark();
+      });
+      select.addEventListener("pointercancel", () => {
+        touchStart = void 0;
+      });
+      const header = el(card, "div", "", "office-skilltree-card-header");
+      el(header, "h3", branch.name, "office-special-name");
+      el(card, "p", branch.story, "office-skilltree-story");
+      const update = talentLevelPicker(card, header, branch);
+      update(0);
+    }
+  }
+  function talentEditor(parent, character, tree) {
+    const draft = { levels: { ...tree.levels }, equipped: tree.equipped };
+    el(parent, "h3", "Skilltree \xB7 " + FIGURES[character].name);
+    const points = el(parent, "p", "", "office-muted");
+    points.setAttribute("role", "status");
+    const available = () => tree.points - Object.values(draft.levels).reduce((sum, level) => sum + level, 0);
+    const branches = playerSkilltree(character).branches.map((branch) => {
+      var _a;
+      const card = el(parent, "article", "", "office-talent-branch office-special-card");
+      card.dataset.talentBranch = branch.id;
+      const header = el(card, "div", "", "office-skilltree-card-header");
+      el(header, "h4", branch.name, "office-special-name");
+      const updatePreview = talentLevelPicker(card, header, branch);
+      const actions = el(card, "div", "", "office-talent-actions");
+      const controls = el(actions, "div", "", "office-talent-points");
+      const decrease = button(controls, "\u2212", () => change(-1));
+      decrease.setAttribute("aria-label", branch.name + " um eine Stufe senken");
+      const level = el(controls, "span", "", "office-talent-level");
+      const increase = button(controls, "+", () => change(1));
+      increase.setAttribute("aria-label", branch.name + " um eine Stufe steigern");
+      const initial = (_a = draft.levels[branch.id]) != null ? _a : 0;
+      updatePreview(initial, Math.max(initial, 1));
+      const equip = button(actions, "", () => {
+        draft.equipped = draft.equipped === branch.id ? null : branch.id;
+        refresh();
+      }, { pressed: false });
+      function change(amount) {
+        var _a2;
+        draft.levels[branch.id] = ((_a2 = draft.levels[branch.id]) != null ? _a2 : 0) + amount;
+        if (draft.equipped === branch.id && draft.levels[branch.id] < 3) draft.equipped = null;
+        updatePreview(draft.levels[branch.id], Math.max(draft.levels[branch.id], 1));
+        refresh();
+      }
+      return () => {
+        var _a2;
+        const activeLevel = (_a2 = draft.levels[branch.id]) != null ? _a2 : 0;
+        const equipped = draft.equipped === branch.id;
+        level.textContent = activeLevel + " / " + branch.levels.length;
+        decrease.disabled = activeLevel === 0;
+        increase.disabled = activeLevel >= branch.levels.length || available() === 0;
+        equip.textContent = equipped ? branch.ability + " ablegen" : branch.ability + (activeLevel < 3 ? " ab Stufe 3" : " ausr\xFCsten");
+        equip.disabled = activeLevel < 3;
+        equip.setAttribute("aria-pressed", equipped);
+      };
+    });
+    function refresh() {
+      const free = available();
+      points.textContent = free === 1 ? "1 freier Talentpunkt" : free + " freie Talentpunkte";
+      branches.forEach((update) => update());
+    }
+    refresh();
+    return draft;
   }
 
   // prototyp/bueroweg-ui.mjs
@@ -1006,21 +1437,6 @@ function figurenstimmeDatei(id) {
   };
   var jawCuts = { angi: 84, samira: 73, rappl: 72, philip: 71, david: 76, sabrina: 64 };
   var statValue = (value, index) => index >= 3 ? `${value} %` : String(value);
-  function el(parent, tag, content = "", className) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    node.textContent = content;
-    parent.append(node);
-    return node;
-  }
-  function button(parent, text, click, options = {}) {
-    const node = el(parent, "button", text, options.primary ? "office-primary" : "");
-    node.type = "button";
-    node.disabled = !!options.disabled;
-    if (options.pressed !== void 0) node.setAttribute("aria-pressed", options.pressed);
-    node.addEventListener("click", click);
-    return node;
-  }
   function clearTimers() {
     for (const id of currentTimers) clearTimeout(id);
     currentTimers = [];
@@ -1070,12 +1486,10 @@ function figurenstimmeDatei(id) {
   function figureValues(figure2) {
     return [
       ["hp", figure2.hp, 100, "Maximale Lebenspunkte"],
-      ["attack", figure2.attack, 10, "Schaden beim Standardangriff"],
-      ["guard", figure2.guard, 10, "Abgefangener Schaden beim Abwehren"],
-      ["reliability", 100 - figure2.fail, 100, "Chance auf gelungene Abwehr"],
-      ["parry", figure2.parry, 45, "Paradechance f\xFCr extra Schutz und Fokus"],
-      ["accuracy", 100 - figure2.miss, 100, "Trefferchance"],
-      ["critical", figure2.critical, 25, `Krit-Chance \xB7 +${CRITICAL_DAMAGE_BONUS} % Schaden`]
+      ["attack", figure2.attack, 10, "Grundwert vor Angriffskarten"],
+      ["guard", figure2.guard, 10, "Grundwert vor Abwehrkarten"],
+      ["miss", figure2.miss, 25, "Chance, dass eine Angriffskarte verfehlt"],
+      ["critical", figure2.critical, 25, "Chance auf den doppelten Beitrag einer Angriffskarte"]
     ].map(([id, value, max, description], index) => ({
       value,
       max,
@@ -1096,23 +1510,19 @@ function figurenstimmeDatei(id) {
     const outerGap = 15;
     const outerHeight = 66;
     const middleHeight = 54;
-    const tagWidth = 42;
-    const tagHeight = 18;
     const outerWidth = 96;
     const leftEdge = 6;
     const rightEdge = 2 * cx - leftEdge;
     const top = cy - radius - outerGap - outerHeight;
-    const middle = cy - middleHeight / 2;
+    const middle = cy - middleHeight - 4;
     const bottom = cy + radius + outerGap;
     const bottomInset = 18;
     const calloutBoxes = [
       { x: 110, y: top, w: 100, h: outerHeight, edge: "bottom" },
-      { x: rightEdge - outerWidth, y: top, w: outerWidth, h: outerHeight, edge: "bottom" },
       { x: rightEdge - 94, y: middle, w: 94, h: middleHeight, edge: "left" },
       { x: rightEdge - outerWidth - bottomInset, y: bottom, w: outerWidth, h: outerHeight, edge: "top" },
       { x: leftEdge + bottomInset, y: bottom, w: outerWidth, h: outerHeight, edge: "top" },
-      { x: leftEdge, y: middle, w: 94, h: middleHeight, edge: "right" },
-      { x: leftEdge, y: top, w: outerWidth, h: outerHeight, edge: "bottom" }
+      { x: leftEdge, y: middle, w: 94, h: middleHeight, edge: "right" }
     ];
     const point = (index, distance) => [
       cx + Math.sin(index * 2 * Math.PI / axes.length) * distance,
@@ -1143,7 +1553,7 @@ function figurenstimmeDatei(id) {
       polygon.setAttribute("points", ratios.map((ratio, index) => point(index, radius * ratio).join(",")).join(" "));
     }
     drawPolygon();
-    for (const [index, { label, value, scale, code, color }] of axes.entries()) {
+    for (const [index, { label, value, scale, color }] of axes.entries()) {
       const [axisX, axisY] = point(index, radius);
       const { x, y, w, h, edge } = calloutBoxes[index];
       const textX = x + w / 2;
@@ -1153,22 +1563,17 @@ function figurenstimmeDatei(id) {
       shape(callout, "line", { x1: axisX, y1: axisY, x2: edgeX, y2: edgeY });
       shape(callout, "circle", { cx: axisX, cy: axisY, r: 2 });
       shape(callout, "rect", { x, y, width: w, height: h, rx: 5, class: "radar-card" });
-      shape(callout, "path", {
-        d: `M ${x} ${y + 5} a 5 5 0 0 1 5 -5 h ${tagWidth - 5} v ${tagHeight - 4} q 0 4 -4 4 H ${x} Z`,
-        class: "radar-code-tag"
-      });
-      const headerY = y + 14;
-      shape(callout, "text", { x: x + tagWidth / 2, y: headerY, "text-anchor": "middle", class: "radar-code" }, code);
-      const reading = shape(callout, "text", { x: x + w - 6, y: headerY, "text-anchor": "end", class: "radar-value" });
+      const reading = shape(callout, "text", { x: textX, y: y + 17, "text-anchor": "middle", class: "radar-value" });
       readouts.push(shape(reading, "tspan", {}, statValue(value, index)));
       if (scale) shape(reading, "tspan", { class: "office-stat-scale" }, ` / ${scale}`);
-      const twoLines = label === "Durchsetzungsf\xE4higkeit";
-      const titleY = y + (twoLines ? 36 : h === middleHeight ? 40 : 44);
-      const title = shape(callout, "text", { x: textX, y: titleY, "text-anchor": "middle", class: "radar-label" });
-      if (twoLines) {
-        shape(title, "tspan", {}, "Durchsetzungs-");
-        shape(title, "tspan", { x: textX, dy: 12 }, "f\xE4higkeit");
-      } else title.textContent = label;
+      const labelY = y + (h === middleHeight ? 39 : 44);
+      shape(callout, "rect", { x: x + 5, y: labelY - 13, width: w - 10, height: 19, rx: 4, class: "radar-label-tag" });
+      shape(callout, "text", {
+        x: textX,
+        y: labelY,
+        "text-anchor": "middle",
+        class: "radar-label"
+      }, label);
     }
     return function update(nextAxes) {
       const target = nextAxes.map(({ value, max }) => value / max);
@@ -1221,83 +1626,6 @@ function figurenstimmeDatei(id) {
     el(body, "span", "", "stick-legs");
     return sprite;
   }
-  var specialTitleMeasure = document.createElement("canvas").getContext("2d");
-  if (specialTitleMeasure) specialTitleMeasure.font = "750 100px system-ui";
-  function renderSpecial(card, { name, cost, damage, guard, heal, miss, recoil, critical, lock }, { showChanceModifiers = true } = {}) {
-    card.classList.add("office-special-card");
-    const heading2 = el(card, "span", "", "office-special-heading");
-    const title = el(heading2, "span", name, "office-special-name");
-    const titleWidth = specialTitleMeasure == null ? void 0 : specialTitleMeasure.measureText(name.toLocaleUpperCase("de")).width;
-    if (titleWidth > 0) title.style.setProperty("--special-title-fit", `${9850 / titleWidth}cqw`);
-    const price = el(card, "span", "", "office-special-price");
-    price.dataset.costTier = cost < 3 ? "low" : cost < 4 ? "medium" : "high";
-    el(price, "span", "Kostet ");
-    el(price, "strong", `${cost} Fokus `);
-    el(price, "span", "pro Benutzung", "office-special-price-unit");
-    const opening = SPECIAL_ATTACK_OPENINGS[name];
-    const mainEffect = damage ? "damage" : "heal";
-    function effectText(key, plain, consequence) {
-      const lead = key === "miss" && name === "Kindergebr\xFCll" ? "An {stat} ist nicht zu denken" : key === mainEffect ? opening : "";
-      return lead ? `${lead}, darum ${consequence}` : plain;
-    }
-    const effects = [
-      guard && {
-        target: "self",
-        label: "Schutz",
-        delta: guard,
-        text: "Gut abgeschirmt \u2013 du f\xE4ngst diese Runde bis zu {value} Schaden ab.",
-        detail: "Du bekommst den Schutz auch ohne Abwehraktion."
-      },
-      heal && {
-        target: "self",
-        stat: "hp",
-        delta: heal,
-        text: effectText("heal", "Du gewinnst bis zu {value} {stat}n zur\xFCck.", "gewinnst du bis zu {value} {stat}n zur\xFCck.")
-      },
-      recoil && {
-        target: "self",
-        stat: "hp",
-        delta: -recoil,
-        text: "Wenn du triffst, sp\xFCrst du den R\xFCcksto\xDF selbst und verlierst {value} {stat}n."
-      },
-      critical && {
-        target: "self",
-        stat: "critical",
-        delta: critical,
-        unit: " %-Pkt.",
-        text: showChanceModifiers ? `Deine Chance auf einen {stat} ${critical > 0 ? "steigt" : "sinkt"} bei diesem Angriff um {value}.` : `Mit diesem Angriff gelingt dir ${critical > 0 ? "leichter" : "seltener"} ein {stat}.`
-      },
-      damage && {
-        target: "opponent",
-        stat: "hp",
-        delta: -damage,
-        hint: "Grundschaden vor Abwehr",
-        text: effectText("damage", "Der {stat} deines Gegners sinkt um {value}.", "sinkt der {stat} deines Gegners um {value}.")
-      },
-      miss && {
-        target: "opponent",
-        stat: "accuracy",
-        delta: -miss,
-        unit: " %-Pkt.",
-        text: showChanceModifiers ? effectText(
-          "miss",
-          `Der {stat} deines Gegners ${miss > 0 ? "leidet" : "zahlt sich aus"}. Seine Trefferchance ${miss > 0 ? "sinkt" : "steigt"} diese Runde um {value}.`,
-          `${miss > 0 ? "sinkt" : "steigt"} die Trefferchance deines Gegners diese Runde um {value}.`
-        ) : `Dein Gegner trifft diese Runde ${miss > 0 ? "seltener" : "h\xE4ufiger"}, weil sein {stat} ${miss > 0 ? "sinkt" : "steigt"}.`
-      },
-      lock && { target: "opponent", label: "Gegenstand", state: "gesperrt", text: "Dein Gegner kann seinen ausger\xFCsteten Gegenstand diese Runde nicht einsetzen." }
-    ].filter(Boolean);
-    const groups = renderEffectSummary(heading2, effects, { showChanceModifiers });
-    const description = el(card, "small", "", "office-special-effects");
-    for (const group of groups) {
-      const section = el(description, "span", "", "office-special-effect-group");
-      for (const entry of group.effects) {
-        const effect = el(section, "span");
-        renderSpecialSentence(effect, entry.text, entry);
-        if (entry.detail) renderSpecialSentence(el(effect, "span", "", "office-special-detail"), entry.detail, entry);
-      }
-    }
-  }
   function renderEffectSummary(parent, effects, { showChanceModifiers = true } = {}) {
     var _a, _b;
     const groups = [
@@ -1321,20 +1649,11 @@ function figurenstimmeDatei(id) {
         const label = el(row, "span", title, "office-special-marker-target");
         if (when) label.classList.add("office-effect-row-time");
         const markers = el(row, "span", "", "office-special-summary-markers");
-        for (const effect of rowEffects) renderEffectMarker(markers, effect);
+        for (const effect of rowEffects) statChange(markers, effect);
         if (condition) el(markers, "span", condition, "office-special-marker-condition");
       }
     }
     return groups;
-  }
-  function renderEffectMarker(parent, { stat, label, delta, state, hint, unit = "" }) {
-    const marker = el(parent, "span", "", "office-special-stat-marker");
-    if (stat) specialStatBadge(marker, STAT_BADGES[stat]);
-    else el(marker, "span", label, "office-special-marker-label");
-    const value = state != null ? state : `${delta < 0 ? "\u2212" : "+"}${Math.abs(delta)}${unit}`;
-    const amount = el(marker, "strong", value, "office-special-marker-value");
-    amount.dataset.direction = delta > 0 ? "positive" : "negative";
-    if (hint) amount.title = hint;
   }
   function itemEffectMarkers({ effect = {}, passive = {} }) {
     var _a;
@@ -1346,12 +1665,9 @@ function figurenstimmeDatei(id) {
     if (effect.delayedHeal) {
       markers.push({ target: "self", stat: "hp", delta: effect.delayedHeal, when: "in 2 Rd." });
     }
-    if (effect.noGuardFocus) {
-      markers.push({ target: "self", label: "Abwehrfokus", state: "aus", hint: "Diese Runde kein Fokus durch Abwehr" });
-    }
     if (effect.carton) {
       markers.push(
-        { target: "opponent", stat: "accuracy", delta: -effect.carton * CARTON_COVER.missPerCarton, unit: " %-Pkt." },
+        { target: "opponent", stat: "miss", delta: effect.carton * CARTON_COVER.missPerCarton, unit: " %-Pkt." },
         {
           target: "self",
           condition: `bei ${CARTON_COVER.max} Kartons`,
@@ -1366,46 +1682,17 @@ function figurenstimmeDatei(id) {
   function personalItemName({ name, kind, subscriptionName }) {
     return subscriptionName != null ? subscriptionName : kind ? name : `${name}-Abo`;
   }
-  function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, parry, critical, focus, carton }, when) {
+  function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, critical, carton }, when) {
     return [
       heal && { stat: "hp", delta: heal },
       attack && { stat: "attack", delta: attack },
       guard && { label: "Schutz", delta: guard },
       block && { stat: "guard", delta: block },
-      miss && { stat: "accuracy", delta: -miss, unit: " %-Pkt." },
-      parry && { stat: "parry", delta: parry, unit: " %-Pkt." },
+      miss && { stat: "miss", delta: miss, unit: " %-Pkt." },
       critical && { stat: "critical", delta: critical, unit: " %-Pkt." },
-      focus && { label: "Fokus", delta: focus },
       carton && { label: "Karton", delta: carton },
-      enemyMiss && { target: "opponent", stat: "accuracy", delta: -enemyMiss, unit: " %-Pkt." }
+      enemyMiss && { target: "opponent", stat: "miss", delta: enemyMiss, unit: " %-Pkt." }
     ].filter(Boolean).map((marker) => ({ target: "self", when, ...marker }));
-  }
-  function specialStatBadge(parent, { code, color, label }) {
-    const badge = el(parent, "abbr", code, "office-stat-code office-special-stat-code");
-    badge.title = label;
-    badge.style.setProperty("--stat-bar", color);
-  }
-  function renderSpecialSentence(parent, text, { stat, delta, unit }) {
-    for (const part of text.split(/(\{stat\}|\{value\})/)) {
-      if (part === "{stat}") {
-        const badge = STAT_BADGES[stat];
-        const word = el(parent, "span", "", "office-special-stat-name");
-        specialStatBadge(word, badge);
-        word.append(badge.label.slice(badge.code.length));
-      } else if (part === "{value}") {
-        const amount = el(parent, "strong", `${Math.abs(delta)}${unit ? "%-Punkte" : " Punkte"}`, "office-special-marker-value");
-        amount.dataset.direction = delta > 0 ? "positive" : "negative";
-      } else {
-        parent.append(part);
-      }
-    }
-  }
-  function specialChoices(parent, figure2, value, onSelect) {
-    const row = el(parent, "div", "", "office-choices");
-    for (const [index, special2] of figure2.specials.entries()) {
-      const card = button(row, "", () => onSelect(index), { pressed: value === index });
-      renderSpecial(card, special2);
-    }
   }
   function setup(step) {
     var _a;
@@ -1422,7 +1709,6 @@ function figurenstimmeDatei(id) {
     let sprite;
     let voiceId;
     let item;
-    let special2;
     let deckHintTimer;
     let startHintTimer;
     const hintDelay = 5e3;
@@ -1477,13 +1763,12 @@ function figurenstimmeDatei(id) {
     const list = el(plot, "span", "", "office-stat-list");
     list.setAttribute("aria-hidden", "true");
     const initialAxes = figureValues(FIGURES[figureAt(0)]);
-    const stats = initialAxes.map(({ label, description: description2, code, color }) => {
+    const stats = initialAxes.map(({ label, description: description2, color }) => {
       const row = el(list, "span", "", "office-stat-row");
       row.style.setProperty("--stat-bar", color);
       const caption = el(row, "span", "", "office-stat-label");
       const title = el(caption, "span", "", "office-stat-title");
-      el(title, "span", code, "office-stat-code");
-      el(title, "span", label);
+      statTag(title, { label, color });
       el(caption, "span", description2, "office-stat-description");
       const rail = el(row, "span", "", "office-stat-rail");
       const track2 = el(rail, "span", "", "office-stat-track");
@@ -1495,17 +1780,38 @@ function figurenstimmeDatei(id) {
     const updateRadar = radar(el(plot, "span", "", "office-radar-layer"), initialAxes);
     const back = deckLink(picker, "Zur\xFCck", 0, true);
     const loadout = el(track, "section", "", "office-specials-page office-deck-card");
-    const forward = deckLink(loadout, "Spezialattacken", 1);
-    const specialsHeading = el(loadout, "h2", "Spezialattacken", "office-heading office-loadout-title");
-    specialsHeading.tabIndex = -1;
-    const loadoutContent = el(loadout, "div", "", "office-loadout");
-    const loadoutLayout = el(loadoutContent, "div", "", "office-loadout-layout");
-    const attacks = el(loadoutLayout, "section", "", "office-loadout-attacks");
-    el(attacks, "p", "Du sammelst Fokus beim erfolgreichen Abwehren und verbrauchst ihn f\xFCr Spezialattacken.", "office-muted");
-    const choices = el(attacks, "div", "", "office-special-choices");
+    const forward = deckLink(loadout, "Skilltree", 1);
+    const skilltreeHeading = el(loadout, "h2", "Skilltree", "office-heading office-loadout-title");
+    skilltreeHeading.tabIndex = -1;
+    const loadoutContent = el(loadout, "div", "", "office-loadout office-skilltree-scroll");
+    const skilltree = el(loadoutContent, "section", "", "office-skilltree");
     const equipmentBack = deckLink(loadout, "Zur\xFCck", 1, true);
     const equipment = el(track, "section", "", "office-equipment-page office-deck-card");
     const equipmentForward = deckLink(equipment, "Pers\xF6nliche Ausr\xFCstung", 2);
+    const skilltreeAtEnd = () => loadoutContent.scrollHeight - loadoutContent.clientHeight - loadoutContent.scrollTop <= 2;
+    let endSwipe;
+    loadoutContent.addEventListener("wheel", (event) => {
+      if (activeCard !== 1 || !skilltreeAtEnd() || event.deltaY <= Math.abs(event.deltaX)) return;
+      event.preventDefault();
+      snapDeck(2);
+    }, { passive: false });
+    loadoutContent.addEventListener("touchstart", (event) => {
+      endSwipe = void 0;
+      if (activeCard !== 1 || event.touches.length !== 1 || event.target.closest(".office-skilltree-levels") || loadoutContent.scrollHeight <= loadoutContent.clientHeight || !skilltreeAtEnd()) return;
+      endSwipe = event.touches[0];
+    }, { passive: true });
+    loadoutContent.addEventListener("touchend", (event) => {
+      const start3 = endSwipe;
+      endSwipe = void 0;
+      if (activeCard !== 1 || !start3) return;
+      const touch = Array.from(event.changedTouches).find((point) => point.identifier === start3.identifier);
+      if (!touch) return;
+      const up = start3.clientY - touch.clientY;
+      if (up > 32 && up > Math.abs(touch.clientX - start3.clientX)) snapDeck(2);
+    }, { passive: true });
+    loadoutContent.addEventListener("touchcancel", () => {
+      endSwipe = void 0;
+    });
     const equipmentHeading = el(equipment, "h2", "Pers\xF6nliche Ausr\xFCstung", "office-heading office-loadout-title");
     equipmentHeading.tabIndex = -1;
     const equipmentContent = el(equipment, "div", "", "office-loadout");
@@ -1517,7 +1823,7 @@ function figurenstimmeDatei(id) {
     const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
     const start2 = button(equipmentFooter, "Durchlauf starten", () => {
       cue();
-      advance({ character: figureAt(0), item, special: special2 });
+      advance({ character: figureAt(0), item });
     }, { primary: true, disabled: true });
     const directoryBack = button(equipment, "\u2193 Zur\xFCck zur pers\xF6nlichen Ausr\xFCstung", () => snapDeck(2));
     directoryBack.className = "office-deck-back";
@@ -1534,7 +1840,9 @@ function figurenstimmeDatei(id) {
     const directoryEntries = el(directoryLayout, "div", "", "office-directory-entries");
     const deckCards = [picker, loadout, equipment, directory];
     function deckLink(parent, title, index, isBack = false) {
-      const link = button(parent, "", () => snapDeck(index));
+      const link = button(parent, "", () => {
+        if (activeCard !== index) snapDeck(index);
+      });
       link.className = isBack ? "office-deck-back office-arrow-back" : "office-deck-teaser";
       el(link, "span", "\u2039", "office-deck-arrow").setAttribute("aria-hidden", "true");
       el(link, "span", title, isBack ? "" : "office-loadout-title");
@@ -1582,7 +1890,7 @@ function figurenstimmeDatei(id) {
       scheduleDeckHint(duration);
       updateDeckAccess();
       fitSelection();
-      [forward, specialsHeading, equipmentHeading, directoryHeading][index].focus({ preventScroll: true });
+      [forward, skilltreeHeading, equipmentHeading, directoryHeading][index].focus({ preventScroll: true });
     }
     function updateDeckAccess() {
       deck.classList.toggle("office-deck-specials", activeCard === 1);
@@ -1716,7 +2024,7 @@ function figurenstimmeDatei(id) {
       quote.textContent = `\u201E${figurenstimmen[voiceId]}\u201C`;
       name.textContent = "";
       el(name, "span", figure2.name);
-      specialsHeading.setAttribute("aria-label", `Spezialattacken von ${figure2.name}`);
+      skilltreeHeading.setAttribute("aria-label", "Skilltree von " + figure2.name);
       showGroup(picker, group, figure2);
       note.textContent = figure2.note;
       noteToggle.setAttribute("aria-label", `Figureninfo zu ${figure2.name} \xF6ffnen`);
@@ -1729,16 +2037,9 @@ function figurenstimmeDatei(id) {
         fill.style.transform = `scaleX(${value / max})`;
       });
       updateRadar(axes);
-      choices.textContent = "";
-      specialChoices(choices, figure2, special2, (index) => {
-        if (special2 === void 0) {
-          nextDeckHintAt[1] = performance.now() + hintDelay;
-          scheduleDeckHint();
-        }
-        special2 = index;
-        Array.from(choices.querySelectorAll("button")).forEach((card, i) => card.setAttribute("aria-pressed", i === index));
-        updateLoadoutSelection();
-      });
+      skilltree.replaceChildren();
+      showSkilltree(skilltree, character);
+      loadoutContent.scrollTop = 0;
       updateLoadoutSelection();
       fitSelectionContent(profile, profileContent);
       speak();
@@ -1760,7 +2061,6 @@ function figurenstimmeDatei(id) {
       deckHint == null ? void 0 : deckHint.cancel();
       function finish() {
         position = (position + direction + figures.length) % figures.length;
-        special2 = void 0;
         nextDeckHintAt[1] = void 0;
         moving = false;
         stage.classList.remove("office-sliding");
@@ -1813,6 +2113,8 @@ function figurenstimmeDatei(id) {
       dragged = false;
       if (!event.isPrimary || event.pointerType !== "touch") return;
       if (notePopup || moving || event.target.closest("input, select, textarea")) return;
+      if (event.target.closest(".office-skilltree-levels")) return;
+      if (loadoutContent.contains(event.target) && loadoutContent.scrollHeight > loadoutContent.clientHeight) return;
       if (itemGallery.contains(event.target) || itemDetail.contains(event.target) && itemDetail.scrollHeight > itemDetail.clientHeight) return;
       stage.classList.remove("office-sliding");
       swipe = {
@@ -1911,16 +2213,12 @@ function figurenstimmeDatei(id) {
     }
     function fitSelection() {
       fitSelectionContent(profile, profileContent);
-      fitSelectionContent(loadoutContent, loadoutLayout);
       fitSelectionContent(directoryContent, directoryLayout);
     }
     function updateLoadoutSelection() {
-      const needsSpecial = special2 === void 0;
-      choices.classList.toggle("office-special-pending", needsSpecial);
-      itemChoices.classList.toggle("office-item-pending", !needsSpecial && item === void 0);
+      itemChoices.classList.toggle("office-item-pending", item === void 0);
       itemChoices.classList.toggle("office-item-selected", item !== void 0);
-      start2.disabled = needsSpecial || item === void 0;
-      fitSelectionContent(loadoutContent, loadoutLayout);
+      start2.disabled = item === void 0;
     }
     const gestures = { keydown, pointerdown, pointermove, pointerup, pointercancel: resetCards, click: suppressSwipeClick };
     document.body.classList.add("office-choosing");
@@ -1951,7 +2249,7 @@ function figurenstimmeDatei(id) {
       }, { pressed: false });
       const previewSlot = el(card, "span", "", "office-item-preview");
       previewSlot.setAttribute("aria-hidden", "true");
-      el(card, "span", personalItemName(ITEMS[id]));
+      el(card, "span", personalItemName(CARD_ITEMS[id]));
       return card;
     });
     for (let index = 0; index < 4; index++) {
@@ -1966,7 +2264,7 @@ function figurenstimmeDatei(id) {
     const description = el(itemDetail, "p", "W\xE4hle deine pers\xF6nliche Ausr\xFCstung. Aktive Effekte kannst du einmal pro Kampf einsetzen. Passive wirken dauerhaft.", "office-muted");
     function showItemDescription(id) {
       var _a2;
-      const entry = ITEMS[id];
+      const entry = CARD_ITEMS[id];
       const availability = entry.passive ? "Wirkt in jedem Kampf dauerhaft." : "Einmal pro Kampf verf\xFCgbar.";
       description.textContent = `${(_a2 = entry.startDescription) != null ? _a2 : entry.description} ${availability}`;
       itemSummary.replaceChildren();
@@ -1992,132 +2290,15 @@ function figurenstimmeDatei(id) {
     el(label, "span", groupName, "office-group-name");
     el(label, "span", groupCodes[figure2.group], "office-group-code").setAttribute("aria-hidden", "true");
   }
-  function fighter(parent, state) {
-    var _a, _b, _c;
-    const figure2 = FIGURES[state.id];
-    const card = el(parent, "div", "", "office-fighter");
-    el(card, "strong", figure2.name);
-    showGroup(card, el(card, "span", "", "office-group-label"), figure2);
-    const stage = el(card, "div", "", "office-fighter-stage");
-    previewSprite(stage, figure2, state.id);
-    const stats = el(card, "div", "", "office-fighter-stats");
-    const hpTag = el(stats, "span", "", "office-special-stat-marker");
-    specialStatBadge(hpTag, STAT_BADGES.hp);
-    const hpValue = el(hpTag, "strong", `${state.hp}/${state.maxHP}`, "office-special-marker-value");
-    const focusTag = el(stats, "span", "", "office-special-stat-marker");
-    el(focusTag, "span", "FOKUS", "office-special-marker-label");
-    el(focusTag, "strong", `${state.focus}/${MAX_FOCUS}`, "office-special-marker-value");
-    const bar = el(card, "div", "", "office-will-bar");
-    bar.setAttribute("role", "meter");
-    bar.setAttribute("aria-label", `Arbeitswille von ${figure2.name}`);
-    bar.setAttribute("aria-valuemin", "0");
-    bar.setAttribute("aria-valuemax", String(state.maxHP));
-    bar.setAttribute("aria-valuenow", String(state.hp));
-    const fill = el(bar, "span", "", "office-will-fill");
-    const previous = (_a = screen == null ? void 0 : screen.value) == null ? void 0 : _a.previous;
-    const loss = ((_b = previous == null ? void 0 : previous.received) == null ? void 0 : _b.defender) === state.id ? previous.received.damage + previous.dealt.recoil : ((_c = previous == null ? void 0 : previous.dealt) == null ? void 0 : _c.defender) === state.id ? previous.dealt.damage + previous.received.recoil : 0;
-    const priorHP = Math.min(state.maxHP, state.hp + loss);
-    fill.style.width = `${100 * state.hp / state.maxHP}%`;
-    if (loss > 0) {
-      const delay = state.id === screen.value.player.id ? 1040 : 290;
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (!reduced) {
-        hpValue.textContent = `${priorHP}/${state.maxHP}`;
-        bar.setAttribute("aria-valuenow", String(priorHP));
-        setTimeout(() => {
-          hpValue.textContent = `${state.hp}/${state.maxHP}`;
-          bar.setAttribute("aria-valuenow", String(state.hp));
-        }, delay);
-      }
-    }
-    if (loss > 0) {
-      const lost = el(bar, "span", "", "office-will-loss");
-      lost.style.animationDelay = state.id === screen.value.player.id ? "1.04s" : ".29s";
-      lost.style.left = `${100 * state.hp / state.maxHP}%`;
-      lost.style.width = `${100 * (priorHP - state.hp) / state.maxHP}%`;
-    }
-    if (state.cartons) {
-      const stack = el(stage, "div", "", "office-cartons");
-      stack.setAttribute("role", "img");
-      stack.setAttribute("aria-label", `${figure2.name}: ${state.cartons} Kartons in Deckung`);
-      for (let index = 0; index < state.cartons; index++) el(stack, "i");
-    }
-    return card;
-  }
   function outcome(strike2) {
-    if (strike2.attackRoll === null) return "";
-    if (strike2.miss) return strike2.focus ? `MISS \xB7 Abwehr +${strike2.focus} Fokus` : "MISS";
+    if (strike2.attackRoll === null && !strike2.damage && !strike2.recoil && !strike2.miss && !strike2.critical) return "";
+    if (strike2.miss) return "MISS";
     const tokens = [
       strike2.critical && "CRITICAL",
-      strike2.parried && "Parade",
-      strike2.guarded && !strike2.parried && "Abwehr",
       `${strike2.damage} Schaden`,
-      strike2.recoil && `${strike2.recoil} LP R\xFCcksto\xDF`,
-      strike2.focus && `+${strike2.focus} Fokus durch Abwehr`
+      strike2.recoil && `${strike2.recoil} LP R\xFCcksto\xDF`
     ];
     return tokens.filter(Boolean).join(" \xB7 ");
-  }
-  function story(parent, text, className = "office-story") {
-    const box = el(parent, "div", "", className);
-    box.setAttribute("aria-live", "polite");
-    const content = el(box, "span", "", "office-story-content");
-    const chunks = [];
-    for (const chunk of text.split(/(<strong>.*?<\/strong>)/g)) {
-      if (!chunk) continue;
-      const strong = chunk.startsWith("<strong>") && chunk.endsWith("</strong>");
-      const value = strong ? chunk.slice(8, -9) : chunk;
-      const node = document.createTextNode("");
-      if (strong) el(content, "strong").append(node);
-      else content.append(node);
-      chunks.push({ node, characters: Array.from(value) });
-    }
-    const reserve = content.cloneNode(true);
-    reserve.className = "office-story-reserve";
-    reserve.setAttribute("aria-hidden", "true");
-    const reserveNodes = document.createTreeWalker(reserve, NodeFilter.SHOW_TEXT);
-    for (const chunk of chunks) {
-      const node = reserveNodes.nextNode();
-      if (node) node.data = chunk.characters.join("");
-    }
-    box.append(reserve);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      for (const chunk of chunks) chunk.node.data = chunk.characters.join("");
-      return box;
-    }
-    let chunkIndex = 0;
-    let charIndex = 0;
-    let revealed = 0;
-    function revealNext() {
-      const chunk = chunks[chunkIndex];
-      if (!chunk || !box.isConnected) return;
-      const char = chunk.characters[charIndex++];
-      chunk.node.appendData(char);
-      if (sound.checked && char.trim() && revealed % 3 === 0) cue();
-      revealed++;
-      if (charIndex === chunk.characters.length) {
-        chunkIndex++;
-        charIndex = 0;
-      }
-      if (chunkIndex < chunks.length) later(24, revealNext);
-    }
-    revealNext();
-    return box;
-  }
-  function statBreakdown(parent, stat, base, current, factors, percent = false) {
-    const section = el(parent, "details", "", "office-breakdown");
-    const summary = el(section, "summary");
-    const tag = el(summary, "span", "", "office-special-stat-marker");
-    if (STAT_BADGES[stat]) specialStatBadge(tag, STAT_BADGES[stat]);
-    else el(tag, "span", stat, "office-special-marker-label");
-    const delta = current - base;
-    const value = el(tag, "strong", `${current}${percent ? " %" : ""}${delta ? ` (${delta > 0 ? "+" : "\u2212"}${Math.abs(delta)}${percent ? " %-Pkt." : ""})` : ""}`, "office-special-marker-value");
-    if (delta) value.dataset.direction = delta > 0 ? "positive" : "negative";
-    el(section, "p", `Basis: ${base}${percent ? " %" : ""}`);
-    for (const [amount, source] of factors) if (source !== "Grundwert" && amount) {
-      el(section, "p", `${source}: ${amount > 0 ? "+" : "\u2212"}${Math.abs(amount)}${percent ? " %-Pkt." : ""}`);
-    }
-    const sum = factors.reduce((result, [amount]) => result + (amount || 0), 0);
-    if (sum !== current) el(section, "p", `Begrenzung: ${current - sum > 0 ? "+" : "\u2212"}${Math.abs(current - sum)}${percent ? " %-Pkt." : ""}`);
   }
   function roundReport(parent, step) {
     for (const note of step.notes) el(parent, "p", note);
@@ -2126,295 +2307,21 @@ function figurenstimmeDatei(id) {
       if (text) el(parent, "p", `${name} \xB7 ${text}`);
     }
   }
-  function roundScreen(step) {
-    var _a, _b, _c, _d, _e, _f;
-    status(step, `${step.room} \xB7 Runde ${step.round}`);
-    const combatView = el(panel, "section", "", "office-combat-view");
-    story(combatView, (_a = step.combatEvent) != null ? _a : `Kampf gegen ${FIGURES[step.enemy.id].name} \xB7 Runde ${step.round}.`, "office-event office-story");
-    const scene = arena(combatView, step, step.room);
-    scene.classList.add("office-combat-scene");
-    if (step.combatEvent) {
-      const name = step.combatEvent.startsWith("Siggi") ? "Siggi" : step.combatEvent.startsWith("Elke") ? "Elke" : step.combatEvent.includes("Michael Mack") ? "Michael Mack" : null;
-      if (name) {
-        const placeholder2 = el(scene, "div", "", "office-event-figure");
-        placeholder2.setAttribute("aria-label", `${name} erscheint beim Ereignis`);
-        el(placeholder2, "strong", name);
-        el(placeholder2, "span", "?", "office-event-figure-art");
-      }
-    }
-    const pair = el(scene, "div", "", "office-fighters");
-    const playerCard = fighter(pair, step.player);
-    const enemyCard = fighter(pair, step.enemy);
-    const eventFigure = scene.querySelector(".office-event-figure");
-    if (eventFigure) {
-      const stage = playerCard.querySelector(".office-fighter-stage");
-      const alignEventFigure = () => {
-        if (!scene.isConnected) {
-          observer.disconnect();
-          return;
-        }
-        const sceneBottom = scene.getBoundingClientRect().bottom;
-        const stageBottom = stage.getBoundingClientRect().bottom;
-        const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
-        eventFigure.style.bottom = `${sceneBottom - stageBottom + 0.45 * 16 * scale}px`;
-      };
-      const observer = new ResizeObserver(alignEventFigure);
-      observer.observe(scene);
-      observer.observe(stage);
-      alignEventFigure();
-    }
-    if (step.previous) {
-      for (const [result, side, motion] of [[step.previous.dealt, "enemy", "player"], [step.previous.received, "player", "enemy"]]) {
-        if (result.attackRoll === null) continue;
-        pair.classList.add(`office-${motion}-strike`);
-        if (result.guarded) pair.classList.add(`office-${side}-guard`);
-        const fx = el(scene, "div", "", `office-hit-fx office-hit-${side} ${result.miss ? "is-miss" : result.critical ? "is-critical" : "is-hit"}`);
-        el(fx, "strong", result.miss ? "MISS" : result.parried ? "PARADE" : result.guarded ? "ABWEHR" : result.critical ? "KRIT!" : "TREFFER");
-        if (!result.miss) el(fx, "span", `\u2212${result.damage} ARB`);
-      }
-    }
-    const announced = (_c = (_b = step.intent.action.special) == null ? void 0 : _b.name) != null ? _c : labels[step.intent.action.type];
-    const extra = step.intent.item ? `; ich nutze ${ITEMS[step.intent.item.id].name}` : "";
-    if (!step.resolving) {
-      const speech = el(scene, "div", `Ich w\xE4hle ${announced}${extra}!`, "office-enemy-speech");
-      speech.setAttribute("aria-label", `${FIGURES[step.enemy.id].name}: ${speech.textContent}`);
-    }
-    const narrative = step.resolving ? [] : step.notes.filter((note) => note !== step.combatEvent);
-    if (!step.previous && !step.resolving) {
-      const enemy = FIGURES[step.enemy.id];
-      const player = FIGURES[step.player.id];
-      const entrances = {
-        robin: "Robin tritt in den Weg und lockert schon mal die F\xE4uste.",
-        micha: "Micha erscheint. Hoffentlich hat er die Adminrechte nicht dabei.",
-        hardwareFaul: "Faul taucht auf. Ein Testger\xE4t blinkt verd\xE4chtig.",
-        finale: "Wagner erscheint. Das Thermostat steht auf Konfrontation."
-      };
-      narrative.unshift(`${(_d = entrances[step.enemy.id]) != null ? _d : `${enemy.name} erscheint und ist bereit f\xFCr eine Runde B\xFCrokr\xE4fte-Messen.`} ${player.name} stellt sich dem Duell.`);
-    }
-    if (step.previous) {
-      for (const [label, strike2] of [["Dein Angriff", step.previous.dealt], ["Gegnerangriff", step.previous.received]]) {
-        if (strike2.miss) narrative.push(`${label}: <strong>MISS</strong>.`);
-        else if (strike2.attackRoll !== null) narrative.push(`${label}: ${strike2.critical ? "<strong>Kritischer Treffer</strong>" : "Treffer"} \xB7 <strong>${strike2.damage} Schaden</strong>${strike2.guarded ? " \xB7 abgewehrt" : ""}.`);
-      }
-    }
-    story(combatView, narrative.join(" "));
-    if (step.resolving) return;
-    const climate = (_e = { K\u00E4lte: "K\xE4lte \xB7 +6 Prozentpunkte MISS auf beiden Seiten.", Hitze: "Hitze \xB7 \u22121 Abwehrst\xE4rke auf beiden Seiten." }[step.climate]) != null ? _e : "Angenehme Raumtemperatur";
-    for (const pending of step.player.pending) el(panel, "p", `Pausensnack wirkt in Runde ${pending.round}.`, "office-muted");
-    if (step.error) el(panel, "p", step.error, "office-event");
-    const inventory = el(panel, "section", "", "office-inventory-frame");
-    inventory.setAttribute("aria-label", "Ausr\xFCstung und Inventar");
-    const consumables = el(inventory, "div", "", "office-choices office-inventory");
-    const itemSummary = document.createElement("div");
-    itemSummary.className = "office-combat-item-summary";
-    const actions = el(panel, "div", "", "office-actions");
-    panel.style.setProperty("--combat-top", `${Math.max(0, panel.getBoundingClientRect().top)}px`);
-    let selectedItem;
-    let boost = false;
-    function draw() {
-      var _a2, _b2, _c2, _d2;
-      consumables.textContent = "";
-      itemSummary.textContent = "";
-      actions.textContent = "";
-      const addItem = (id, index, enabled, title) => {
-        const card = button(
-          consumables,
-          title,
-          () => {
-            selectedItem = selectedItem === index ? void 0 : index;
-            draw();
-          },
-          { pressed: selectedItem === index, disabled: !enabled }
-        );
-        return card;
-      };
-      for (let index = 0; index < INVENTORY_SIZE; index++) {
-        const id = step.player.inventory[index];
-        const slot = addItem(id, index, step.options.some((option) => option.index === index), "");
-        slot.setAttribute("aria-label", id ? `Inventarplatz ${index + 1}: ${ITEMS[id].name}` : `Inventarplatz ${index + 1}: leer`);
-        el(slot, "span", id ? ITEMS[id].name : "Leer", "office-slot-name");
-      }
-      const gear = step.player.gear;
-      const gearEntry = ITEMS[gear];
-      const gearName = gearEntry && (step.player.gearIsSubscription ? personalItemName(gearEntry) : gearEntry.name);
-      const gearSlot = addItem(gear, "gear", step.options.some((option) => option.index === "gear"), "");
-      gearSlot.classList.add("office-personal-slot");
-      gearSlot.setAttribute("aria-label", gear ? `Ausr\xFCstung: ${gearName}` : "Keine Ausr\xFCstung");
-      el(gearSlot, "span", "AUSR.", "office-slot-badge");
-      el(gearSlot, "span", gearName != null ? gearName : "Leer", "office-slot-name");
-      if (gearEntry) el(gearSlot, "span", gearEntry.passive ? "Permanent" : "1\xD7 pro Kampf", "office-slot-duration");
-      if (gearEntry == null ? void 0 : gearEntry.passive) gearSlot.classList.add("office-passive-slot");
-      consumables.append(itemSummary);
-      const selected = step.options.find((option) => option.index === selectedItem);
-      const shownItem = selected == null ? void 0 : selected.id;
-      if (shownItem) {
-        renderEffectSummary(itemSummary, itemEffectMarkers(ITEMS[shownItem]));
-      }
-      const preview = roundPreview(step, { item: selectedItem });
-      const focusButton = button(
-        actions,
-        "FOKUS BOOST",
-        () => {
-          boost = !boost;
-          draw();
-        },
-        { pressed: boost && preview.player.focus > 0, disabled: preview.player.focus < 1 }
-      );
-      focusButton.classList.add("office-focus-toggle");
-      const boostTitle = el(focusButton, "span", "Fokus\nBoost", "office-action-title");
-      focusButton.firstChild.remove();
-      renderEffectSummary(focusButton, [
-        { target: "self", stat: "attack", delta: 1 },
-        { target: "self", stat: "guard", delta: 1 }
-      ]);
-      const boostPrice = el(focusButton, "span", "", "office-special-price");
-      boostPrice.dataset.costTier = "low";
-      el(boostPrice, "span", "Kostet");
-      el(boostPrice, "strong", "1 Fokus");
-      el(boostPrice, "span", "pro Benutzung", "office-special-price-unit");
-      focusButton.setAttribute("aria-label", "Einen Fokus einsetzen: plus 1 Angriffsschaden oder Abwehrst\xE4rke, nicht f\xFCr Spezialattacken");
-      for (const type of ["attack", "guard", "special"]) {
-        const action = { type, boost, item: selectedItem };
-        const plan = roundPreview(step, action);
-        const { outgoing, incoming } = plan;
-        const special2 = plan.action.special;
-        const card = button(
-          actions,
-          special2 ? special2.name : labels[type],
-          () => {
-            cue();
-            advance(action);
-          },
-          { primary: type === "attack", disabled: !plan.allowed }
-        );
-        card.classList.add(`office-action-${type}`);
-        if (type === "attack") actions.insertBefore(card, focusButton);
-        if (special2) {
-          card.classList.add("office-combat-special");
-          const title = el(card, "span", special2.name, "office-action-title");
-          card.firstChild.remove();
-          const price = el(card, "span", "", "office-special-price");
-          price.dataset.costTier = special2.cost < 3 ? "low" : special2.cost < 4 ? "medium" : "high";
-          el(price, "span", "Kostet");
-          el(price, "strong", `${special2.cost} Fokus`);
-          el(price, "span", "pro Benutzung", "office-special-price-unit");
-          renderEffectSummary(card, [
-            special2.heal && { target: "self", stat: "hp", delta: special2.heal },
-            special2.guard && { target: "self", label: "Schutz", delta: special2.guard },
-            special2.recoil && { target: "self", stat: "hp", delta: -special2.recoil },
-            special2.damage && { target: "opponent", stat: "hp", delta: -special2.damage, hint: "Grundschaden vor Abwehr" },
-            special2.miss && { target: "opponent", stat: "accuracy", delta: -special2.miss, unit: " %-Pkt." },
-            special2.critical && { target: "self", stat: "critical", delta: special2.critical, unit: " %-Pkt." },
-            special2.lock && { target: "opponent", label: "Gegenstand", state: "gesperrt" }
-          ].filter(Boolean));
-        }
-        if (type === "attack") {
-          const protection = incoming.cartonProtection + ((_a2 = plan.other.guard) != null ? _a2 : 0) + ((_c2 = (_b2 = plan.enemyAction.special) == null ? void 0 : _b2.guard) != null ? _c2 : 0) + (plan.enemyAction.type === "guard" ? incoming.block : 0);
-          renderEffectMarker(el(card, "span", "", "office-action-value"), { label: "Schaden", state: String(Math.max(0, outgoing.damage - protection)), hint: "Schaden bei einem normalen Treffer und erfolgreicher gegnerischer Abwehr, falls angek\xFCndigt" });
-        }
-        if (type === "guard") {
-          if (!incoming.damage) el(card, "small", "Gegner greift nicht an", "office-damage-secondary");
-          else {
-            const damage = Math.max(0, incoming.damage - outgoing.cartonProtection - ((_d2 = plan.own.guard) != null ? _d2 : 0) - outgoing.block);
-            renderEffectMarker(el(card, "span", "", "office-action-value"), { label: "Schaden", state: String(damage), hint: "Schaden bei einem normalen Treffer und erfolgreicher Abwehr" });
-          }
-        }
-      }
-    }
-    const details = el(panel, "dialog", "", "office-dialog office-effects-dialog");
-    el(details, "h3", "Aktive Effekte und Werte");
-    el(details, "p", `ARB ${step.player.hp}/${step.player.maxHP} \xB7 Fokus ${step.player.focus}/${MAX_FOCUS} \xB7 Kartons ${(_f = step.player.cartons) != null ? _f : 0}`);
-    function showEffects(showPlayer) {
-      var _a2, _b2, _c2, _d2, _e2, _f2, _g, _h;
-      details.replaceChildren();
-      el(details, "h3", "Effekt\xFCbersicht");
-      const plan = roundPreview(step, { item: selectedItem, boost });
-      el(details, "p", "Vorschau f\xFCr den Standardangriff. Tippe auf einen Wert f\xFCr seine Berechnung.", "office-muted");
-      for (const [label, state, sheet, isPlayer] of [["Du", plan.player, plan.outgoing, true], ["Gegner", plan.enemy, plan.incoming, false]]) {
-        if (isPlayer !== showPlayer) continue;
-        const traits = FIGURES[state.id];
-        el(details, "h4", `${label} \xB7 ${traits.name}`);
-        const grid = el(details, "div", "", "office-breakdown-grid");
-        statBreakdown(grid, "MISS", traits.miss, sheet.miss, sheet.influences.miss, true);
-        statBreakdown(grid, "critical", traits.critical, sheet.critical, sheet.influences.critical, true);
-        statBreakdown(grid, "parry", traits.parry, sheet.parry, sheet.influences.parry, true);
-        statBreakdown(grid, "guard", traits.guard, sheet.block, sheet.influences.block);
-        const standardAttack = Math.max(1, sheet.influences.attack.reduce((sum, [value]) => sum + (value || 0), 0));
-        statBreakdown(grid, "attack", traits.attack, standardAttack, sheet.influences.attack);
-        statBreakdown(grid, "reliability", 100 - traits.fail, 100 - sheet.fail, [[100 - traits.fail, "Grundwert"]], true);
-        if (state.gear) el(details, "p", `Ausr\xFCstung: ${(_b2 = (_a2 = ITEMS[state.gear]) == null ? void 0 : _a2.name) != null ? _b2 : state.gear}`, "office-muted");
-        el(details, "p", `ARB ${state.hp}/${state.maxHP} \xB7 Fokus ${state.focus}/${MAX_FOCUS} \xB7 SCHUTZ ${sheet.cartonProtection}`, "office-muted");
-        const selection = isPlayer ? plan.selection : step.intent.item;
-        const effect = (_c2 = ITEMS[selection == null ? void 0 : selection.id]) == null ? void 0 : _c2.effect;
-        if (effect) {
-          const group = el(details, "div", "", "office-effect-details");
-          el(group, "strong", `${ITEMS[selection.id].name} \xB7 bei Einsatz`);
-          renderEffectSummary(group, itemEffectMarkers(ITEMS[selection.id]));
-        }
-        if (((_d2 = state.active) == null ? void 0 : _d2.guard) || ((_e2 = state.active) == null ? void 0 : _e2.noGuardFocus)) el(details, "p", `Aktiver Schutz: ${(_f2 = state.active.guard) != null ? _f2 : 0}${state.active.noGuardFocus ? " \xB7 kein Abwehrfokus" : ""}`);
-        for (const pending of (_g = state.pending) != null ? _g : []) el(details, "p", `Runde ${pending.round}: ARB +${pending.heal}`);
-        if (Object.keys((_h = state.next) != null ? _h : {}).length) {
-          const laterEffects = itemModifierMarkers(state.next, "N\xE4chste Runde");
-          renderEffectSummary(details, laterEffects);
-        }
-      }
-      button(details, "Schlie\xDFen", () => details.close());
-      details.showModal();
-    }
-    for (const [card, isPlayer] of [[playerCard, true], [enemyCard, false]]) {
-      const open = () => showEffects(isPlayer);
-      card.setAttribute("role", "button");
-      card.setAttribute("tabindex", "0");
-      card.setAttribute("aria-label", `Stats von ${FIGURES[(isPlayer ? step.player : step.enemy).id].name} anzeigen`);
-      card.addEventListener("click", open);
-      card.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          open();
-        }
-      });
-      el(card, "span", "Stats", "office-fighter-info").setAttribute("aria-hidden", "true");
-    }
-    const strengthRows = [playerCard, enemyCard].map((card) => {
-      const row = document.createElement("div");
-      row.className = "office-fighter-stats office-enemy-strengths";
-      card.querySelector(".office-will-bar").after(row);
-      return row;
-    });
-    function updateEnemyStats() {
-      const plan = roundPreview(step, { item: selectedItem, boost });
-      for (const [row, sheet] of [[strengthRows[0], plan.outgoing], [strengthRows[1], plan.incoming]]) {
-        row.replaceChildren();
-        const attack = Math.max(1, sheet.influences.attack.reduce((sum, [value]) => sum + (value || 0), 0));
-        for (const [stat, value] of [["attack", attack], ["guard", sheet.block]]) {
-          const tag = el(row, "span", "", "office-special-stat-marker");
-          specialStatBadge(tag, STAT_BADGES[stat]);
-          el(tag, "strong", String(value), "office-special-marker-value");
-        }
-      }
-    }
-    const oldDraw = draw;
-    draw = () => {
-      oldDraw();
-      updateEnemyStats();
-    };
-    draw();
-  }
   function offerCard(parent, label, description, activate, disabled) {
     const card = button(parent, label, activate, { disabled });
     el(card, "small", description);
     return card;
   }
   function chooseReplacement(parent, items, item, callback) {
-    if (!item || ITEMS[item].kind || items.length < INVENTORY_SIZE) {
+    if (!item || CARD_ITEMS[item].kind || items.length < INVENTORY_SIZE) {
       callback();
       return;
     }
     const dialog = el(parent, "dialog", "", "office-dialog");
     el(dialog, "h3", "Inventar voll");
-    el(dialog, "p", `Platz schaffen f\xFCr ${ITEMS[item].name}`);
+    el(dialog, "p", `Platz schaffen f\xFCr ${CARD_ITEMS[item].name}`);
     for (const [index, id] of items.entries()) {
-      button(dialog, `${ITEMS[id].name} ersetzen`, () => {
+      button(dialog, `${CARD_ITEMS[id].name} ersetzen`, () => {
         dialog.remove();
         callback(index);
       });
@@ -2441,6 +2348,7 @@ function figurenstimmeDatei(id) {
     const summary = el(panel, "p", `${step.result.rounds.length} Runden \xB7 ${step.result.damageTaken} Schaden erlitten \xB7 ${step.player.hp} LP \xFCbrig`);
     if (step.result.timedOut) el(summary, "small", " \xB7 Das Kampflimit wurde erreicht.");
     const reasons = el(panel, "ul", "", "office-awards");
+    const talents = step.result.won && step.player.talents ? el(panel, "section", "", "office-talents") : null;
     const choices = el(panel, "div", "", "office-choices office-loot");
     choices.hidden = true;
     const after = el(panel, "div", "", "office-after");
@@ -2459,14 +2367,20 @@ function figurenstimmeDatei(id) {
         el(reasons, "li", `In diesem Kampf verdient \xB7 +${hours(step.player.hours - step.previousHours)}`);
       }
       choices.hidden = false;
+      const draft = talents ? talentEditor(talents, step.player.id, step.player.talents) : void 0;
       for (const id of step.loot) {
-        const item = ITEMS[id];
+        const item = CARD_ITEMS[id];
         const suffix = item.rare ? " \xB7 Selten" : item.kind ? " \xB7 Ausr\xFCstung" : "";
-        const currentGear = ITEMS[step.player.gear];
+        const currentGear = CARD_ITEMS[step.player.gear];
         const replacement = item.kind && currentGear ? `Ersetzt ${step.player.gearIsSubscription ? personalItemName(currentGear) : currentGear.name}. ` : "";
-        offerCard(choices, item.name + suffix, replacement + item.description, () => chooseReplacement(panel, step.player.inventory, id, (replace) => advance({ item: id, replace })));
+        offerCard(choices, item.name + suffix, replacement + item.description, () => chooseReplacement(panel, step.player.inventory, id, (replace) => advance({ item: id, replace, talents: draft })));
       }
-      button(after, step.finished || !step.result.won ? "Durchlauf ansehen" : "Weitergehen", () => advance({}), { primary: true });
+      button(
+        after,
+        step.finished || !step.result.won ? "Durchlauf ansehen" : "Weitergehen",
+        () => advance({ talents: draft }),
+        { primary: true }
+      );
     }
     const skip = step.result.won && !reduced ? button(after, "Animation \xFCberspringen", reveal) : void 0;
     if (!skip) {
@@ -2495,17 +2409,7 @@ function figurenstimmeDatei(id) {
   function routeScreen(step) {
     heading(step, `Weiter ins ${step.branchName === "IT" ? "IT-B\xFCro" : "Lager"}`);
     el(panel, "p", `N\xE4chster Kampf \xB7 ${FIGURES[step.next.id].name} \xB7 ${step.next.room}`, "office-intent");
-    let selected = step.player.special;
-    const choices = el(panel, "div");
-    function renderChoices() {
-      choices.textContent = "";
-      specialChoices(choices, FIGURES[step.player.id], selected, (index) => {
-        selected = index;
-        renderChoices();
-      });
-    }
-    renderChoices();
-    button(panel, "Spezialattacke best\xE4tigen", () => advance({ special: selected }), { primary: true });
+    button(panel, "Weitergehen", () => advance({}), { primary: true });
   }
   function pauseScreen(step) {
     var _a, _b;
@@ -2525,7 +2429,7 @@ function figurenstimmeDatei(id) {
       const row = el(panel, "div", "", "office-choices");
       for (const [index, offer] of step.offers.entries()) {
         if (offer.station !== station) continue;
-        const item = ITEMS[offer.item];
+        const item = CARD_ITEMS[offer.item];
         offerCard(
           row,
           `${(_a = item == null ? void 0 : item.name) != null ? _a : offer.name} \xB7 ${hours(offer.price)} Std.`,
@@ -2538,7 +2442,7 @@ function figurenstimmeDatei(id) {
     button(panel, "Weiter ohne Einkauf", () => advance({ acceptEvent }), { primary: true });
   }
   function showLog() {
-    var _a, _b, _c;
+    var _a, _b;
     const dialog = el(document.body, "dialog", "", "office-dialog");
     el(dialog, "h2", "Kampfprotokoll");
     for (const fight2 of log) {
@@ -2548,16 +2452,15 @@ function figurenstimmeDatei(id) {
         const row = el(section, "div", "", "office-log-round");
         el(row, "strong", `Runde ${round.round} \xB7 ${(_a = labels[round.action]) != null ? _a : round.action}`);
         roundReport(row, round);
-        for (const [title, odds, hit, defense] of [
-          ["Dein Angriff", round.outgoing, round.dealt, round.received],
-          ["Gegner", round.incoming, round.received, round.dealt]
+        for (const [title, odds, hit] of [
+          ["Dein Angriff", round.outgoing, round.dealt],
+          ["Gegner", round.incoming, round.received]
         ]) {
           const detail = el(row, "details");
           el(detail, "summary", `${title} \xB7 Chancen und W\xFCrfe`);
           el(detail, "p", `MISS ${odds.miss} % \xB7 CRITICAL ${odds.critical} % \xB7 Angriffswurf ${(_b = hit.attackRoll) != null ? _b : "\u2013"}`);
-          el(detail, "p", `Abwehrfehler ${odds.fail} % \xB7 Parade ${odds.parry} % \xB7 Abwehrwurf ${(_c = defense.defenseRoll) != null ? _c : "\u2013"}`);
           for (const [kind, influences] of Object.entries(odds.influences)) {
-            if (influences.length) el(detail, "p", `${{ miss: "MISS", critical: "CRITICAL", parry: "Parade", attack: "Angriff", block: "Abwehrst\xE4rke" }[kind]} \xB7 ${influences.map(([value, name]) => `${name} ${value > 0 ? "+" : ""}${value}`).join(", ")}`);
+            if (influences.length) el(detail, "p", `${{ miss: "MISS", critical: "CRITICAL", attack: "Angriff", block: "Abwehr" }[kind]} \xB7 ${influences.map(([value, name]) => `${name} ${value > 0 ? "+" : ""}${value}`).join(", ")}`);
           }
         }
       }
@@ -2574,45 +2477,61 @@ function figurenstimmeDatei(id) {
     button(panel, "Neuer Zufallsdurchlauf", () => start(randomSeed()), { primary: true });
     button(panel, "Gleichen Seed wiederholen", () => start(run.seed));
   }
-  var screens = { setup, round: roundScreen, route: routeScreen, pause: pauseScreen, result: resultScreen };
+  function cardRoundScreen(step) {
+    window.scrollTo(0, 0);
+    const frame = el(panel, "iframe", "", "office-card-frame");
+    frame.title = "Kartenkampf gegen " + FIGURES[step.enemy.id].name;
+    const run = game;
+    frame.addEventListener("load", () => {
+      if (game !== run || !frame.isConnected) return;
+      const cards = frame.contentWindow.wichtelKartenkampf;
+      if (!cards) {
+        frame.replaceWith(el(panel, "p", "Der Kartenkampf konnte nicht geladen werden.", "office-event"));
+        return;
+      }
+      cards.start({
+        round: step,
+        room: paths[step.room],
+        figures: { player: FIGURES[step.player.id], enemy: FIGURES[step.enemy.id] },
+        itemName: (id) => CARD_ITEMS[id].name,
+        random: randomSource((step.seed ^ Math.imul(step.position, 2654435769)) >>> 0),
+        prepare: (command) => officeCardPreview(screen.value, command),
+        complete: (command) => {
+          var _a;
+          if (game !== run || !frame.isConnected) return null;
+          screen = game.next(command);
+          if (((_a = screen.value) == null ? void 0 : _a.type) === "card-round") return screen.value;
+          showScreen();
+          return null;
+        }
+      });
+    }, { once: true });
+    frame.src = "./kartenkampf.html?bueroweg=1";
+    const resize = new ResizeObserver(() => {
+      if (!frame.isConnected) return resize.disconnect();
+      frame.style.setProperty("--office-card-top", frame.getBoundingClientRect().top + scrollY + "px");
+    });
+    resize.observe(document.querySelector("main > header"));
+    resize.observe(frame);
+  }
+  var screens = { setup, "card-round": cardRoundScreen, route: routeScreen, pause: pauseScreen, result: resultScreen };
+  function showScreen() {
+    var _a;
+    panel.classList.toggle("office-card-mode", ((_a = screen.value) == null ? void 0 : _a.type) === "card-round");
+    panel.textContent = "";
+    (screen.done ? finished : screens[screen.value.type])(screen.value);
+  }
   function advance(action) {
-    var _a, _b;
     clearTimers();
     leaveSetup == null ? void 0 : leaveSetup();
     leaveSetup = void 0;
     stopPreviewVoice();
-    const previousScreen = screen;
     screen = game.next(action);
-    if (((_a = previousScreen == null ? void 0 : previousScreen.value) == null ? void 0 : _a.type) === "round" && ((_b = screen.value) == null ? void 0 : _b.type) === "result") {
-      const resultScreenState = screen;
-      const last = screen.value.result.rounds.at(-1);
-      const prior = previousScreen.value;
-      const resolution = {
-        ...prior,
-        resolving: true,
-        previous: last,
-        player: { ...prior.player, hp: last.playerHP, focus: last.focus },
-        enemy: { ...prior.enemy, hp: last.enemyHP }
-      };
-      screen = { done: false, value: resolution };
-      panel.textContent = "";
-      roundScreen(resolution);
-      const continueToResult = () => {
-        clearTimers();
-        screen = resultScreenState;
-        panel.textContent = "";
-        resultScreen(screen.value);
-      };
-      button(panel, "Weiter zum Ergebnis", continueToResult);
-      later(6e3, continueToResult);
-      return;
-    }
-    panel.textContent = "";
-    (screen.done ? finished : screens[screen.value.type])(screen.value);
+    showScreen();
   }
   var randomSeed = () => Math.floor(Math.random() * 4294967296);
   function start(seed2) {
-    game = playOffice(seed2);
+    game = playOffice(seed2, { combat: "cards" });
     log = [];
     logButton.hidden = true;
     seedInput.value = seed2;

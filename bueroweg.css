@@ -1,3 +1,9 @@
+.office.office-card-mode { padding: 0; border: 0; background: transparent; }
+.office-card-frame {
+  display: block; width: 100%; height: max(360px, calc(100dvh - var(--office-card-top, 0px)));
+  margin: 0; border: 0;
+}
+
 .office {
   --office-gold: #f3cf80;
   --office-dim: #c1ccbd;
@@ -225,11 +231,14 @@
 .office .office-values:hover { border-color: #9ab283; }
 .office-values:focus-visible { outline: 2px solid var(--office-gold); outline-offset: -2px; }
 .office-stat-plot { position: relative; display: grid; flex: 1; }
-.office-stat-list { position: relative; z-index: 1; display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: .32rem; }
+.office-stat-list { position: relative; z-index: 1; display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); gap: .32rem; }
 .office-stat-row { --stat-value-width: 3.75rem; display: grid; align-content: center; gap: .22rem; padding-left: .2rem; font-size: .87rem; line-height: 1.15; }
 .office-stat-label { display: grid; gap: .11rem; padding-right: calc(var(--stat-value-width) + .25rem); text-shadow: 0 1px 3px #142a21; }
 .office-stat-title { display: flex; align-items: baseline; gap: .3rem; font-weight: 650; }
-.office-stat-code { flex: 0 0 3em; border-radius: .2rem; background: var(--stat-bar); color: #1c3025; text-align: center; font-size: .76em; font-weight: 800; text-shadow: none; }
+.office-stat-tag {
+  display: inline-block; padding: .12em .36em; border-radius: .2rem; background: var(--stat-bar);
+  color: #1c3025; font-size: .82em; font-weight: 800; line-height: 1.15; text-shadow: none; white-space: nowrap;
+}
 .office-special-card { position: relative; }
 .office-special-heading { container-type: inline-size; display: grid; align-content: start; justify-items: start; gap: .2rem; min-height: 3rem; padding-inline-end: 6rem; line-height: 1.2; }
 .office-special-name {
@@ -303,13 +312,10 @@
 .office-special-heading .office-special-marker-target { font-size: .7rem; }
 .office-item-summary .office-special-marker-target { font-size: .82rem; }
 .office-special-marker-label { background: #d3d5ca; color: #1c3025; font-weight: 800; text-transform: uppercase; }
-.office-special-stat-marker .office-special-stat-code { flex: none; margin: 0; border-radius: 0; font-size: inherit; }
+.office-special-stat-marker .office-stat-tag { border-radius: 0; font-size: inherit; }
 .office-special-marker-value[data-direction="positive"] { color: #b1db9f; }
 .office-special-marker-value[data-direction="negative"] { color: #ffa799; }
 .office-effect-row-time { text-transform: none; }
-.office-special-stat-code { margin-inline-start: .16em; padding-inline: .28em; text-decoration: none; }
-.office-special-stat-name { white-space: nowrap; }
-.office-special-stat-name .office-special-stat-code { margin-inline-start: 0; }
 .office-special-detail { display: none; }
 .office button[aria-pressed="true"] .office-special-detail { display: block; color: #d8d9bf; }
 .office-stat-description { color: var(--office-dim); font-size: .8em; line-height: 1.2; }
@@ -323,9 +329,8 @@
 .radar-callout .radar-card { fill: #172d22; stroke: var(--radar-color); stroke-opacity: .6; }
 .radar-callout line { stroke: var(--radar-color); stroke-width: 1.15; stroke-opacity: .8; }
 .radar-callout circle { fill: var(--radar-color); }
-.radar-callout .radar-label { fill: #f9f2df; font-size: 11px; }
-.radar-callout .radar-code-tag { fill: var(--radar-color); }
-.radar-callout .radar-code { fill: #1c3025; font-size: 12px; font-weight: 800; }
+.radar-callout .radar-label { fill: #1c3025; font-size: 9.5px; font-weight: 800; }
+.radar-callout .radar-label-tag { fill: var(--radar-color); }
 .radar-callout .radar-value { fill: var(--radar-color); font-size: 12px; font-weight: bold; }
 .office-stat-label, .office-stat-value, .office-stat-track, .radar-labels { transition: opacity var(--stat-switch-duration) var(--stat-switch-easing); }
 .radar-plot { opacity: .46; transform: scale(1.45); transform-box: view-box; transform-origin: center; transition: transform var(--stat-switch-duration) var(--stat-switch-easing), opacity var(--stat-switch-duration) var(--stat-switch-easing); }
@@ -442,6 +447,66 @@
 .office-counter { font-size: 1.35rem; font-weight: bold; color: var(--office-gold); }
 .office-awards { margin-bottom: .25rem; }
 .office-after { display: flex; flex-wrap: wrap; gap: .5rem; }
+.office-loadout.office-skilltree-scroll { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.office-skilltree-card-header {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: .15rem; margin-bottom: .25rem;
+}
+.office-skilltree-story { font-size: .82rem; line-height: 1.32; color: #d7eadb; }
+.office-skilltree-levels {
+  display: grid; grid-template-columns: repeat(4, 44px);
+  touch-action: pan-y pinch-zoom;
+}
+.office .office-skilltree-levels button,
+.office .office-skilltree-levels button[aria-pressed="true"] {
+  display: grid; place-items: center; width: 44px; min-height: 44px;
+  padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none;
+}
+.office-skilltree-circle {
+  display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px;
+  border: 2px solid #f0c279; border-radius: 50%;
+  background: #f0c279; color: #281c10; font-size: .8rem; font-weight: 800;
+}
+.office-skilltree-levels button[aria-pressed="true"] .office-skilltree-circle {
+  outline: 1px solid #f0c279; outline-offset: 2px;
+}
+.office-skilltree-locked .office-skilltree-circle {
+  background: transparent; color: #f0c279; opacity: .72;
+}
+.office-skilltree-locked[aria-pressed="true"] .office-skilltree-circle { opacity: .83; }
+@media (hover: hover) {
+  .office-skilltree-levels button:hover .office-skilltree-circle { border-width: 4px; opacity: 1; }
+}
+.office .office-skilltree-effects { display: flex; flex-wrap: wrap; gap: .22rem; }
+.office-skilltree-effects .office-special-stat-marker { font-size: .76rem; }
+.office-skilltree-ability { display: grid; gap: .15rem; font-size: .78rem; }
+.office-talents:empty { display: none; }
+.office-talent-branch {
+  margin-block: .5rem; padding: .5rem;
+  border: 1px solid var(--office-line); border-radius: .55rem;
+  background: #19372b;
+}
+.office .office-talent-branch .office-special-name {
+  color: var(--office-gold); margin: 0; font-size: clamp(.85rem, 3.8vw, 1.08rem);
+}
+.office-skilltree .office-talent-branch[data-selected] {
+  border-color: var(--office-gold); box-shadow: inset 0 0 0 1px var(--office-gold);
+}
+.office .office-skilltree-card-button {
+  position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%;
+  padding: 0; border: 0; border-radius: inherit; background: transparent; box-shadow: none;
+}
+.office .office-skilltree-card-button:is(:hover, :active, [aria-pressed="true"]) {
+  border: 0; background: transparent; box-shadow: none;
+}
+.office-skilltree .office-skilltree-levels { position: relative; z-index: 2; }
+.office-talent-actions, .office-talent-points {
+  display: flex; align-items: center; gap: .3rem;
+}
+.office-talent-actions { flex-wrap: wrap; justify-content: space-between; }
+.office-talent-level { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.office .office-talent-branch button { min-height: 44px; }
+.office .office-talent-points button { min-width: 44px; padding: 0; font-size: 1.15rem; }
 .loot-star { position: absolute; z-index: 1; left: 50%; top: 72%; pointer-events: none; color: #fff3ac; font-size: 2rem; line-height: 1; text-shadow: 0 0 12px #fff3ac, 0 0 25px #e99839; animation: star-flight 1.04s both; }
 .loot-star-left { --star-edge: -28%; --star-land: -14%; --trail: 1; }
 .loot-star-right { --star-edge: 28%; --star-land: 14%; --trail: -1; }

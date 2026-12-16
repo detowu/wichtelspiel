@@ -1,5 +1,6 @@
 import { officeRoute, randomSource } from "./kampf.mjs";
-import { BOSSES, CARTON_COVER, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_ITEMS } from "./spielwerte.mjs?v=8";
+import { talentEffects, updateTalents } from "./spielertalente.mjs";
+import { BOSSES, CARD_ITEMS, CARTON_COVER, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_ITEMS } from "./spielwerte.mjs?v=13";
 
 export const MAX_FOCUS = 5;
 export const INVENTORY_SIZE = 4;
@@ -44,54 +45,55 @@ function actionPower(action, traits, modifiers) {
   return Math.max(1, traits.attack + (modifiers.attack ?? 0) + Number(action.boost));
 }
 
-function chanceSheet(actor, opponent, action, opposingAction, own, other, climate, opening, ownItem = {}, otherItem = {}) {
+function chanceSheet(actor, opponent, action, opposingAction, own, other, climate, opening, ownItem, otherItem, items) {
   const traits = FIGURES[actor.id];
   const opponentTraits = FIGURES[opponent.id];
-  const passive = ITEMS[actor.gear]?.passive ?? {};
-  const gear = ITEMS[actor.gear]?.passive ?? {};
-  const passiveFactors = key => [[gear[key], "Ausrüstung"]];
+  const passive = items[actor.gear]?.passive ?? {};
+  const { stats: talents } = talentEffects(actor.id, actor.talents);
+  const passiveFactors = key => [[passive[key], "Ausrüstung"]];
   const activeFactors = (effect, item, key, label) => [[(effect[key] ?? 0) - (item[key] ?? 0), label], [item[key], "Gewählter Gegenstand"]];
   const attackMiss = [
-    [traits.miss, "Grundwert"], ...passiveFactors("miss"), ...activeFactors(own, ownItem, "miss", "Aktiver Effekt"),
+    [traits.miss, "Grundwert"], [talents.miss, "Talente"], ...passiveFactors("miss"), ...activeFactors(own, ownItem, "miss", "Aktiver Effekt"),
     ...activeFactors(other, otherItem, "enemyMiss", "Gegnerischer Effekt"), [opposingAction.special?.miss, "Gegnerische Spezialattacke"],
     [opponent.cartons * CARTON_COVER.missPerCarton, "Kartondeckung"], [opening?.miss, "Auftakt"],
     [climate === "Kälte" ? 6 : 0, "Kälte"],
     [traits.group === "project" && opponentTraits.group === "it" ? 8 : 0, "IT-Vorteil"],
   ];
   const criticalFactors = [
-    [traits.critical, "Grundwert"], ...passiveFactors("critical"), [action.special?.critical, "Spezialattacke"],
+    [traits.critical, "Grundwert"], [talents.critical, "Talente"], ...passiveFactors("critical"), [action.special?.critical, "Spezialattacke"],
     [traits.group === "art" && opponentTraits.group === "it" ? 8 : 0, "Artists-Vorteil"],
   ];
-  const parryFactors = [
+  const parryFactors = items === ITEMS ? [
     [traits.parry, "Grundwert"], ...passiveFactors("parry"), ...activeFactors(own, ownItem, "parry", "Aktiver Effekt"),
     [traits.group === "project" && opponentTraits.group === "art" ? 8 : 0, "Projektleitungs-Vorteil"],
-  ];
+  ] : [];
   const total = factors => factors.reduce((sum, [value]) => sum + (value ?? 0), 0);
   const fail = traits.fail;
   const parry = limit(total(parryFactors), 0, 100 - fail);
   const miss = limit(total(attackMiss), 0, 95);
   const critical = limit(total(criticalFactors), 0, 100 - miss);
-  const block = Math.max(0, traits.guard + (passive.block ?? 0) + (own.block ?? 0) -
+  const block = Math.max(0, traits.guard + talents.guard + (passive.block ?? 0) + (own.block ?? 0) -
     Number(climate === "Hitze") + Number(action.type === "guard" && action.boost));
   const damage = actionPower(action, traits, {
-    attack: (own.attack ?? 0) + (passive.attack ?? 0) - (actor.attackPenalty ?? 0),
+    attack: talents.attack + (own.attack ?? 0) + (passive.attack ?? 0) - (actor.attackPenalty ?? 0),
   });
   const cartonProtection = actor.cartons === CARTON_COVER.max ? CARTON_COVER.fullProtection : 0;
   return {
-    miss, critical, hit: 100 - miss - critical, fail, parry, guard: 100 - fail - parry, block,
+    miss, critical, hit: 100 - miss - critical, block,
+    ...(items === ITEMS ? { fail, parry, guard: 100 - fail - parry } : {}),
     damage, cartonProtection,
     influences: { miss: attackMiss.filter(([value]) => value), critical: criticalFactors.filter(([value]) => value),
       parry: parryFactors.filter(([value]) => value),
-      attack: [[traits.attack, "Grundwert"], ...passiveFactors("attack"), ...activeFactors(own, ownItem, "attack", "Aktiver Effekt"), [-(actor.attackPenalty ?? 0), "Angriffsmalus"], [Number(action.boost), "Fokus"]].filter(([value]) => value),
-      block: [[traits.guard, "Grundwert"], ...passiveFactors("block"), ...activeFactors(own, ownItem, "block", "Aktiver Effekt"), [climate === "Hitze" ? -1 : 0, "Hitze"], [Number(action.type === "guard" && action.boost), "Fokus"]].filter(([value]) => value) },
+      attack: [[traits.attack, "Grundwert"], [talents.attack, "Talente"], ...passiveFactors("attack"), ...activeFactors(own, ownItem, "attack", "Aktiver Effekt"), [-(actor.attackPenalty ?? 0), "Angriffsmalus"], [Number(action.boost), "Fokus"]].filter(([value]) => value),
+      block: [[traits.guard, "Grundwert"], [talents.guard, "Talente"], ...passiveFactors("block"), ...activeFactors(own, ownItem, "block", "Aktiver Effekt"), [climate === "Hitze" ? -1 : 0, "Hitze"], [Number(action.type === "guard" && action.boost), "Fokus"]].filter(([value]) => value) },
   };
 }
 
-function effectivePlayer(player, selection) {
-  const effect = ITEMS[selection?.id]?.effect ?? {};
+function effectivePlayer(player, selection, items) {
+  const effect = items[selection?.id]?.effect ?? {};
   return {
     ...player,
-    focus: limit(player.focus + (effect.focus ?? 0), 0, MAX_FOCUS),
+    ...(items === ITEMS ? { focus: limit(player.focus + (effect.focus ?? 0), 0, MAX_FOCUS) } : {}),
     cartons: player.cartons + (effect.carton ?? 0),
   };
 }
@@ -104,22 +106,67 @@ function mergeEffects(active, itemEffect) {
   return merged;
 }
 
-export function roundPreview(step, command = {}) {
+export function roundPreview(step, command = {}, items = ITEMS) {
   const selection = step.options.find(option => option.index === command.item);
-  const player = effectivePlayer(step.player, selection);
-  const enemy = effectivePlayer(step.enemy, step.intent.item);
+  const player = effectivePlayer(step.player, selection, items);
+  const enemy = effectivePlayer(step.enemy, step.intent.item, items);
   const type = ["attack", "guard", "special"].includes(command.type) ? command.type : "attack";
-  const boost = type !== "special" && !!command.boost && player.focus >= 1;
+  const boost = items === ITEMS && type !== "special" && !!command.boost && player.focus >= 1;
   const action = { type, boost, special: type === "special" ? FIGURES[player.id].specials[player.special] : undefined };
-  const own = mergeEffects(step.player.active, ITEMS[selection?.id]?.effect);
-  const other = mergeEffects(step.enemy.active, ITEMS[step.intent.item?.id]?.effect);
+  const ownItem = items[selection?.id]?.effect ?? {};
+  const otherItem = items[step.intent.item?.id]?.effect ?? {};
+  const own = mergeEffects(step.player.active, ownItem);
+  const other = mergeEffects(step.enemy.active, otherItem);
   const enemyAction = step.intent.action;
   return {
     action, enemyAction, selection, player, enemy, own, other,
     allowed: type !== "special" || player.focus >= action.special.cost,
-    outgoing: chanceSheet(player, enemy, action, enemyAction, own, other, step.climate, step.opening, ITEMS[selection?.id]?.effect, ITEMS[step.intent.item?.id]?.effect),
-    incoming: chanceSheet(enemy, player, enemyAction, action, other, own, step.climate, undefined, ITEMS[step.intent.item?.id]?.effect, ITEMS[selection?.id]?.effect),
+    outgoing: chanceSheet(player, enemy, action, enemyAction, own, other, step.climate, step.opening, ownItem, otherItem, items),
+    incoming: chanceSheet(enemy, player, enemyAction, action, other, own, step.climate, undefined, otherItem, ownItem, items),
   };
+}
+
+export function officeCardPreview(step, command = {}) {
+  const attack = command.phase === "attack";
+  const fits = (move, attacking) => attacking || !move.damage || move.guard || move.heal || move.miss || move.lock;
+  const enemySpecial = step.intent.action.special;
+  const enemyAction = enemySpecial && fits(enemySpecial, !attack) ? step.intent.action
+    : { type: attack ? "guard" : "attack", boost: false };
+  const selection = itemOptions(step.player, enemyAction.special?.lock);
+  const cardStep = { ...step, options: selection, intent: { ...step.intent, action: enemyAction } };
+  const plan = roundPreview(cardStep, { item: command.item, type: attack ? "attack" : "guard" }, CARD_ITEMS);
+  const profile = (sheet, action, effects) => ({
+    attack: sheet.damage, guard: sheet.block,
+    miss: sheet.miss, critical: sheet.critical,
+    protection: sheet.cartonProtection + (action.special?.guard ?? 0) + (effects.guard ?? 0),
+  });
+  const hpAfter = (actor, chosenItem, action) =>
+    Math.min(actor.maxHP, actor.hp + (CARD_ITEMS[chosenItem?.id]?.effect?.heal ?? 0) + (action.special?.heal ?? 0));
+  return {
+    plan, options: selection,
+    talent: talentEffects(step.player.id, step.player.talents).ability,
+    player: profile(plan.outgoing, plan.action, plan.own),
+    robin: profile(plan.incoming, plan.enemyAction, plan.other),
+    playerHP: hpAfter(step.player, plan.selection, plan.action),
+    enemyHP: hpAfter(step.enemy, step.intent.item, plan.enemyAction),
+  };
+}
+
+function cardStrikes(player, enemy, command, plan) {
+  const attack = command.phase === "attack";
+  const attacker = attack ? player : enemy;
+  const defender = attack ? enemy : player;
+  const action = attack ? plan.action : plan.enemyAction;
+  const result = command.cards ?? {};
+  const damage = Number.isFinite(result.damage) ? limit(result.damage, 0, defender.hp) : 0;
+  const strike = {
+    attacker: attacker.id, defender: defender.id, attackRoll: result.attackRoll ?? null,
+    miss: !!result.miss && !damage, critical: !!result.critical, damage,
+    recoil: result.attack > 0 ? action.special?.recoil ?? 0 : 0,
+  };
+  const idle = { attacker: defender.id, defender: attacker.id, attackRoll: null,
+    miss: false, critical: false, damage: 0, recoil: 0 };
+  return attack ? [strike, idle] : [idle, strike];
 }
 
 function applyHeal(actor, amount) {
@@ -136,14 +183,16 @@ function useItem(actor, selection, effect, round, notes) {
   notes.push(`${FIGURES[actor.id].name} nutzt ${ITEMS[selection.id].name}.`);
 }
 
-function intentFor(enemy, round, random) {
+function intentFor(enemy, round, random, useCards) {
   const boss = BOSSES[enemy.id];
   const specials = FIGURES[enemy.id].specials;
   const item = boss && round >= 2 && !enemy.gearUsed ? { id: enemy.gear, index: "gear" } : undefined;
   const index = boss?.schedule[round] ?? 0;
   const special = specials[index];
-  const focus = limit(enemy.focus + (ITEMS[item?.id]?.effect?.focus ?? 0), 0, MAX_FOCUS);
-  if ((boss?.schedule[round] !== undefined || round % 3 === 0) && focus >= special.cost) {
+  const scheduled = boss?.schedule[round] !== undefined;
+  const useSpecial = useCards ? scheduled : (scheduled || round % 3 === 0) &&
+    limit(enemy.focus + (ITEMS[item?.id]?.effect?.focus ?? 0), 0, MAX_FOCUS) >= special.cost;
+  if (useSpecial) {
     return { action: { type: "special", special, boost: false }, item };
   }
   return { action: { type: round % 4 === 0 || random() < 0.12 ? "guard" : "attack", boost: false }, item };
@@ -176,7 +225,7 @@ function activatePending(actor, round, notes) {
   actor.pending = actor.pending.filter(entry => entry.round > round);
 }
 
-function randomCombatEvent(player, enemy, random) {
+function randomCombatEvent(player, enemy, random, useCards) {
   switch (roll(random) % 4) {
     case 0:
       player.active.miss = (player.active.miss ?? 0) + 10;
@@ -192,25 +241,33 @@ function randomCombatEvent(player, enemy, random) {
       enemy.active.miss = (enemy.active.miss ?? 0) + 18;
       return "Elke saugt im Büro · Der Gegner wird abgelenkt.";
     default:
+      if (useCards) {
+        player.active.attack = (player.active.attack ?? 0) + 1;
+        player.active.block = (player.active.block ?? 0) + 1;
+        return "Kurze Freigabe von Michael Mack · +1 Angriff und Abwehr in dieser Phase.";
+      }
       player.focus = Math.min(MAX_FOCUS, player.focus + 1);
       return "Kurze Freigabe von Michael Mack · +1 Fokus.";
   }
 }
 
-function* fight(state, encounter, context, random) {
+function* fight(state, encounter, context, random, useCards) {
   const { stage, id, room, climate } = encounter;
   const boss = BOSSES[id];
-  const enemyHP = boss ? (id === "finale" ? 32 : 21 + stage) : 13 + stage * 2;
-  const enemy = { id, hp: enemyHP, maxHP: enemyHP, focus: boss ? MAX_FOCUS : 0, gear: boss?.equipment,
+  const enemyHP = useCards ? FIGURES[id].hp : boss ? (id === "finale" ? 32 : 21 + stage) : 13 + stage * 2;
+  const enemy = { id, hp: enemyHP, maxHP: enemyHP, gear: boss?.equipment,
     inventory: [], pending: [], special: 0, attackPenalty: 1 };
+  if (!useCards) enemy.focus = boss ? MAX_FOCUS : 0;
   const player = state;
   const startCartons = () => pick([0, 0, 1, 1, 2], random);
   for (const actor of [player, enemy]) {
     Object.assign(actor, { cartons: startCartons(), gearUsed: false, next: {}, active: {}, pending: [] });
   }
-  player.focus = limit(player.openingFocus, 0, MAX_FOCUS);
+  if (!useCards) {
+    player.focus = limit(player.openingFocus, 0, MAX_FOCUS);
+    player.openingFocus = 0;
+  }
   const opening = player.opening;
-  player.openingFocus = 0;
   player.opening = {};
   const targetRounds = boss ? 6 : 4;
   const eventRound = random() < 0.38 ? pick([2, 3, 4], random) : 0;
@@ -221,29 +278,37 @@ function* fight(state, encounter, context, random) {
     const notes = [];
     activatePending(player, round, notes);
     activatePending(enemy, round, notes);
-    const combatEvent = round === eventRound ? randomCombatEvent(player, enemy, random) : undefined;
+    const combatEvent = round === eventRound ? randomCombatEvent(player, enemy, random, useCards) : undefined;
     if (combatEvent) notes.push(combatEvent);
-    const intent = intentFor(enemy, round, random);
-    const snapshot = { type: "round", ...context, ...encounter, position: stage + 1, round, targetRounds,
+    const intent = intentFor(enemy, round, random, useCards);
+    const snapshot = { type: useCards ? "card-round" : "round", ...context, ...encounter, position: stage + 1, round, targetRounds,
       opening: round === 1 ? opening : undefined, player: copyState(player), enemy: copyState(enemy),
       intent, options: itemOptions(player, intent.action.special?.lock), notes, combatEvent, previous: rounds[rounds.length - 1], time: clock(stage) };
     let command = (yield snapshot) ?? {};
-    let plan = roundPreview(snapshot, command);
+    const preview = command => useCards ? officeCardPreview(snapshot, command).plan : roundPreview(snapshot, command);
+    let plan = preview(command);
     while (!plan.allowed) {
       command = (yield { ...snapshot, error: "Für diese Spezialattacke fehlt Fokus." }) ?? {};
-      plan = roundPreview(snapshot, command);
+      plan = preview(command);
     }
     const { action, enemyAction, outgoing, incoming, selection, own, other } = plan;
     player.cartons = plan.player.cartons;
-    player.focus = plan.player.focus - (action.special?.cost ?? Number(action.boost));
-    enemy.focus = plan.enemy.focus - (enemyAction.special?.cost ?? 0);
+    if (!useCards) {
+      player.focus = plan.player.focus - (action.special?.cost ?? Number(action.boost));
+      enemy.focus = plan.enemy.focus - (enemyAction.special?.cost ?? 0);
+    }
     useItem(player, selection, own, round, notes);
     useItem(enemy, intent.item, other, round, notes);
     applyHeal(player, action.special?.heal);
     applyHeal(enemy, enemyAction.special?.heal);
-    const dealt = strike(player, enemy, action, enemyAction, outgoing, incoming, other, random);
+    let dealt;
     let received;
-    if (dealt.damage >= enemy.hp) {
+    if (useCards) {
+      [dealt, received] = cardStrikes(player, enemy, command, plan);
+    } else {
+      dealt = strike(player, enemy, action, enemyAction, outgoing, incoming, other, random);
+    }
+    if (!useCards && dealt.damage >= enemy.hp) {
       // Keep later seeded events stable without executing the defeated opponent's strike.
       if (incoming.damage) {
         roll(random);
@@ -252,29 +317,40 @@ function* fight(state, encounter, context, random) {
       received = { attacker: enemy.id, defender: player.id, attackRoll: null, defenseRoll: null,
         miss: false, critical: false, guarded: false, parried: false, damage: 0, focus: 0, recoil: 0,
         skipped: "besiegt" };
-    } else {
+    } else if (!useCards) {
       received = strike(enemy, player, enemyAction, action, incoming, outgoing, own, random);
     }
     damageTaken += received.damage + dealt.recoil;
     player.hp = Math.max(0, player.hp - received.damage - dealt.recoil);
     enemy.hp = Math.max(0, enemy.hp - dealt.damage - received.recoil);
-    player.focus = Math.min(MAX_FOCUS, player.focus + received.focus);
-    enemy.focus = Math.min(MAX_FOCUS, enemy.focus + dealt.focus);
+    if (!useCards) {
+      player.focus = Math.min(MAX_FOCUS, player.focus + received.focus);
+      enemy.focus = Math.min(MAX_FOCUS, enemy.focus + dealt.focus);
+    }
     rounds.push({ round, action: action.special?.name ?? action.type, enemyAction: enemyAction.special?.name ?? enemyAction.type,
       item: selection?.id, enemyItem: intent.item?.id, notes, outgoing, incoming, dealt, received, boost: action.boost,
-      playerHP: player.hp, enemyHP: enemy.hp, focus: player.focus });
+      playerHP: player.hp, enemyHP: enemy.hp, ...(useCards ? {} : { focus: player.focus }) });
   }
   return { won: enemy.hp === 0 && player.hp > 0, rounds, damageTaken, targetRounds,
     cartons: player.cartons, timedOut: player.hp > 0 && enemy.hp > 0, ...encounter };
 }
 
-function shopOffers(state, stage, random) {
+function shopOffers(state, stage, random, useCards) {
   if (stage < 3) {
     return [
       { station: "Trudie", item: "kekse", price: 8 },
       { station: "Trudie", item: pick(["linzer", "snack"], random), price: 12 },
       { station: "Getränkeschrank", item: "wasser", price: 6 },
       { station: "Getränkeschrank", item: "energy", price: 10 },
+    ];
+  }
+  if (useCards) {
+    const coffee = FIGURES[state.id].coffee;
+    const miss = coffee ? -6 : -4;
+    return [
+      { station: "Kaffeemaschine", name: coffee ? "Kaffee" : "Tee",
+        description: `${miss} Prozentpunkte MISS beim Auftakt`, opening: { miss }, price: coffee ? 10 : 9 },
+      { station: "Kaffeemaschine", name: "Wasser", description: "+5 LP sofort", heal: 5, price: 7 },
     ];
   }
   return [
@@ -307,32 +383,41 @@ function lootFor(id, random) {
   return [first, other];
 }
 
-function betweenEvent(stage, random) {
-  if (stage === 1) return { ...pick(MEALS, random), title: "Mittagessen" };
+function betweenEvent(stage, random, useCards) {
+  if (stage === 1) {
+    const meal = pick(MEALS, random);
+    if (useCards && meal.openingFocus) return { name: meal.name, title: "Mittagessen", description: "+6 LP.", heal: 6 };
+    return { ...meal, title: "Mittagessen" };
+  }
   if (random() >= 0.28) return undefined;
   return pick([
     { title: "1857 Burger ist da", name: "Smashburger", description: "+8 LP.", heal: 8 },
-    { title: "Ein ruhiger Moment", name: "Christians Low-Poly-Modell", description: "Ein Modell als Andenken. +1 Startfokus.", openingFocus: 1 },
+    useCards
+      ? { title: "Ein ruhiger Moment", name: "Christians Low-Poly-Modell", description: "−4 Prozentpunkte MISS beim Auftakt.", opening: { miss: -4 } }
+      : { title: "Ein ruhiger Moment", name: "Christians Low-Poly-Modell", description: "Ein Modell als Andenken. +1 Startfokus.", openingFocus: 1 },
   ], random);
 }
 
 function applyOffer(state, offer) {
   applyHeal(state, offer.heal);
-  state.openingFocus += offer.openingFocus ?? 0;
+  if (offer.openingFocus) state.openingFocus += offer.openingFocus;
   state.opening.miss = (state.opening.miss ?? 0) + (offer.opening?.miss ?? 0);
 }
 
-export function* playOffice(seed, { recovery = 8 } = {}) {
+export function* playOffice(seed, { recovery = 8, combat = "classic" } = {}) {
   const random = randomSource(seed);
   const season = pick(["Sommer", "Winter"], random);
   const branch = pick(["it", "hardware"], random);
   const context = { seed, season };
-  const choice = (yield { type: "setup", figures: PLAYABLE, items: START_ITEMS, ...context, time: clock(0) }) ?? {};
+  const choice = (yield { type: "setup", figures: PLAYABLE, items: START_ITEMS, combat, ...context, time: clock(0) }) ?? {};
   const id = PLAYABLE.includes(choice.character) ? choice.character : PLAYABLE[0];
   const item = START_ITEMS.includes(choice.item) || choice.item === "energy" ? choice.item : START_ITEMS[0];
   const special = [0, 1, 2].includes(choice.special) ? choice.special : 0;
-  const state = { id, hp: FIGURES[id].hp, maxHP: FIGURES[id].hp, focus: 0, special,
-    hours: 0, inventory: [], gear: item, gearIsSubscription: !ITEMS[item].kind, openingFocus: 0, opening: {} };
+  const useCards = combat === "cards";
+  const state = { id, hp: FIGURES[id].hp, maxHP: FIGURES[id].hp,
+    hours: 0, inventory: [], gear: item, gearIsSubscription: !ITEMS[item].kind, opening: {} };
+  if (!useCards) Object.assign(state, { focus: 0, special, openingFocus: 0 });
+  if (useCards) state.talents = { points: 0, levels: {}, equipped: null };
   const route = officeRoute(seed, id, branch);
   const encounters = route.map((opponent, stage) =>
     ({ id: opponent, stage, room: ROOMS[branch][stage], climate: CLIMATE[season][ROOMS[branch][stage]] ?? "Angenehm" }));
@@ -340,12 +425,13 @@ export function* playOffice(seed, { recovery = 8 } = {}) {
   let complete = false;
   for (const encounter of encounters) {
     const { stage, id: opponent } = encounter;
-    const result = yield* fight(state, encounter, context, random);
+    const result = yield* fight(state, encounter, context, random, useCards);
     const total = result.rounds.length;
     const noDamage = result.damageTaken === 0;
     const fast = total <= result.targetRounds;
     const awards = [];
     if (result.won) {
+      if (state.talents) state.talents.points++;
       awards.push({ name: "Sieg", value: 10 });
       if (noDamage || fast) {
         const reasons = [noDamage && "Ohne Schaden", fast && `Innerhalb von ${result.targetRounds} Runden`];
@@ -359,6 +445,7 @@ export function* playOffice(seed, { recovery = 8 } = {}) {
     const finished = stage === encounters.length - 1;
     const reward = (yield { type: "result", ...context, result, awards, loot, previousHours, finished,
       player: copyState(state), time: clock(stage + Number(result.won)) }) ?? {};
+    if (result.won && state.talents) state.talents = updateTalents(id, state.talents, reward.talents);
     result.awards = awards;
     result.loot = loot;
     result.taken = loot.includes(reward.item) && take(state, reward.item, reward.replace) ? reward.item : null;
@@ -372,10 +459,10 @@ export function* playOffice(seed, { recovery = 8 } = {}) {
     if (opponent === "robin") {
       const change = (yield { type: "route", branch, branchName: BRANCH_NAMES[branch], next, player: copyState(state),
         ...context, time: clock(stage + 1) }) ?? {};
-      if ([0, 1, 2].includes(change.special)) state.special = change.special;
+      if (!useCards && [0, 1, 2].includes(change.special)) state.special = change.special;
     }
-    const event = betweenEvent(stage, random);
-    const offers = shopOffers(state, stage, random);
+    const event = betweenEvent(stage, random, useCards);
+    const offers = shopOffers(state, stage, random, useCards);
     const purchase = (yield { type: "pause", next, event, offers, player: copyState(state), ...context, time: clock(stage + 1) }) ?? {};
     if (event && purchase.acceptEvent) applyOffer(state, event);
     const offer = offers[purchase.offer];

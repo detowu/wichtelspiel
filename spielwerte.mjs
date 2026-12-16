@@ -1,12 +1,14 @@
+import "./figuren-basiswerte.js";
+
+const { angi, robin } = (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte;
+
 export const GROUPS = { it: "IT & Hardware", project: "Projektleitung & Orga", art: "Artists" };
 export const STAT_BADGES = {
-  hp: { code: "ARB", label: "Arbeitswille", color: "#b1d992" },
-  attack: { code: "DUR", label: "Durchsetzungsfähigkeit", color: "#efa397" },
-  guard: { code: "NER", label: "Nervenkostüm", color: "#91c8fa" },
-  reliability: { code: "ZUV", label: "Zuverlässigkeit", color: "#d3d5ca" },
-  parry: { code: "AUF", label: "Aufmerksamkeit", color: "#d6b1ee" },
-  accuracy: { code: "PER", label: "Perfektionismus", color: "#87d8c6" },
-  critical: { code: "VOL", label: "Volltreffer", color: "#f7bc77" },
+  hp: { label: "LP", color: "#b1d992" },
+  attack: { label: "Angriff", color: "#efa397" },
+  guard: { label: "Abwehr", color: "#91c8fa" },
+  miss: { label: "MISS-Chance", color: "#87d8c6" },
+  critical: { label: "CRITICAL-Chance", color: "#f7bc77" },
 };
 
 export const SPECIAL_ATTACK_OPENINGS = {
@@ -110,6 +112,9 @@ function figure(name, group, portrait, hp, attack, guard, fail, parry, miss, cri
   return { name, group, portrait, hp, attack, guard, fail, parry, miss, critical, note, specials, coffee };
 }
 
+const statValues = ({ hp, attack, guard, fail, parry, miss, critical }) =>
+  [hp, attack, guard, fail, parry, miss, critical];
+
 function placeholder(name, group, portrait, style, note, labels, coffee = true) {
   const stats = {
     power: [43, 7, 5, 12, 19, 13, 14],
@@ -137,7 +142,7 @@ export const FIGURES = {
     special("Powernap", 3, { heal: 9, guard: 7 }),
     special("Abheben", 4, { damage: 14, miss: 25 }),
   ]),
-  angi: figure("Angi", "art", "angela-schiemann", 39, 6, 5, 6, 34, 4, 17, "Angi bringt ihre Gaming-Reflexe mit ins Büro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
+  angi: figure("Angi", "art", "angela-schiemann", ...statValues(angi), "Angi bringt ihre Gaming-Reflexe mit ins Büro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
     special("Blitzreaktion", 2, { damage: 7, guard: 6 }),
     special("Tastatur-Kombo", 3, { damage: 12, critical: 20 }),
     special("Perfektes Timing", 4, { damage: 11, miss: 50 }),
@@ -177,7 +182,7 @@ export const FIGURES = {
   michaelM: placeholder("Michael Mack", "project", "michael-mack", "support", "Eine kurze Freigabe kann bei Michael viel in Bewegung setzen. Im Kampf ist er mit solider Abwehr und Heilung auf längere Begegnungen eingestellt. Projekt freigegeben verbindet einen Angriff mit Heilung, wenn die bisherigen Runden schon Kraft gekostet haben.", ["Kurze Freigabe", "Neue Priorität", "Projekt freigegeben"]),
   elke: placeholder("Elke", "project", null, "guard", "Elke schafft auch dann Ordnung, wenn gerade viel los ist. Im Spiel hält sie einiges aus und kann sich auf ihre Abwehr verlassen. Freie Bahn gibt ihr ein Zeitfenster, in dem sie angreifen und den Gegenschlag abfedern kann.", ["Platz da", "Freie Bahn", "Alles sauber"], false),
   christian: placeholder("Christian", "art", "christian-roder", "support", "Christian erscheint als Andenken und modelliert etwas für dich.", ["Skizze", "Low-Poly-Modell", "Kleines Andenken"]),
-  robin: figure("Robin", "project", null, 47, 7, 6, 8, 25, 9, 12, "Robin setzt seine Kampfsporterfahrung ein.", [
+  robin: figure("Robin", "project", null, ...statValues(robin), "Robin setzt seine Kampfsporterfahrung ein.", [
     special("Knockout-Konter", 2, { damage: 7, guard: 4 }),
     special("Lindt-Erpressungsnachricht", 3, { damage: 12 }),
     special("Letzter Konter", 4, { damage: 12, guard: 6 }),
@@ -244,6 +249,20 @@ export const ITEMS = {
   tester: { name: "Fauls Testgerät", kind: "active", description: "Gegnerischer MISS +32, eigener MISS +12 Prozentpunkte.", effect: { enemyMiss: 32, miss: 12 } },
   thermostat: { name: "Wagners Thermostat", kind: "active", description: "+2 Schutz für diese Runde, danach −1 Abwehrstärke.", effect: { guard: 2, later: { block: -1 } } },
 };
+
+const cardItemChanges = {
+  energy: { effect: { attack: 2, later: { block: -1 } }, description: "+2 Angriff in dieser Phase. In der nächsten Phase −1 Grundabwehr." },
+  monster: { effect: { attack: 3, later: { block: -1 } }, description: "+3 Angriff in dieser Phase. In der nächsten Phase −1 Grundabwehr." },
+  goennrgy: { effect: { attack: 2, heal: 4, miss: 8 }, description: "+2 Angriff, bis zu +4 LP und +8 Prozentpunkte MISS-Chance in dieser Phase." },
+  kekse: { effect: { heal: 7 }, description: "Bis zu +7 LP." },
+  handy: { effect: { attack: 1, later: { block: -1 } }, description: "+1 Angriff in dieser Phase. In der nächsten Phase −1 Grundabwehr." },
+  stift: { passive: { miss: -4, block: -1 }, description: "−4 Prozentpunkte MISS-Chance und −1 Grundabwehr." },
+  admin: { effect: { attack: 2, later: { block: -1 } }, description: "+2 Angriff in dieser Phase. In der nächsten Phase −1 Grundabwehr." },
+};
+
+export const CARD_ITEMS = Object.fromEntries(Object.entries(ITEMS).map(([id, item]) => [
+  id, cardItemChanges[id] ? { ...item, ...cardItemChanges[id], startDescription: undefined } : item,
+]));
 
 export const CONSUMABLES = Object.keys(ITEMS).filter(id => !ITEMS[id].kind);
 export const START_ITEMS = [
