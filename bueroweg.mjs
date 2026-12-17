@@ -87,13 +87,17 @@ function chanceSheet(actor, opponent, action, opposingAction, own, other, climat
   const critical = limit(total(criticalFactors), 0, 100 - miss);
   const block = Math.max(0, traits.guard + talents.guard + (passive.block ?? 0) + (own.block ?? 0) -
     Number(climate === "Hitze") + Number(action.type === "guard" && action.boost));
-  const damage = actionPower(action, traits, {
+  const attackModifiers = {
     attack: talents.attack + (own.attack ?? 0) + (passive.attack ?? 0) - (actor.attackPenalty ?? 0),
-  });
+  };
+  const damage = actionPower(action, traits, attackModifiers);
   const cartonProtection = actor.cartons === CARTON_COVER.max ? CARTON_COVER.fullProtection : 0;
   return {
     miss, critical, hit: 100 - miss - critical, block,
-    ...(items === ITEMS ? { fail, parry, guard: 100 - fail - parry } : { base: { attack: traits.attack, guard: traits.guard } }),
+    ...(items === ITEMS ? { fail, parry, guard: 100 - fail - parry } : {
+      base: { attack: traits.attack, guard: traits.guard, miss: traits.miss, critical: traits.critical },
+      standardAttack: actionPower({ type: "attack" }, traits, attackModifiers),
+    }),
     damage, cartonProtection,
     influences: { miss: attackMiss.filter(([value]) => value), critical: criticalFactors.filter(([value]) => value),
       parry: parryFactors.filter(([value]) => value),
@@ -148,19 +152,32 @@ export function officeCardPreview(step, command = {}) {
   const selection = itemOptions(step.player, enemyAction.special?.lock);
   const cardStep = { ...step, options: selection, intent: { ...step.intent, action: enemyAction } };
   const plan = roundPreview(cardStep, { item: command.item, type: attack ? "attack" : "guard" }, CARD_ITEMS);
-  const profile = (sheet, action, effects) => ({
-    attack: sheet.damage, guard: sheet.block,
-    base: sheet.base,
-    miss: sheet.miss, critical: sheet.critical,
-    protection: sheet.cartonProtection + (action.special?.guard ?? 0) + (effects.guard ?? 0),
-  });
+  const profile = (sheet, action, effects, attacking) => {
+    const protection = [
+      [sheet.cartonProtection, "Kartondeckung"],
+      [action.special?.guard ?? 0, action.special?.name],
+      [effects.guard ?? 0, "Aktiver Schutz"],
+    ].filter(([value]) => value);
+    return {
+      attack: sheet.damage, guard: sheet.block, standardAttack: sheet.standardAttack,
+      base: sheet.base,
+      miss: sheet.miss, critical: sheet.critical,
+      protection: protection.reduce((sum, [value]) => sum + value, 0),
+      influences: {
+        attack: attacking && action.special ? [[sheet.damage - sheet.base.attack, action.special.name]] : sheet.influences.attack,
+        guard: [...sheet.influences.block, ...protection],
+        miss: sheet.influences.miss,
+        critical: sheet.influences.critical,
+      },
+    };
+  };
   const hpAfter = (actor, chosenItem, action) =>
     Math.min(actor.maxHP, actor.hp + (CARD_ITEMS[chosenItem?.id]?.effect?.heal ?? 0) + (action.special?.heal ?? 0));
   return {
     plan, options: selection,
     talent: talentEffects(step.player.id, step.player.talents).ability,
-    player: profile(plan.outgoing, plan.action, plan.own),
-    robin: profile(plan.incoming, plan.enemyAction, plan.other),
+    player: profile(plan.outgoing, plan.action, plan.own, attack),
+    robin: profile(plan.incoming, plan.enemyAction, plan.other, !attack),
     playerHP: hpAfter(step.player, plan.selection, plan.action),
     enemyHP: hpAfter(step.enemy, step.intent.item, plan.enemyAction),
   };

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wichtel-Roguelike · Büro in der Europaallee</title>
   <link rel="stylesheet" href="./kampflayout.css">
-  <link rel="stylesheet" href="./bueroweg.css?v=102">
+  <link rel="stylesheet" href="./bueroweg.css?v=103">
 </head>
 <body>
   <main>
@@ -854,7 +854,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=37
+  // prototyp/bueroweg.mjs?v=38
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -947,16 +947,20 @@ function figurenstimmeDatei(id) {
     const miss = limit(total(attackMiss), 0, 95);
     const critical = limit(total(criticalFactors), 0, 100 - miss);
     const block = Math.max(0, traits.guard + talents.guard + ((_e = passive.block) != null ? _e : 0) + ((_f = own.block) != null ? _f : 0) - Number(climate === "Hitze") + Number(action.type === "guard" && action.boost));
-    const damage = actionPower(action, traits, {
+    const attackModifiers = {
       attack: talents.attack + ((_g = own.attack) != null ? _g : 0) + ((_h = passive.attack) != null ? _h : 0) - ((_i = actor.attackPenalty) != null ? _i : 0)
-    });
+    };
+    const damage = actionPower(action, traits, attackModifiers);
     const cartonProtection = actor.cartons === CARTON_COVER2.max ? CARTON_COVER2.fullProtection : 0;
     return {
       miss,
       critical,
       hit: 100 - miss - critical,
       block,
-      ...items === ITEMS2 ? { fail, parry, guard: 100 - fail - parry } : { base: { attack: traits.attack, guard: traits.guard } },
+      ...items === ITEMS2 ? { fail, parry, guard: 100 - fail - parry } : {
+        base: { attack: traits.attack, guard: traits.guard, miss: traits.miss, critical: traits.critical },
+        standardAttack: actionPower({ type: "attack" }, traits, attackModifiers)
+      },
       damage,
       cartonProtection,
       influences: {
@@ -1020,15 +1024,27 @@ function figurenstimmeDatei(id) {
     const selection = itemOptions(step.player, (_a = enemyAction.special) == null ? void 0 : _a.lock);
     const cardStep = { ...step, options: selection, intent: { ...step.intent, action: enemyAction } };
     const plan = roundPreview(cardStep, { item: command.item, type: attack ? "attack" : "guard" }, CARD_ITEMS2);
-    const profile = (sheet, action, effects) => {
-      var _a2, _b, _c;
+    const profile = (sheet, action, effects, attacking) => {
+      var _a2, _b, _c, _d;
+      const protection = [
+        [sheet.cartonProtection, "Kartondeckung"],
+        [(_b = (_a2 = action.special) == null ? void 0 : _a2.guard) != null ? _b : 0, (_c = action.special) == null ? void 0 : _c.name],
+        [(_d = effects.guard) != null ? _d : 0, "Aktiver Schutz"]
+      ].filter(([value]) => value);
       return {
         attack: sheet.damage,
         guard: sheet.block,
+        standardAttack: sheet.standardAttack,
         base: sheet.base,
         miss: sheet.miss,
         critical: sheet.critical,
-        protection: sheet.cartonProtection + ((_b = (_a2 = action.special) == null ? void 0 : _a2.guard) != null ? _b : 0) + ((_c = effects.guard) != null ? _c : 0)
+        protection: protection.reduce((sum, [value]) => sum + value, 0),
+        influences: {
+          attack: attacking && action.special ? [[sheet.damage - sheet.base.attack, action.special.name]] : sheet.influences.attack,
+          guard: [...sheet.influences.block, ...protection],
+          miss: sheet.influences.miss,
+          critical: sheet.influences.critical
+        }
       };
     };
     const hpAfter = (actor, chosenItem, action) => {
@@ -1039,8 +1055,8 @@ function figurenstimmeDatei(id) {
       plan,
       options: selection,
       talent: talentEffects(step.player.id, step.player.talents).ability,
-      player: profile(plan.outgoing, plan.action, plan.own),
-      robin: profile(plan.incoming, plan.enemyAction, plan.other),
+      player: profile(plan.outgoing, plan.action, plan.own, attack),
+      robin: profile(plan.incoming, plan.enemyAction, plan.other, !attack),
       playerHP: hpAfter(step.player, plan.selection, plan.action),
       enemyHP: hpAfter(step.enemy, step.intent.item, plan.enemyAction)
     };
@@ -2831,6 +2847,7 @@ function figurenstimmeDatei(id) {
     button(panel, "Neuer Zufallsdurchlauf", () => start(randomSeed()), { primary: true });
     button(panel, "Gleichen Seed wiederholen", () => start(run.seed));
   }
+  var disposeCardRoundLayout;
   function cardRoundScreen(step) {
     window.scrollTo(0, 0);
     const frame = el(panel, "iframe", "", "office-card-frame");
@@ -2865,17 +2882,29 @@ function figurenstimmeDatei(id) {
         }
       });
     }, { once: true });
-    frame.src = "./kartenkampf.html?bueroweg=41";
-    const resize = new ResizeObserver(() => {
-      if (!frame.isConnected) return resize.disconnect();
-      frame.style.setProperty("--office-card-top", frame.getBoundingClientRect().top + scrollY + "px");
-    });
+    frame.src = "./kartenkampf.html?bueroweg=44";
+    const viewport = window.visualViewport;
+    const fitFrame = () => {
+      const height = (viewport == null ? void 0 : viewport.scale) === 1 ? viewport.height : window.innerHeight;
+      const top = frame.getBoundingClientRect().top + window.scrollY;
+      frame.style.setProperty("--office-card-height", Math.max(0, Math.floor(height - top)) + "px");
+    };
+    const resize = new ResizeObserver(fitFrame);
     resize.observe(document.querySelector("main > header"));
-    resize.observe(frame);
+    window.addEventListener("resize", fitFrame);
+    viewport == null ? void 0 : viewport.addEventListener("resize", fitFrame);
+    disposeCardRoundLayout = () => {
+      resize.disconnect();
+      window.removeEventListener("resize", fitFrame);
+      viewport == null ? void 0 : viewport.removeEventListener("resize", fitFrame);
+    };
+    fitFrame();
   }
   var screens = { setup, "card-round": cardRoundScreen, route: routeScreen, pause: pauseScreen, result: resultScreen };
   function showScreen() {
     var _a;
+    disposeCardRoundLayout == null ? void 0 : disposeCardRoundLayout();
+    disposeCardRoundLayout = void 0;
     panel.classList.toggle("office-card-mode", ((_a = screen.value) == null ? void 0 : _a.type) === "card-round");
     panel.textContent = "";
     (screen.done ? finished : screens[screen.value.type])(screen.value);

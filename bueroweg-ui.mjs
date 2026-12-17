@@ -1,4 +1,4 @@
-import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=37";
+import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=38";
 import { button, el } from "./bueroweg-dom.mjs";
 import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=9";
 import { statChange, statTag } from "./bueroweg-stat-tags.mjs?v=2";
@@ -1050,6 +1050,8 @@ function finished(run) {
   button(panel, "Gleichen Seed wiederholen", () => start(run.seed));
 }
 
+let disposeCardRoundLayout;
+
 function cardRoundScreen(step) {
   window.scrollTo(0, 0);
   const frame = el(panel, "iframe", "", "office-card-frame");
@@ -1083,18 +1085,30 @@ function cardRoundScreen(step) {
       },
     });
   }, { once: true });
-  frame.src = "./kartenkampf.html?bueroweg=41";
-  const resize = new ResizeObserver(() => {
-    if (!frame.isConnected) return resize.disconnect();
-    frame.style.setProperty("--office-card-top", (frame.getBoundingClientRect().top + scrollY) + "px");
-  });
+  frame.src = "./kartenkampf.html?bueroweg=44";
+  const viewport = window.visualViewport;
+  const fitFrame = () => {
+    const height = viewport?.scale === 1 ? viewport.height : window.innerHeight;
+    const top = frame.getBoundingClientRect().top + window.scrollY;
+    frame.style.setProperty("--office-card-height", Math.max(0, Math.floor(height - top)) + "px");
+  };
+  const resize = new ResizeObserver(fitFrame);
   resize.observe(document.querySelector("main > header"));
-  resize.observe(frame);
+  window.addEventListener("resize", fitFrame);
+  viewport?.addEventListener("resize", fitFrame);
+  disposeCardRoundLayout = () => {
+    resize.disconnect();
+    window.removeEventListener("resize", fitFrame);
+    viewport?.removeEventListener("resize", fitFrame);
+  };
+  fitFrame();
 }
 
 const screens = { setup, "card-round": cardRoundScreen, route: routeScreen, pause: pauseScreen, result: resultScreen };
 
 function showScreen() {
+  disposeCardRoundLayout?.();
+  disposeCardRoundLayout = undefined;
   panel.classList.toggle("office-card-mode", screen.value?.type === "card-round");
   panel.textContent = "";
   (screen.done ? finished : screens[screen.value.type])(screen.value);

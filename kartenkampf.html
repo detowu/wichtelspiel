@@ -16,7 +16,7 @@
     --multiplier-line: #ad93e7;
     --enemy-health: #ef9b8c;
     --carry-marker: #a4e0ce;
-    max-width: 470px; max-height: 100vh; max-height: 100dvh; margin: auto;
+    max-width: 470px; height: 100vh; height: 100dvh; margin: auto;
     padding: 5px 8px max(4px, env(safe-area-inset-bottom));
     display: flex; flex-direction: column; overflow: clip;
   }
@@ -34,7 +34,7 @@
   }
   .combat-status time, #combat-progress { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .combat-board {
-    display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0;
+    display: flex; flex: 1 1 0; flex-direction: column; min-height: 0;
     gap: 6px;
     overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none;
   }
@@ -59,12 +59,16 @@
     min-height: calc(var(--card-height) * .25);
     padding-right: calc(var(--card-width) * 1.7);
   }
-  .side-player { height: var(--locked-player-height, auto); padding-top: 8px; }
+  .side-player { min-height: var(--locked-player-height, 0px); padding-top: 8px; }
   .side section { margin-top: 0; }
   .side section + section { margin-top: 4px; }
-  .arena-panel { border: 1px solid #839b89; border-radius: 9px; overflow: clip; }
+  .combat-board > .arena-panel {
+    display: grid; flex: 1 1 0; min-height: min-content;
+    grid-template-rows: 38px minmax(min-content, 1fr) 38px;
+    border: 1px solid #839b89; border-radius: 9px; overflow: clip;
+  }
   .combat-text {
-    height: calc(2.5em + 8px); margin: 0; padding: 4px 8px; overflow-y: auto;
+    min-height: 0; margin: 0; padding: 4px 8px; overflow-y: auto;
     background: #dae6ca; color: #23392d; font-size: .75rem; line-height: 1.25;
     overscroll-behavior-y: contain;
   }
@@ -82,7 +86,7 @@
     font-size: .67rem; font-weight: 700; white-space: nowrap;
   }
   .combat-scene {
-    display: grid; grid-template-rows: clamp(78px, 15dvh, 128px) auto;
+    display: grid; grid-template-rows: minmax(36px, 1fr) auto;
     overflow: hidden; padding-inline: clamp(8px, 4vw, 18px);
     background: linear-gradient(transparent 45%, #111d1666),
       #263d31 var(--combat-room, url("./grafik/raeume/raum-6.jpg")) center 65% / cover no-repeat;
@@ -95,7 +99,10 @@
     position: relative; container-type: size; padding-bottom: 2px;
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; justify-items: center;
   }
-  .fighter-position { display: grid; justify-items: center; text-align: center; gap: 2px; min-width: 0; }
+  .fighter-position {
+    display: grid; justify-items: center; align-content: end; text-align: center; gap: 2px;
+    min-width: 44px; padding: 0 4px; background: none; border: 0; border-radius: 4px;
+  }
   .fighter-position strong {
     padding: 1px 5px; border-radius: 4px; background: #101f1a;
     font-size: .73rem; line-height: 1.15;
@@ -265,6 +272,9 @@
   }
   .score strong { display: flex; align-items: center; gap: 2px; font-size: clamp(1.5rem, 7vw, 2.5rem); line-height: .96; }
   .score-equals { color: #d3ded5; }
+  .score small { font-size: .76rem; font-weight: 850; }
+  .score[data-stat="attack"] small { color: #ffe0aa; }
+  .score[data-stat="defense"] small { color: #b6d9ff; }
   .mp-row { flex: none; }
   .manipulations {
     position: relative; display: flex; gap: 5px;
@@ -417,6 +427,7 @@
   .player-heading { margin: 0 0 3px; font-size: 1rem; line-height: 1.25; }
   .layout-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 6px; }
   .layout-values {
+    min-height: 24px; padding: 1px 5px; background: #172922; border: 1px solid #839b89; border-radius: 5px;
     white-space: nowrap; font-size: .73rem; font-style: italic; font-weight: 500;
     font-variant-numeric: tabular-nums; color: #eee3d1;
   }
@@ -477,6 +488,33 @@
   }
   .action { width: 100%; margin-top: 4px; background: #f0c279; color: #261b14; border: 0;
     border-radius: 8px; font-weight: 750; }
+  .combat-stats {
+    width: min(390px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0;
+    color: #fff5dc; background: #20362d; border: 1px solid #839b89; border-radius: 12px;
+  }
+  .combat-stats[open] { display: flex; flex-direction: column; overflow: hidden; }
+  .combat-stats::backdrop { background: #0b1511b8; }
+  .combat-stats header {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 4px 12px; border-bottom: 1px solid #607b6b;
+  }
+  .combat-stats h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+  .combat-stats button {
+    padding: 0 8px; background: transparent; border: 0; text-decoration: underline; border-radius: 4px;
+  }
+  .combat-stats-body { padding: 8px 12px 12px; overflow-y: auto; overscroll-behavior: contain; }
+  .combat-stats-body p { margin: 0 0 8px; color: #e1dbc8; font-size: .83rem; }
+  .combat-stats table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .combat-stats th, .combat-stats td { padding: 5px 0; text-align: left; }
+  .combat-stats thead th { color: #e1dbc8; font-size: .76rem; }
+  .combat-stats tr > :nth-child(n+2) { padding-left: 8px; white-space: nowrap; text-align: right; }
+  .combat-stat-row { border-top: 1px solid #607b6b; }
+  .combat-stat-row[data-active] th { color: #ffe0aa; }
+  .combat-stats ul { margin: 0; padding: 0 0 4px; list-style: none; }
+  .combat-stats li { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; color: #e1dbc8; }
+  .combat-stats li span:last-child { white-space: nowrap; }
+  .combat-stats [data-change="good"] { color: #a4eac3; }
+  .combat-stats [data-change="bad"] { color: #ffaba2; }
   #office-round-talent { align-self: center; padding: 4px; font-size: .73rem; }
   @media (max-height: 610px) {
     section { margin-top: 4px; }
@@ -486,6 +524,30 @@
     main { padding-top: 4px; }
     h2 { font-size: .88rem; }
     .combat-card { padding: 2px; }
+  }
+  @media (max-height: calc(min(100vw, 470px) + 350px)) {
+    main { padding-block: 2px max(2px, env(safe-area-inset-bottom)); }
+    .combat-status { gap: 3px; font-size: .72rem; }
+    .combat-status > * { min-height: 23px; padding: 2px 3px; }
+    .enemy-heading { margin-top: 2px; padding: 3px 4px 1px; }
+    #enemy-layout-title { column-gap: 3px; padding-right: calc(var(--card-width) * 1.28); }
+    #robin-mps { right: 2px; }
+    #robin-mps .manipulations { gap: 0; }
+    #robin-mps .mp-card + .mp-card { margin-left: calc(var(--card-width) * -.84); }
+    .combat-board { gap: 3px; }
+    .side-robin, .side-player { padding-block: 2px; }
+    .side section + section { margin-top: 2px; }
+    .player-heading { margin-bottom: 1px; line-height: 1.15; }
+    .layout-values { min-height: 20px; padding: 0 2px; }
+    .hand { padding-top: 1px; }
+    .combat-board > .arena-panel { grid-template-rows: 23px minmax(min-content, 1fr) 23px; }
+    .combat-scene { grid-template-rows: minmax(28px, 1fr) auto; }
+    .fighter-position { min-height: min(44px, 100cqh - 2px); }
+    .combat-visitor img { width: min(36px, 10vw, 100cqh - 24px); height: min(36px, 10vw, 100cqh - 24px); }
+    .fighter-vitals { padding-bottom: 2px; }
+    .health-track { min-height: 20px; }
+    .health-track.guard-track { min-height: 13px; }
+    .action { margin-top: 2px; }
   }
 </style>
 </head>
@@ -499,7 +561,7 @@
   <div class="enemy-heading" id="enemy-heading">
     <h2 class="player-heading layout-heading" id="enemy-layout-title">
       <span class="layout-label"></span>
-      <span class="layout-values">Basiswert <span class="layout-base"></span> <span class="layout-adjustment" hidden></span></span>
+      <button type="button" class="layout-values" id="enemy-base-stats" aria-haspopup="dialog" aria-controls="combat-stats">Basiswert <span class="layout-base"></span> <span class="layout-adjustment" hidden></span></button>
     </h2>
     <div class="mp-row" id="robin-mps" aria-label="Robins MPs">
       <div class="manipulations" id="robin-mp-slots"></div>
@@ -510,7 +572,7 @@
       <section id="enemy-section" aria-labelledby="enemy-layout-title">
         <div class="score-row">
           <div class="slots" id="enemy-slots"></div>
-          <div class="score" id="enemy-score"><strong><span class="score-equals">=</span><span class="score-amount"></span></strong></div>
+          <div class="score" id="enemy-score"><strong><span class="score-equals">=</span><span class="score-amount"></span></strong><small></small></div>
         </div>
       </section>
     </div>
@@ -518,28 +580,28 @@
       <p class="combat-text" id="combat-event" role="status" tabindex="0"></p>
       <div class="combat-scene">
         <div class="combat-stage">
-          <div class="fighter-position">
+          <button type="button" class="fighter-position" id="player-figure-stats" aria-haspopup="dialog" aria-controls="combat-stats">
             <strong id="player-name"></strong>
-            <div class="fighter-sprite" id="player-fighter" aria-hidden="true">
+            <span class="fighter-sprite" id="player-fighter" aria-hidden="true">
               <img class="fighter-head" src="./grafik/angela-schiemann-kopf.png" alt="">
-              <div class="stick-body">
+              <span class="stick-body">
                 <span class="stick-arm"></span>
                 <span class="stick-arm strike-arm"></span>
                 <span class="stick-legs"></span>
-              </div>
-            </div>
-          </div>
-          <div class="fighter-position">
+              </span>
+            </span>
+          </button>
+          <button type="button" class="fighter-position" id="enemy-figure-stats" aria-haspopup="dialog" aria-controls="combat-stats">
             <strong id="enemy-name"></strong>
-            <div class="fighter-sprite fighter-robin" id="enemy-fighter" aria-hidden="true">
+            <span class="fighter-sprite fighter-robin" id="enemy-fighter" aria-hidden="true">
               <span class="fighter-head portrait-placeholder"></span>
-              <div class="stick-body">
+              <span class="stick-body">
                 <span class="stick-arm strike-arm"></span>
                 <span class="stick-arm"></span>
                 <span class="stick-legs"></span>
-              </div>
-            </div>
-          </div>
+              </span>
+            </span>
+          </button>
           <div class="combat-cartons" id="player-cartons" role="img" hidden></div>
           <div class="combat-cartons" id="robin-cartons" role="img" hidden></div>
           <div class="combat-visitor" id="combat-visitor" aria-hidden="true" hidden><img alt="" hidden><span></span></div>
@@ -583,11 +645,11 @@
       <section aria-labelledby="player-layout-title" aria-describedby="hint">
         <h2 class="player-heading layout-heading" id="player-layout-title">
           <span class="layout-label"></span>
-          <span class="layout-values">Basiswert <span class="layout-base"></span> <span class="layout-adjustment" hidden></span></span>
+          <button type="button" class="layout-values" id="player-base-stats" aria-haspopup="dialog" aria-controls="combat-stats">Basiswert <span class="layout-base"></span> <span class="layout-adjustment" hidden></span></button>
         </h2>
         <div class="score-row">
           <div class="slots" id="slots"></div>
-          <div class="score" id="player-score"><strong><span class="score-equals">=</span><span class="score-amount"></span></strong></div>
+          <div class="score" id="player-score"><strong><span class="score-equals">=</span><span class="score-amount"></span></strong><small></small></div>
         </div>
       </section>
       <section id="hand-section" aria-label="Hand und Trickkarten">
@@ -607,8 +669,21 @@
   <p id="office-round-talent" hidden></p>
   <button class="action" id="confirm"></button>
 </main>
+<dialog class="combat-stats" id="combat-stats" aria-labelledby="combat-stats-title">
+  <header>
+    <h2 id="combat-stats-title"></h2>
+    <button type="button" id="combat-stats-close" autofocus>Schließen</button>
+  </header>
+  <div class="combat-stats-body">
+    <p>Kampfwerte vor Karten und Trickkarten. Chancen ohne kartenspezifische Boni oder Mali.</p>
+    <table>
+      <thead><tr><th scope="col">Wert</th><th scope="col">Basis</th><th scope="col">Aktuell</th></tr></thead>
+      <tbody id="combat-stats-values"></tbody>
+    </table>
+  </div>
+</dialog>
 <script src="figuren-basiswerte.js"></script>
 <script src="startkarten.js?v=1"></script>
-<script src="kartenkampf.js?v=41"></script>
+<script src="kartenkampf.js?v=44"></script>
 </body>
 </html>

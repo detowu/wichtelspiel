@@ -1,6 +1,7 @@
 .office.office-card-mode { padding: 0; border: 0; background: transparent; }
+body:has(.office-card-mode) > main { margin-bottom: 0; }
 .office-card-frame {
-  display: block; width: 100%; height: max(360px, calc(100dvh - var(--office-card-top, 0px)));
+  display: block; width: 100%; height: var(--office-card-height, 100dvh);
   margin: 0; border: 0;
 }
 
@@ -745,6 +746,7 @@ body:has(.office) main > header:has(.log-button[hidden]) { display: none; }
 .office:has(> .office-actions) > .office-actions { grid-template-rows: minmax(22px, 1fr) minmax(22px, 1fr) auto auto; }
 
 @media (max-width: 600px) {
+  body:has(.office-card-mode) > main { margin-top: 0; }
   body:has(.office-card-mode) main > header,
   body:has(.office > .office-actions) main > header { display: none; }
 }

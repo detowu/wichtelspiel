@@ -273,6 +273,10 @@ function start() {
   abo = startCards[office?.startCard] ?? startCards.karton;
   byId("player-name").textContent = office?.figures.player.name ?? "Angi";
   byId("enemy-name").textContent = enemyName();
+  for (const fighter of ["player", "enemy"]) {
+    const name = byId(fighter + "-name").textContent;
+    byId(fighter + "-figure-stats").setAttribute("aria-label", "Kampfwerte von " + name + " öffnen");
+  }
   const time = byId("combat-time");
   time.dateTime = office?.round.time ?? "12:51";
   time.textContent = time.dateTime;
@@ -1078,7 +1082,10 @@ function drawHealth(side, { block = 0, incoming = 0, settled = false, healing = 
 
 function drawScore(side, value) {
   const score = byId((side === "player" ? "player" : "enemy") + "-score");
+  const stat = statFor(side);
+  score.dataset.stat = stat;
   score.querySelector(".score-amount").textContent = displayValue(value);
+  score.querySelector("small").textContent = stat === "attack" ? "Angriff" : "Abwehr";
 }
 
 function drawLayoutHeading(side, owner) {
@@ -1093,6 +1100,78 @@ function drawLayoutHeading(side, owner) {
   adjustment.textContent = difference === 0 ? "" : "(" + signed(difference) + ")";
   adjustment.toggleAttribute("data-penalty", difference < 0);
 }
+
+const statsDialog = byId("combat-stats");
+let statsSide;
+
+function renderCombatStats(side) {
+  const fighter = side === "player" ? "player" : "enemy";
+  const profile = traits[side];
+  const base = profile.base ?? profile;
+  const phase = statFor(side);
+  const active = phase === "attack" ? "attack" : "guard";
+  const { miss, critical } = odds({}, side);
+  const visitor = stat => [visitorModifier(side, stat), state.visit?.visitor.name];
+  const cover = stat => [state.cartons[side] * cartonCover[stat], "Kartons vor der Figur"];
+  const factors = stat => (profile.influences?.[stat] ?? []).filter(([, source]) => source !== "Grundwert");
+  const attack = phase === "attack" ? startingValue(side, "attack")
+    : (profile.standardAttack ?? profile.attack) + visitorModifier(side, "attack") + cover("attack")[0];
+  const defensePenalty = state.nextDefense[side].penalty;
+  const rows = [
+    { key: "hp", label: "LP", base: maxHealth[fighter], current: state[fighter],
+      changes: [[state[fighter] - maxHealth[fighter], "Fehlende LP"]] },
+    { key: "attack", label: "Angriff", base: base.attack, current: attack,
+      changes: [...factors("attack"), visitor("attack"), cover("attack")] },
+    { key: "guard", label: "Abwehr", base: base.guard, current: startingValue(side, "defense"),
+      changes: [...factors("guard"), visitor("guard"), cover("defense"), [-defensePenalty, "Malus aus dem letzten Angriff"]],
+      note: state.nextDefense[side].half ? "Gesamtabwehr nach Karten halbiert" : "" },
+    { key: "miss", label: "MISS-Chance", base: base.miss, current: miss, percent: true,
+      changes: [...factors("miss"), visitor("miss")] },
+    { key: "critical", label: "CRITICAL-Chance", base: base.critical, current: critical, percent: true,
+      changes: factors("critical") },
+  ];
+
+  byId("combat-stats-title").textContent = "Kampfwerte · " + byId(fighter + "-name").textContent;
+  const values = document.createDocumentFragment();
+  for (const { key, label, base, current, percent, changes, note } of rows) {
+    const row = values.appendChild(document.createElement("tr"));
+    row.className = "combat-stat-row";
+    row.toggleAttribute("data-active", active === key);
+    const heading = row.appendChild(document.createElement("th"));
+    heading.scope = "row";
+    heading.textContent = label;
+    for (const value of [base, current]) {
+      row.insertCell().textContent = displayValue(value) + (percent ? " %" : "");
+    }
+
+    const limit = current - base - changes.reduce((sum, [amount]) => sum + amount, 0);
+    const visibleChanges = [...changes, [limit, "Begrenzung"]].filter(([amount]) => amount);
+    if (!visibleChanges.length && !note) continue;
+    const details = values.appendChild(document.createElement("tr")).insertCell();
+    details.colSpan = 3;
+    const list = details.appendChild(document.createElement("ul"));
+    for (const [amount, source] of visibleChanges) {
+      const item = list.appendChild(document.createElement("li"));
+      item.appendChild(document.createElement("span")).textContent = source;
+      const change = item.appendChild(document.createElement("span"));
+      change.textContent = signed(amount) + (percent ? " %-Pkt." : "");
+      change.dataset.change = (key === "miss" ? amount < 0 : amount > 0) ? "good" : "bad";
+    }
+    if (note) list.appendChild(document.createElement("li")).textContent = note;
+  }
+  byId("combat-stats-values").replaceChildren(values);
+}
+
+for (const [fighter, side] of [["player", "player"], ["enemy", "robin"]]) {
+  for (const trigger of ["figure", "base"]) {
+    byId(fighter + "-" + trigger + "-stats").addEventListener("click", () => {
+      statsSide = side;
+      renderCombatStats(side);
+      statsDialog.showModal();
+    });
+  }
+}
+byId("combat-stats-close").addEventListener("click", () => statsDialog.close());
 
 function render() {
   const { phase, step } = state;
@@ -1114,6 +1193,7 @@ function render() {
   drawLayoutHeading("player", attack ? "Dein" : "Deine");
   const name = enemyName();
   drawLayoutHeading("robin", name + (/[sxzß]$/i.test(name) ? "’" : "s"));
+  if (statsDialog.open) renderCombatStats(statsSide);
   const choosingCarry = step === "carry";
   if (step === "manipulate" && state.mode === "hidden" && !state.robinLocked) state.robinLocked = chooseRobinMoves();
   const enteringStep = main.dataset.step !== step;
@@ -1224,12 +1304,6 @@ function render() {
   log.hidden = step === "resolve" || step === "reveal" || !byId("combat-effect").hidden || !state.log;
   typeCombatText("log", log.hidden ? "" : finished ? (state.player ? "Sieg! " : "Niederlage. ") + state.log : state.log);
   fitCards();
-  if (enteringStep && (layingOut || choosingCarry)) {
-    const board = main.querySelector(".combat-board");
-    const handBottom = handSection.getBoundingClientRect().bottom;
-    const boardBottom = board.getBoundingClientRect().bottom;
-    board.scrollTop = Math.max(0, board.scrollTop + handBottom - boardBottom + 2);
-  }
   openFan(Math.min(state.fanFocus, hand.children.length - 1));
   if (state.dealPending && (layingOut || choosingCarry)) {
     state.dealPending = null;
