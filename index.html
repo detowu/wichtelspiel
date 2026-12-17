@@ -837,7 +837,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=32
+  // prototyp/bueroweg.mjs?v=33
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -1143,7 +1143,7 @@ function figurenstimmeDatei(id) {
     }
   }
   function* fight(state, encounter, context, random, useCards) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t;
     const { stage, id, room, climate } = encounter;
     const boss = BOSSES[id];
     const figure3 = FIGURES2[id];
@@ -1187,6 +1187,7 @@ function figurenstimmeDatei(id) {
     const startingHP = player.hp;
     let damageTaken = 0;
     let attacks = 0;
+    let usedMp = false;
     let bestAttack = 0;
     let bestDefense = 0;
     const MAX_ROUNDS = 40;
@@ -1262,6 +1263,7 @@ function figurenstimmeDatei(id) {
       }
       if (useCards) {
         const { attack, defense } = (_j = command.cards) != null ? _j : {};
+        usedMp || (usedMp = ((_k = command.cards) == null ? void 0 : _k.usedMp) === true);
         if (command.phase === "attack") {
           attacks++;
           if (Number.isFinite(attack)) bestAttack = Math.max(bestAttack, attack);
@@ -1271,19 +1273,19 @@ function figurenstimmeDatei(id) {
         }
       } else {
         bestAttack = Math.max(bestAttack, dealt.attackValue);
-        bestDefense = Math.max(bestDefense, (_k = received.protection) != null ? _k : 0);
+        bestDefense = Math.max(bestDefense, (_l = received.protection) != null ? _l : 0);
       }
       damageTaken += received.damage + dealt.recoil;
       player.hp = Math.max(0, player.hp - received.damage - dealt.recoil);
       enemy.hp = Math.max(0, enemy.hp - dealt.damage - received.recoil);
-      const shieldHealing = (_l = command.cards) == null ? void 0 : _l.shieldHealing;
+      const shieldHealing = (_m = command.cards) == null ? void 0 : _m.shieldHealing;
       if (useCards && command.phase === "defense" && command.cards.attack > 0 && received.damage === 0 && player.hp > 0 && player.hp < player.maxHP && [1, 2].includes(shieldHealing)) {
         const before = player.hp;
         applyHeal(player, shieldHealing);
         notes.push("Schildreserve \xB7 +" + (player.hp - before) + " LP.");
       }
-      const cookieHealing = (_m = command.cards) == null ? void 0 : _m.healing;
-      const enemyCookieHealing = (_n = command.cards) == null ? void 0 : _n.enemyHealing;
+      const cookieHealing = (_n = command.cards) == null ? void 0 : _n.healing;
+      const enemyCookieHealing = (_o = command.cards) == null ? void 0 : _o.enemyHealing;
       if (useCards && !player.keksdoseUsed && !enemy.keksdoseUsed) {
         for (const [fighter, healing] of [[player, cookieHealing], [enemy, enemyCookieHealing]]) {
           if (fighter.hp <= 0 || fighter.hp >= fighter.maxHP || !Number.isInteger(healing) || healing <= 0 || healing > 4) continue;
@@ -1300,10 +1302,10 @@ function figurenstimmeDatei(id) {
       }
       rounds.push({
         round,
-        action: (_p = (_o = action.special) == null ? void 0 : _o.name) != null ? _p : action.type,
-        enemyAction: (_r = (_q = enemyAction.special) == null ? void 0 : _q.name) != null ? _r : enemyAction.type,
+        action: (_q = (_p = action.special) == null ? void 0 : _p.name) != null ? _q : action.type,
+        enemyAction: (_s = (_r = enemyAction.special) == null ? void 0 : _r.name) != null ? _s : enemyAction.type,
         item: selection == null ? void 0 : selection.id,
-        enemyItem: (_s = intent.item) == null ? void 0 : _s.id,
+        enemyItem: (_t = intent.item) == null ? void 0 : _t.id,
         notes,
         outgoing,
         incoming,
@@ -1323,7 +1325,7 @@ function figurenstimmeDatei(id) {
       targetRounds,
       bestAttack,
       bestDefense,
-      ...useCards ? { attacks } : {},
+      ...useCards ? { attacks, usedMp } : {},
       cartons: player.cartons,
       timedOut: player.hp > 0 && enemy.hp > 0,
       ...encounter
@@ -1345,11 +1347,18 @@ function figurenstimmeDatei(id) {
       { name: "Starker Angriff", detail: `${result.bestAttack} Angriff \xB7 Ziel ${attackGoal}`, value: result.bestAttack >= attackGoal ? 3 : 0 },
       { name: "Starke Abwehr", detail: `${result.bestDefense} Abwehr \xB7 Ziel ${defenseGoal}`, value: result.bestDefense >= defenseGoal ? 3 : 0 },
       { name: "Schneller Sieg", detail: `${duration} \xB7 h\xF6chstens ${quickFight}`, value: turns <= quickFight ? 5 : 0 },
-      ...useCards ? [{
-        name: "Blitzkrieg",
-        detail: result.attacks === 1 ? "1 eigener Angriff" : `${result.attacks} eigene Angriffe \xB7 Ziel 1`,
-        value: result.attacks === 1 ? 5 : 0
-      }] : [],
+      ...useCards ? [
+        {
+          name: "Blitzkrieg",
+          detail: result.attacks === 1 ? "1 eigener Angriff" : `${result.attacks} eigene Angriffe \xB7 Ziel 1`,
+          value: result.attacks === 1 ? 5 : 0
+        },
+        {
+          name: "Sieg ohne MP",
+          detail: result.usedMp ? "Eigene MP eingesetzt" : "Keine eigene MP eingesetzt",
+          value: result.usedMp ? 0 : 5
+        }
+      ] : [],
       { name: "Sieg ohne Schaden", detail: `${result.netDamage} LP Verlust nach Heilung`, value: result.netDamage === 0 ? 5 : 0 },
       { name: "Langer Kampf", detail: `${duration} \xB7 mindestens ${longFight}`, value: turns >= longFight ? 2 : 0 }
     ].map((award) => result.won ? award : { ...award, value: 0 });
@@ -2822,7 +2831,7 @@ function figurenstimmeDatei(id) {
         }
       });
     }, { once: true });
-    frame.src = "./kartenkampf.html?bueroweg=29";
+    frame.src = "./kartenkampf.html?bueroweg=30";
     const resize = new ResizeObserver(() => {
       if (!frame.isConnected) return resize.disconnect();
       frame.style.setProperty("--office-card-top", frame.getBoundingClientRect().top + scrollY + "px");

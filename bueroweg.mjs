@@ -298,6 +298,7 @@ function* fight(state, encounter, context, random, useCards) {
   const startingHP = player.hp;
   let damageTaken = 0;
   let attacks = 0;
+  let usedMp = false;
   let bestAttack = 0;
   let bestDefense = 0;
   const MAX_ROUNDS = 40;
@@ -349,6 +350,7 @@ function* fight(state, encounter, context, random, useCards) {
     }
     if (useCards) {
       const { attack, defense } = command.cards ?? {};
+      usedMp ||= command.cards?.usedMp === true;
       if (command.phase === "attack") {
         attacks++;
         if (Number.isFinite(attack)) bestAttack = Math.max(bestAttack, attack);
@@ -392,7 +394,7 @@ function* fight(state, encounter, context, random, useCards) {
       playerHP: player.hp, enemyHP: enemy.hp, ...(useCards ? {} : { focus: player.focus }) });
   }
   return { won: enemy.hp === 0 && player.hp > 0, rounds, damageTaken, netDamage: Math.max(0, startingHP - player.hp),
-    targetRounds, bestAttack, bestDefense, ...(useCards ? { attacks } : {}),
+    targetRounds, bestAttack, bestDefense, ...(useCards ? { attacks, usedMp } : {}),
     cartons: player.cartons, timedOut: player.hp > 0 && enemy.hp > 0, ...encounter };
 }
 
@@ -412,11 +414,14 @@ function overtimeAwards(result, useCards) {
     { name: "Starker Angriff", detail: `${result.bestAttack} Angriff · Ziel ${attackGoal}`, value: result.bestAttack >= attackGoal ? 3 : 0 },
     { name: "Starke Abwehr", detail: `${result.bestDefense} Abwehr · Ziel ${defenseGoal}`, value: result.bestDefense >= defenseGoal ? 3 : 0 },
     { name: "Schneller Sieg", detail: `${duration} · höchstens ${quickFight}`, value: turns <= quickFight ? 5 : 0 },
-    ...(useCards ? [{
-      name: "Blitzkrieg",
-      detail: result.attacks === 1 ? "1 eigener Angriff" : `${result.attacks} eigene Angriffe · Ziel 1`,
-      value: result.attacks === 1 ? 5 : 0,
-    }] : []),
+    ...(useCards ? [
+      { name: "Blitzkrieg",
+        detail: result.attacks === 1 ? "1 eigener Angriff" : `${result.attacks} eigene Angriffe · Ziel 1`,
+        value: result.attacks === 1 ? 5 : 0 },
+      { name: "Sieg ohne MP",
+        detail: result.usedMp ? "Eigene MP eingesetzt" : "Keine eigene MP eingesetzt",
+        value: result.usedMp ? 0 : 5 },
+    ] : []),
     { name: "Sieg ohne Schaden", detail: `${result.netDamage} LP Verlust nach Heilung`, value: result.netDamage === 0 ? 5 : 0 },
     { name: "Langer Kampf", detail: `${duration} · mindestens ${longFight}`, value: turns >= longFight ? 2 : 0 },
   ].map(award => result.won ? award : { ...award, value: 0 });

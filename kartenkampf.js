@@ -1509,6 +1509,7 @@ async function resolvePhase() {
   for (const { card } of facesBeforeSwitch) {
     if (robinApplied("mute", card, state.robinMoves)) state.muted.add(card);
   }
+  const usedMp = playerMoves.some(([, mod]) => mod.target);
   for (const mod of state.mods) {
     if (!mod.target) continue;
     if (mod.id === "mute" && cardInPlay(mod.target)) state.muted.add(mod.target);
@@ -1524,7 +1525,7 @@ async function resolvePhase() {
   if (office) {
     const next = office.complete({
       ...command, cards: {
-        damage, attack: attacker.value, defense: attack ? robin.value : own.value, healing, shieldHealing, enemyHealing,
+        damage, attack: attacker.value, defense: attack ? robin.value : own.value, healing, shieldHealing, enemyHealing, usedMp,
         attackRoll: attacker.steps.find(step => step.attackRoll !== undefined)?.attackRoll,
         miss: attacker.value === 0 && attacker.steps.some(step => step.outcome === "MISS"),
         critical: attacker.steps.some(step => step.outcome === "CRIT"),
