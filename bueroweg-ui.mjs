@@ -1083,7 +1083,7 @@ function cardRoundScreen(step) {
       },
     });
   }, { once: true });
-  frame.src = "./kartenkampf.html?bueroweg=40";
+  frame.src = "./kartenkampf.html?bueroweg=41";
   const resize = new ResizeObserver(() => {
     if (!frame.isConnected) return resize.disconnect();
     frame.style.setProperty("--office-card-top", (frame.getBoundingClientRect().top + scrollY) + "px");

@@ -56,7 +56,6 @@
   #robin-mps .mp-inspecting { z-index: 1; transform: translateY(calc(var(--card-height) * .5)); }
   [data-targeting] #robin-mps { pointer-events: none; }
   #enemy-layout-title {
-    font-size: .96rem;
     min-height: calc(var(--card-height) * .25);
     padding-right: calc(var(--card-width) * 1.7);
   }
@@ -415,7 +414,7 @@
   .hand-row:has(#player-mps[hidden]) { grid-template-columns: minmax(0, 1fr); column-gap: 0; }
   .hand-concealed, .combat-card.arriving { visibility: hidden; }
   .hand-row .manipulations { gap: 3px; }
-  .player-heading { margin: 0 0 3px; font-size: .82rem; line-height: 1.25; }
+  .player-heading { margin: 0 0 3px; font-size: 1rem; line-height: 1.25; }
   .layout-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 6px; }
   .layout-values {
     white-space: nowrap; font-size: .73rem; font-style: italic; font-weight: 500;
@@ -610,6 +609,6 @@
 </main>
 <script src="figuren-basiswerte.js"></script>
 <script src="startkarten.js?v=1"></script>
-<script src="kartenkampf.js?v=40"></script>
+<script src="kartenkampf.js?v=41"></script>
 </body>
 </html>

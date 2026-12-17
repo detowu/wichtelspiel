@@ -886,8 +886,9 @@ function renderBoard(side, planned = []) {
     const kept = card && carried.includes(card) && state.step !== "carry";
     const carryExpired = state.step === "carry" && card && !canCarry(card);
     const onClick = () => state.step === "manipulate" ? assign(side, card) : chooseSlot(index);
+    const face = card ? activeFace(card, statFor(side), moves, turns) : null;
     const button = card ? makeCombatCard(card, side, state.phase, index, labels, onClick,
-      activeFace(card, statFor(side), moves, turns), boostBonus(card, moves))
+      face, boostBonus(card, moves))
       : makeCard("Slot " + (index + 1), "", onClick);
     button.classList.add("board");
     if (!own) button.classList.add("enemy");
@@ -909,7 +910,7 @@ function renderBoard(side, planned = []) {
     slot.className = "combat-slot";
     slot.append(button);
     const descriptions = [];
-    if (own) {
+    if (own && card?.multiplier && face === "attack") {
       const risk = document.createElement("small");
       risk.id = "slot-risk-" + index;
       risk.className = "slot-risk";
