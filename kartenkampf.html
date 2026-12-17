@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#172922">
 <title>Wichtelspiel · Kartenkampf</title>
+<link rel="stylesheet" href="stat-tags.css?v=1">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; overflow-x: clip; background: #172922; color: #fff5dc; font: 16px system-ui, sans-serif; }
@@ -101,21 +102,22 @@
   }
   .fighter-position {
     display: grid; justify-items: center; align-content: end; text-align: center; gap: 2px;
-    min-width: 44px; padding: 0 4px; background: none; border: 0; border-radius: 4px;
+    min-width: 44px; max-width: 100%; padding: 0 4px; background: none; border: 0; border-radius: 4px;
   }
   .fighter-identity {
-    display: grid; justify-items: center; gap: 2px;
+    display: flex; align-items: center; gap: 4px;
     padding: 1px 4px; border-radius: 4px; background: #101f1a;
     font-size: .73rem; line-height: 1.15;
   }
   .fighter-identity strong { overflow-wrap: anywhere; }
   .fighter-group {
     padding: 1px 3px; border-radius: 3px; color: #17241d;
-    font-size: .64rem; font-weight: 800;
+    font-size: .64rem; font-weight: 800; white-space: nowrap;
   }
   .fighter-group[data-group="it"] { background: #85daff; }
   .fighter-group[data-group="project"] { background: #ffd18a; }
   .fighter-group[data-group="art"] { background: #e4baff; }
+  .fighter-group[data-group="management"] { background: #f1a7aa; }
   .combat-cartons {
     position: absolute; z-index: 1; bottom: 1px; pointer-events: none;
     display: grid; grid-template-columns: repeat(2, clamp(12px, 5cqw, 24px));
@@ -528,7 +530,8 @@
   }
   .combat-stats h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
   .combat-stats button {
-    padding: 0 8px; background: transparent; border: 0; text-decoration: underline; border-radius: 4px;
+    flex: 0 0 44px; min-height: 44px; padding: 0; background: transparent;
+    border: 0; border-radius: 4px; font-size: 1.4rem;
   }
   .combat-stats-body { padding: 8px 12px 12px; overflow-y: auto; overscroll-behavior: contain; }
   .combat-stats-body p { margin: 0 0 8px; color: #e1dbc8; font-size: .83rem; }
@@ -537,7 +540,7 @@
   .combat-stats thead th { color: #e1dbc8; font-size: .76rem; }
   .combat-stats tr > :nth-child(n+2) { padding-left: 8px; white-space: nowrap; text-align: right; }
   .combat-stat-row { border-top: 1px solid #607b6b; }
-  .combat-stat-row[data-active] th { color: #ffe0aa; }
+  .combat-stat-row[data-active] { color: #ffe0aa; background: #2e463a; }
   .combat-stats ul { margin: 0; padding: 0 0 4px; list-style: none; }
   .combat-stats li { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; color: #e1dbc8; }
   .combat-stats li span:last-child { white-space: nowrap; }
@@ -696,7 +699,7 @@
 <dialog class="combat-stats" id="combat-stats" aria-labelledby="combat-stats-title">
   <header>
     <h2 id="combat-stats-title"></h2>
-    <button type="button" id="combat-stats-close" autofocus>Schließen</button>
+    <button type="button" id="combat-stats-close" aria-label="Schließen" autofocus>×</button>
   </header>
   <div class="combat-stats-body">
     <p id="combat-stats-group"></p>
@@ -708,9 +711,10 @@
   </div>
 </dialog>
 <script src="figuren-basiswerte.js?v=2"></script>
-<script src="figurengruppen.js?v=2"></script>
-<script src="startkarten.js?v=1"></script>
-<script src="kartenkampf-ki.js?v=1"></script>
-<script src="kartenkampf.js?v=50"></script>
+<script src="figurengruppen.js?v=4"></script>
+<script src="startkarten.js?v=2"></script>
+<script src="kartenkampf-ki.js?v=2"></script>
+<script src="stat-tags.js?v=1"></script>
+<script src="kartenkampf.js?v=55"></script>
 </body>
 </html>

@@ -1,0 +1,4 @@
+.office-stat-tag {
+  display: inline-block; padding: .12em .36em; border-radius: .2rem; background: var(--stat-bar);
+  color: #1c3025; font-size: .82em; font-weight: 800; line-height: 1.15; text-shadow: none; white-space: nowrap;
+}

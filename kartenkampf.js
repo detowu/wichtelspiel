@@ -24,6 +24,9 @@ const robinCards = [
 ];
 const startCards = window.wichtelStartkarten;
 let abo;
+const cardForSide = (card, side) => card === abo
+  ? window.wichtelAboKarteFuer(card, office?.round[side === "player" ? "player" : "enemy"].id)
+  : card;
 const manipulations = [
   { id: "mute", name: "Stummschalten", description: "Karte zählt bis Rundenende nicht", weight: 1 },
   { id: "freeze", name: "Festkleben", cardText: "Bleibt liegen und dreht nicht", description: "Die Karte bleibt bei der nächsten Mitnahme fest im Slot und dreht sich dabei nicht", weight: 2 },
@@ -52,14 +55,23 @@ let traits = { player: standaloneProfile(angi, robin), robin: standaloneProfile(
 const visitors = [
   { id: "siggi", name: "Siggi", arrival: "Siggi trottet herein und schnuppert unter dem Schreibtisch.",
     stay: "Siggi hat es sich unterm Schreibtisch bequem gemacht.", leave: "Siggi zieht weiter. Irgendwo raschelt eine Tüte.",
-    side: "player", stats: { miss: 12 } },
+    stats: { miss: 12 }, targetChance: { gabriel: 0, philip: 0, victoria: 0, david: .75, stephie: .75, viktorib: .75, wuerger: .75 },
+    effect: names => `Siggi lenkt ${names} ab.` },
   { id: "elke", name: "Elke", arrival: "Elke kommt mit dem Staubsauger herein. Krümel fliegen aus der Deckung.",
     stay: "Elke saugt jetzt auch unter dem Schreibtisch.", leave: "Elke rollt das Kabel ein und zieht weiter.",
-    side: "robin", stats: { guard: -2 } },
-  { id: "michaelM", name: "Michael Mack", portrait: "michael-mack", arrival: "Michael Mack gibt grünes Licht.",
+    stats: { guard: -2 }, effect: names => `Elke saugt dicht bei ${names}.` },
+  { id: "michaelM", name: "Michael Mack", portrait: "michael-mack", arrival: "Michael Mack schaut zwischen zwei Terminen herein.",
     stay: "Michael Mack bleibt kurz stehen. Die Freigabe lässt sich bestimmt noch als Mail nachreichen.",
     leave: "Michael Mack ist schon auf dem Weg zum nächsten Termin.",
-    side: "player", stats: { attack: 1, guard: 1 } },
+    stats: { attack: 1, guard: 1 }, effect: names => `Michael Mack gibt grünes Licht für ${names}.` },
+  { id: "dennisG", name: "Dennis Gordt", arrival: "Dennis Gordt klappt seinen Testlaptop auf. „Nur ein kurzer Testlauf“, sagt er in seinem unnachahmlichen Ton.",
+    stay: "Dennis kommentiert die Messkurve, als säße er noch im Achterbahnwagen.",
+    leave: "Dennis klappt den Testlaptop zu. „Läuft.“",
+    stats: { miss: -8 }, effect: names => `Die Messdaten helfen ${names} beim Zielen.` },
+  { id: "christian", name: "Christian", portrait: "christian-roder",
+    arrival: "Christian setzt sich kurz zu dir und formt vor deinen Augen ein kleines Low-Poly-Modell.",
+    stay: "Christian arbeitet noch einen Moment still an seinem Modell.",
+    leave: "Christian zieht weiter. Das kleine Modell bleibt bei dir.", healPlayer: 4 },
 ];
 const slotCount = 4;
 const handCount = 6;
@@ -184,13 +196,19 @@ function advanceVisit() {
   const available = visitors.filter(({ id }) =>
     id !== player?.id && id !== enemy?.id && (id !== "siggi" || room !== "Raum 7"));
   const visitor = available[Math.floor(roll() * available.length)];
-  state.visit = { visitor, remaining: 1 + Math.floor(roll() * 3), firstCycle: state.round,
-    immune: visitor.id === "siggi" && player?.id === "gabriel" };
+  const remaining = 1 + Math.floor(roll() * 3);
+  const participants = { player: player?.id ?? "angi", robin: enemy?.id ?? "robin" };
+  const targets = visitor.stats
+    ? Object.keys(participants).filter(side => roll() < (visitor.targetChance?.[participants[side]] ?? .5)) : [];
+  const healing = Math.min(visitor.healPlayer ?? 0, maxHealth.player - state.player);
+  state.player += healing;
+  state.visit = { visitor, remaining, firstCycle: state.round, targets, healing,
+    luke: visitor.id === "siggi" && Object.values(participants).includes("gabriel") };
 }
 
 function visitorModifier(side, stat) {
   const visit = state.visit;
-  return visit && !visit.immune && visit.visitor.side === side ? visit.visitor.stats[stat] ?? 0 : 0;
+  return visit?.targets.includes(side) ? visit.visitor.stats[stat] ?? 0 : 0;
 }
 
 function renderVisit(finished) {
@@ -216,8 +234,14 @@ function renderVisit(finished) {
     : "Im Büro klappern die Tastaturen. Hier rascheln die Karten.";
   const departing = state.departedVisitor && !finished && !state.second;
   if (visit) {
-    story = visit.immune ? "Luke kommt dazu und hält Siggi auf Abstand."
-      : visit.firstCycle === state.round && !state.second ? visit.visitor.arrival : visit.visitor.stay;
+    const arriving = visit.firstCycle === state.round && !state.second;
+    story = arriving ? visit.visitor.arrival : visit.visitor.stay;
+    if (visit.luke) story += " Luke hält Siggi von Gabriel fern.";
+    if (visit.visitor.stats) {
+      const names = visit.targets.map(side => side === "player" ? office?.figures.player.name ?? "Angi" : enemyName());
+      story += " " + (names.length ? visit.visitor.effect(names.join(" und ")) : "Beide kämpfen unbeeinflusst weiter.");
+    }
+    if (arriving && visit.healing) story += ` Das Andenken gibt dir +${visit.healing} LP.`;
   } else if (departing) {
     story = state.departedVisitor.leave;
   }
@@ -278,7 +302,7 @@ function start() {
   byId("combat-room").textContent = office?.roomName ?? office?.round.room ?? "Robins Büro";
   const rollCartons = office?.cartonRandom;
   const cartonCount = () => rollCartons ? Math.floor(rollCartons() * (cartonCover.max + 1)) : 0;
-  state = { ...maxHealth, round: 0, aboUsed: false, keksdoseUsed: false,
+  state = { ...maxHealth, round: 0, aboUsed: false, aboHealingUsed: false, keksdoseUsed: false,
     cartons: { player: cartonCount(), robin: cartonCount() },
     nextDefense: { player: { half: false, penalty: 0 }, robin: { half: false, penalty: 0 } },
     chairTurns: null, frozen: new Map(), carryBlocked: new Set(), sealedForNextRound: new Set(), multiplierUse: new Map(),
@@ -339,9 +363,9 @@ function faceFor(card, stat) {
   return applied("rotate", card) ? opposite(normalFace) : normalFace;
 }
 
-function odds(card, side, index, multiplying = false) {
+function odds(card, side, index, multiplying = false, missReduction = 0) {
   const slotMiss = multiplying ? multiplierSlotMiss[index] ?? 0 : 0;
-  const miss = Math.min(95, Math.max(0, traits[side].miss + visitorModifier(side, "miss") + (card.miss ?? 0) + slotMiss));
+  const miss = Math.min(95, Math.max(0, traits[side].miss + visitorModifier(side, "miss") + (card.miss ?? 0) + slotMiss - missReduction));
   const critical = Math.min(100 - miss, Math.max(0, traits[side].critical + (card.critical ?? 0)));
   return { miss, critical };
 }
@@ -393,6 +417,24 @@ function startingValue(side, stat) {
   return base + state.cartons[side] * cartonCover[stat];
 }
 
+function countsInLayout(card, moves) {
+  return card && !state.muted.has(card) && !applied("mute", card) && !robinApplied("mute", card, moves);
+}
+
+function coffeeBonus(side, layout, moves, turns) {
+  if (statFor(side) !== "attack") return;
+  const coffeeIndex = layout.indexOf(abo);
+  if (coffeeIndex < 0) return;
+  const reduction = cardForSide(abo, side).nextAttackMissReduction;
+  if (!reduction || !countsInLayout(abo, moves) || activeFace(abo, "attack", moves, turns) !== "attack") return;
+  const target = layout.find((card, index) => {
+    if (index <= coffeeIndex || !countsInLayout(card, moves) || card.multiplier) return false;
+    const points = card[activeFace(card, "attack", moves, turns)];
+    return points > 0 && points + cardValueModifier(card, moves) > 0;
+  });
+  return { target, reduction };
+}
+
 function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side, moves), layout = layoutFor(side), likelihood = 0) {
   const stat = statFor(side);
   const base = startingValue(side, stat);
@@ -403,14 +445,18 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
   let comboUsed = false;
   let nextDefensePenalty = 0;
   let healingCard;
+  let aboHeal = 0;
+  const coffee = coffeeBonus(side, layout, moves, turns);
   for (const [index, card] of layout.entries()) {
-    if (!card || state.muted.has(card) || applied("mute", card) || robinApplied("mute", card, moves)) {
+    if (!countsInLayout(card, moves)) {
       steps.push({ value });
       previousHit = false;
       continue;
     }
     const face = activeFace(card, stat, moves, turns);
+    const values = cardForSide(card, side);
     if (face === "attack" && card.healOnAttackFace && !state.keksdoseUsed) healingCard = card;
+    if (stat === "attack" && face === "attack" && !state.aboHealingUsed) aboHeal += values.aboHeal ?? 0;
     const multiplying = card.multiplier && face === "attack";
     let attackRoll = multiplying && roll ? Math.floor(roll() * 100) : undefined;
     if (multiplying && attackRoll < odds(card, side, index, true).miss) {
@@ -420,19 +466,20 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
     }
     const multiplierHit = multiplying && likelihood ? 1 - likelihood * odds(card, side, index, true).miss / 100 : 1;
     if (multiplying) value += value * (card.multiplier - 1) * multiplierHit;
-    let points = card[face];
+    let points = values[face];
     if (stat === "defense" && face === "defense" && index === 0) points += card.firstSlotDefense ?? 0;
-    if (stat === "attack" && face === "attack") nextDefensePenalty += card.nextDefensePenalty ?? 0;
+    if (stat === "attack" && face === "attack") nextDefensePenalty += values.nextDefensePenalty ?? 0;
     points += cardValueModifier(card, moves);
     if (multiplying) points *= multiplierHit;
-    if (likelihood && stat === "attack" && card[face] > 0 && points > 0) {
-      const { miss, critical } = odds(card, side);
+    const missReduction = coffee?.target === card ? coffee.reduction : 0;
+    if (likelihood && stat === "attack" && values[face] > 0 && points > 0) {
+      const { miss, critical } = odds(card, side, index, false, missReduction);
       points *= 1 + likelihood * (critical - miss) / 100;
     }
     let outcome;
     let triggered;
-    if (roll && stat === "attack" && card[face] > 0 && points > 0) {
-      const { miss, critical } = odds(card, side);
+    if (roll && stat === "attack" && values[face] > 0 && points > 0) {
+      const { miss, critical } = odds(card, side, index, false, missReduction);
       attackRoll = Math.floor(roll() * 100);
       if (attackRoll < miss && !multiplying && index === layout.length - 1 && attackTalent?.id === "timing" &&
           (attackTalent.chance === 100 || roll() * 100 < attackTalent.chance)) {
@@ -460,7 +507,7 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
   if (stat === "defense" && state.nextDefense[side].half) {
     value = Math.floor(value / 2);
   }
-  return { base, value: stat === "attack" ? Math.max(0, value) : value, steps, nextDefensePenalty, healingCard };
+  return { base, value: stat === "attack" ? Math.max(0, value) : value, steps, nextDefensePenalty, healingCard, aboHeal };
 }
 
 function signed(value) {
@@ -498,24 +545,25 @@ function makeCardExpression(value) {
   return expression;
 }
 
-function makeCombatCard(card, side, phase, index, labels, onClick, face = activeFace(card, statFor(side, phase)), modifier = 0) {
+function makeCombatCard(card, side, phase, index, labels, onClick, face = activeFace(card, statFor(side, phase)), modifier = 0, missReduction = 0) {
   const button = makeCard(card.name, "", onClick);
+  const values = cardForSide(card, side);
   button.classList.add("combat-card");
   if (card.multiplier) button.classList.add("multiplier");
   const stat = statFor(side, phase);
   const multiplying = card.multiplier && face === "attack";
   const attackPreview = index === undefined && stat === "defense" && face === "defense";
-  const value = face => card.multiplier && face === "attack" ? "×" + card.multiplier : signed(card[face]);
+  const value = face => card.multiplier && face === "attack" ? "×" + card.multiplier : signed(values[face]);
   const top = document.createElement("span");
   top.className = "card-value active";
-  top.append(makeCardExpression(multiplying ? value(face) : signed(card[face] + modifier)));
+  top.append(makeCardExpression(multiplying ? value(face) : signed(values[face] + modifier)));
   const bottom = document.createElement("span");
   bottom.className = "card-value inactive";
   const displayedRollFace = attackPreview ? "attack" : face;
   const rollsMultiplier = card.multiplier && displayedRollFace === "attack";
-  const rollValue = card[displayedRollFace];
+  const rollValue = values[displayedRollFace];
   if (rollsMultiplier || (attackPreview || stat === "attack") && rollValue > 0 && rollValue + modifier > 0) {
-    const { miss, critical } = odds(card, side, index, rollsMultiplier);
+    const { miss, critical } = odds(card, side, index, rollsMultiplier, missReduction);
     const risk = document.createElement("span");
     risk.className = "card-risk";
     const missLabel = document.createElement("span");
@@ -552,9 +600,16 @@ function makeCombatCard(card, side, phase, index, labels, onClick, face = active
   faceElement.append(top, caption, bottom);
   button.append(faceElement);
   if (card === abo) title.append(" · Abo");
+  if (values.aboHeal && face === "attack" && stat === "attack" && !state.aboHealingUsed) {
+    labels.unshift("Bis +" + values.aboHeal + " LP");
+  }
+  if (values.nextAttackMissReduction && (face === "attack" && stat === "attack" || index === undefined)) {
+    labels.unshift("Rechts: −" + values.nextAttackMissReduction + " PP MISS");
+  }
+  if (missReduction) labels.push("Kaffee: −" + missReduction + " PP MISS");
   if (card.healOnAttackFace && face === "attack" && !state.keksdoseUsed) labels.unshift("+4 LP am Zugende");
   if (card.turnsNeighbors && face === "defense") labels.unshift("Dreht Nachbarn");
-  if (card.effectLabel) labels.unshift(card.effectLabel);
+  if (values.effectLabel) labels.unshift(values.effectLabel);
   if (multiplying && modifier) labels.unshift(signed(modifier));
   if (multiplying && stat === "attack" && index !== undefined) labels.push("Danach ½ Abwehr");
   if (labels.length) {
@@ -744,6 +799,7 @@ function renderBoard(side, planned = []) {
   const layout = layoutFor(side);
   const moves = state.step === "manipulate" && state.mode === "open" ? planned : state.robinMoves;
   const turns = displayedTurns(side, moves);
+  const coffee = coffeeBonus(side, layout, moves, turns);
   const board = byId(own ? "slots" : "enemy-slots");
   board.replaceChildren();
   for (const [index, card] of layout.entries()) {
@@ -777,7 +833,7 @@ function renderBoard(side, planned = []) {
     const onClick = () => state.step === "manipulate" ? assign(side, card) : chooseSlot(index);
     const face = card ? activeFace(card, statFor(side), moves, turns) : null;
     const button = card ? makeCombatCard(card, side, state.phase, index, labels, onClick,
-      face, cardValueModifier(card, moves))
+      face, cardValueModifier(card, moves), coffee?.target === card ? coffee.reduction : 0)
       : makeCard("Slot " + (index + 1), "", onClick);
     button.classList.add("board");
     if (!own) button.classList.add("enemy");
@@ -1008,33 +1064,42 @@ function renderCombatStats(side) {
     : (profile.standardAttack ?? profile.attack) + visitorModifier(side, "attack") + cover("attack")[0];
   const defensePenalty = state.nextDefense[side].penalty;
   const rows = [
-    { key: "hp", label: "LP", base: maxHealth[fighter], current: state[fighter],
+    { key: "hp", base: maxHealth[fighter], current: state[fighter],
       changes: [[state[fighter] - maxHealth[fighter], "Fehlende LP"]] },
-    { key: "attack", label: "Angriff", base: base.attack, current: attack,
+    { key: "attack", base: base.attack, current: attack,
       changes: [...factors("attack"), visitor("attack"), cover("attack")] },
-    { key: "guard", label: "Abwehr", base: base.guard, current: startingValue(side, "defense"),
+    { key: "guard", base: base.guard, current: startingValue(side, "defense"),
       changes: [...factors("guard"), visitor("guard"), cover("defense"), [-defensePenalty, "Malus aus dem letzten Angriff"]],
       note: state.nextDefense[side].half ? "Gesamtabwehr nach Karten halbiert" : "" },
-    { key: "miss", label: "MISS-Chance", base: base.miss, current: miss, percent: true,
+    { key: "miss", base: base.miss, current: miss, percent: true,
       changes: [...factors("miss"), visitor("miss")] },
-    { key: "critical", label: "CRITICAL-Chance", base: base.critical, current: critical, percent: true,
+    { key: "critical", base: base.critical, current: critical, percent: true,
       changes: factors("critical") },
   ];
 
   byId("combat-stats-title").textContent = "Kampfwerte · " + byId(fighter + "-name").textContent;
-  const group = byId(fighter + "-group");
-  const opponent = byId((fighter === "player" ? "enemy" : "player") + "-group");
-  byId("combat-stats-group").textContent = group.dataset.group === opponent.dataset.group
-    ? group.textContent + " · Kein Gruppenvorteil"
-    : group.textContent + " gegen " + opponent.textContent;
+  const group = byId(fighter + "-group").cloneNode(true);
+  const opponent = byId((fighter === "player" ? "enemy" : "player") + "-group").cloneNode(true);
+  group.removeAttribute("id");
+  opponent.removeAttribute("id");
+  const pairing = byId("combat-stats-group");
+  if (group.dataset.group === opponent.dataset.group) {
+    pairing.replaceChildren(group, " · Kein Gruppenvorteil");
+  } else {
+    pairing.replaceChildren(group, " gegen ", opponent);
+  }
   const values = document.createDocumentFragment();
-  for (const { key, label, base, current, percent, changes, note } of rows) {
+  for (const { key, base, current, percent, changes, note } of rows) {
     const row = values.appendChild(document.createElement("tr"));
     row.className = "combat-stat-row";
     row.toggleAttribute("data-active", active === key);
     const heading = row.appendChild(document.createElement("th"));
     heading.scope = "row";
-    heading.textContent = label;
+    const { label, color } = window.wichtelStatBadges[key];
+    const tag = heading.appendChild(document.createElement("span"));
+    tag.className = "office-stat-tag";
+    tag.textContent = label;
+    tag.style.setProperty("--stat-bar", color);
     for (const value of [base, current]) {
       row.insertCell().textContent = displayValue(value) + (percent ? " %" : "");
     }
@@ -1066,7 +1131,7 @@ for (const [fighter, side] of [["player", "player"], ["enemy", "robin"]]) {
     });
   }
 }
-byId("combat-stats-close").addEventListener("click", () => statsDialog.close());
+statsDialog.addEventListener("click", () => statsDialog.close());
 
 function render() {
   const { phase, step } = state;
@@ -1168,7 +1233,7 @@ function render() {
       startCard.classList.add("unavailable");
       startCard.setAttribute("aria-disabled", "true");
     }
-    startCard.setAttribute("aria-label", abo.name + "-Abo" + (abo.effectLabel ? " · " + abo.effectLabel : ""));
+    startCard.setAttribute("aria-label", "Abo-Karte " + abo.name + " · " + cardForSide(abo, "player").description);
     hand.append(startCard);
     if (state.dealPending && state.round === 1 && !state.second) dealt.push(startCard);
   }
@@ -1370,16 +1435,20 @@ async function animateResolution(own, robin, attack, damage) {
   const survivingEnemy = state.enemy - (attack ? damage : 0);
   const enemyHealing = robin.healingCard && survivingEnemy > 0
     ? Math.min(robin.healingCard.healOnAttackFace, maxHealth.enemy - survivingEnemy) : 0;
-  if (healing || shieldHealing) drawHealth("player", {
+  const aboHealing = attack
+    ? Math.min(own.aboHeal, missingHP - shieldHealing - healing)
+    : Math.min(robin.aboHeal, maxHealth.enemy - survivingEnemy - enemyHealing);
+  if (healing || shieldHealing || (attack && aboHealing)) drawHealth("player", {
     block: attack ? 0 : defender.value, incoming: attack ? 0 : attacker.value, settled: true,
-    healing: healing + shieldHealing,
+    healing: healing + shieldHealing + (attack ? aboHealing : 0),
   });
   if (healing) boardCard(own.healingCard).dataset.heal = "+" + healing + " LP";
-  if (enemyHealing) {
+  if (enemyHealing || (!attack && aboHealing)) {
     drawHealth("enemy", { block: attack ? defender.value : 0, incoming: attack ? attacker.value : 0,
-      settled: true, healing: enemyHealing });
-    boardCard(robin.healingCard).dataset.heal = "+" + enemyHealing + " LP";
+      settled: true, healing: enemyHealing + (attack ? 0 : aboHealing) });
   }
+  if (enemyHealing) boardCard(robin.healingCard).dataset.heal = "+" + enemyHealing + " LP";
+  if (aboHealing) boardCard(abo).dataset.heal = "+" + aboHealing + " LP";
   if (attacker.value > 0 && state.cartons[defendingScore] > 0) {
     state.cartons[defendingScore]--;
     drawCartons(defendingScore);
@@ -1389,7 +1458,7 @@ async function animateResolution(own, robin, attack, damage) {
   confirm.textContent = "Weiter";
   confirm.disabled = false;
   await new Promise(resolve => { acknowledgeResult = resolve; });
-  return { healing, shieldHealing, enemyHealing };
+  return { healing, shieldHealing, enemyHealing, aboHealing };
 }
 
 function boardCard(card) {
@@ -1487,6 +1556,9 @@ function exchangeCards(first, second) {
 
 async function resolvePhase() {
   const command = { phase: state.phase };
+  if (state.visit?.firstCycle === state.round && !state.second && state.visit.healing) {
+    command.visitHealing = state.visit.healing;
+  }
   if (office) {
     const preview = office.prepare(command);
     traits = { player: preview.player, robin: preview.robin };
@@ -1616,7 +1688,7 @@ async function resolvePhase() {
   const own = total("player", random);
   const robin = total("robin", random);
   const damage = attack ? damageFrom(own.value, robin.value) : damageFrom(robin.value, own.value);
-  const { healing, shieldHealing, enemyHealing } = await animateResolution(own, robin, attack, damage);
+  const { healing, shieldHealing, enemyHealing, aboHealing } = await animateResolution(own, robin, attack, damage);
   recordMultiplierUse();
   const attacker = attack ? own : robin;
   const attackingSide = attack ? "player" : "robin";
@@ -1630,9 +1702,10 @@ async function resolvePhase() {
   } else {
     state.player = Math.max(0, state.player - damage);
   }
-  state.player += healing + shieldHealing;
-  state.enemy += enemyHealing;
+  state.player += healing + shieldHealing + (attack ? aboHealing : 0);
+  state.enemy += enemyHealing + (attack ? 0 : aboHealing);
   if (healing || enemyHealing) state.keksdoseUsed = true;
+  if (aboHealing) state.aboHealingUsed = true;
   state.aboUsed ||= state.slots.includes(abo) || state.robin.includes(abo);
   const facesBeforeSwitch = [
     ...state.slots.map(card => ({ card, side: "player", face: activeFace(card, statFor("player")) })),
@@ -1661,7 +1734,7 @@ async function resolvePhase() {
   if (office) {
     const next = office.complete({
       ...command, cards: {
-        damage, attack: attacker.value, defense: attack ? robin.value : own.value, healing, shieldHealing, enemyHealing, usedMp,
+        damage, attack: attacker.value, defense: attack ? robin.value : own.value, healing, shieldHealing, enemyHealing, aboHealing, usedMp,
         attackRoll: attacker.steps.find(step => step.attackRoll !== undefined)?.attackRoll,
         miss: attacker.value === 0 && attacker.steps.some(step => step.outcome === "MISS"),
         critical: attacker.steps.some(step => step.outcome === "CRIT"),

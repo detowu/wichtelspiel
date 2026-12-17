@@ -1,9 +1,9 @@
-import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=41";
+import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=46";
 import { button, el } from "./bueroweg-dom.mjs";
 import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=9";
 import { statChange, statTag } from "./bueroweg-stat-tags.mjs?v=2";
 import { officeRoomName, randomSource } from "./kampf.mjs";
-import { BOSSES, FIGURES, GROUPS, START_CARDS, STAT_BADGES } from "./spielwerte.mjs?v=17";
+import { aboCardFor, BOSSES, FIGURES, GROUPS, START_CARDS, STAT_BADGES } from "./spielwerte.mjs?v=21";
 
 const panel = document.querySelector("#game");
 const seedInput = document.querySelector("#seed");
@@ -15,15 +15,24 @@ const paths = {
   Hardware: "hardware", Küche: "kueche",
 };
 const labels = { attack: "Angriff", guard: "Abwehr", special: "Spezialattacke" };
+const siggi = { name: "Siggi" };
 const directoryNotes = {
-  dennisG: "Dennis prüft neue Stände am Testlaptop. Wenn sich ein Fehler dort wiederholen lässt, weiß das Team, wo es mit der Suche anfangen kann.",
-  michaelM: "Michael gibt Projekten die nötige Freigabe und entscheidet, was Vorrang hat, wenn mehrere Dinge gleichzeitig fertig werden müssen.",
-  elke: "Elke sorgt dafür, dass im Büro alles an seinem Platz bleibt, auch wenn gerade viel los ist.",
-  christian: "Christian taucht als Andenken auf. Das Modellieren gehört zu seiner Rolle im Büro.",
-  robin: "Robin bringt seine Kampfsporterfahrung mit. In Raum 6 stellt er sich dir in den Weg.",
-  micha: "Micha Heyse kümmert sich um die IT. Du triffst ihn, wenn dein Weg durch die IT führt.",
-  hardwareFaul: "Thomas Faul lässt sich ein Gerät lieber zweimal zeigen. Er erwartet dich auf dem Weg durch den Hardwarebereich.",
-  finale: "Thomas Wagner beheizt sein Büro lieber selbst, wenn es ihm zu kalt wird. Er wartet am Ende des Büro-Rundgangs.",
+  siggi: "Würgers Hund trottet herein und schnuppert unterm Schreibtisch. Wen er ablenkt, trifft für die Dauer des Besuchs seltener. David, Stephie, ViktoriB und Würger lassen sich besonders leicht ablenken. Philip und VictoriA arbeiten einfach weiter, und bei Gabriel hält Luke Siggi auf Abstand. Im Hardware-Raum bleibt Siggi draußen.",
+  elke: "Wenn Elke mit dem Staubsauger ins Büro kommt, fliegen selbst unter dem Schreibtisch noch Krümel hervor. Je nachdem, wo sie gerade saugt, verteidigen sich eine Figur oder beide schlechter. Manchmal kommt Elke an beiden vorbei. Nach ein bis drei Runden rollt sie das Kabel ein und zieht weiter.",
+  michaelM: "Michael Mack schaut zwischen zwei Terminen herein. Wer von ihm grünes Licht bekommt, geht für die Dauer des Besuchs mit etwas mehr Angriff und Abwehr in die Züge. Er kann einer Figur oder beiden die Freigabe geben. Manchmal bleibt es bei einem kurzen Besuch.",
+  dennisG: "Achterbahningenieur Dennis Gordt ließ für die frühen VR-Testfahrten Laptop-Halterungen für die Achterbahnsitze anfertigen. Seine Stimme hat eine so witzige Betonung, dass schon „Nur ein kurzer Testlauf“ wie eine Pointe klingt. Heute klappt er seinen Testlaptop mitten im Kartenkampf auf. Wer seine Messdaten zu sehen bekommt, trifft für ein bis drei Runden zuverlässiger.",
+  christian: "Christian war ein außergewöhnlich schneller und kreativer 3D-Modeller und ist für Hermann bis heute ein Vorbild. Sein Besuch ist ein ruhiger Moment mitten im Kartenkampf. Christian setzt sich zu dir und formt vor deinen Augen ein kleines Low-Poly-Modell. Das Andenken gibt deiner Spielfigur bei seiner Ankunft einmalig verlorene LP bis zum Maximum zurück.",
+  robin: "Um 12:51 Uhr wartet nach den ersten drei Kämpfen Robin in seinem Büro. Seine Kampfsporterfahrung bringt er auch an den Schreibtisch mit. Hier ist die Arena offen, die Kartons aus den ersten Büros bleiben zurück. Nach dem Sieg führt dich der Büroweg je nach Durchlauf in die IT oder ins Lager.",
+  micha: "Auf der IT-Route wartet Micha Heyse um 15:26 Uhr im Hardware-Raum. Du triffst ihn direkt nach dem Kampf im IT-Büro. Micha kennt die Technik bis ins Detail und findet selbst beim Burger-Donnerstag meistens noch etwas zu beanstanden. Nach dem Sieg geht es weiter zu Sabrinas Büro.",
+  hardwareFaul: "Wenn der Büroweg über das Lager führt, wartet um 15:26 Uhr Thomas Faul im Hardware-Raum. Er trägt die Verantwortung für die Geräte und schaut lieber zweimal hin, bevor er etwas freigibt. Zwischendurch verteilt er WÜRTH-Gummibärchen. Wer an ihm vorbeikommt, steht als Nächstes in Sabrinas Büro.",
+  finale: "Um 17:21 Uhr wartet Thomas Wagner im BOSS Büro auf dich. Im Winter läuft bei ihm fast immer ein Heizlüfter. Du erreichst ihn nach dem Kampf gegen Sabrina oder VictoriA. Als Geschäftsführung erhöht er die Fehlschlagchance jeder anderen Gruppe. Mit dem Sieg über Thomas ist um 18:00 Uhr Feierabend.",
+};
+const directoryEffects = {
+  siggi: [{ stat: "miss", delta: 12, unit: " PP", hint: "Prozentpunkte" }],
+  elke: [{ stat: "guard", delta: -2 }],
+  michaelM: [{ stat: "attack", delta: 1 }, { stat: "guard", delta: 1 }],
+  dennisG: [{ stat: "miss", delta: -8, unit: " PP", hint: "Prozentpunkte" }],
+  christian: [{ stat: "hp", delta: 4, hint: "Einmalig bis zu 4 LP für deine Spielfigur" }],
 };
 const hours = tenths => (tenths / 10).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 let game;
@@ -365,7 +374,7 @@ function setup(step) {
   const skilltree = el(loadoutContent, "section", "", "office-skilltree");
   const equipmentBack = deckLink(loadout, "Zurück", 1, true);
   const equipment = el(track, "section", "", "office-equipment-page office-deck-card");
-  const equipmentForward = deckLink(equipment, "Persönliche Ausrüstung", 2);
+  const equipmentForward = deckLink(equipment, "Abo-Karte", 2);
   const skilltreeAtEnd = () => loadoutContent.scrollHeight - loadoutContent.clientHeight - loadoutContent.scrollTop <= 2;
   let endSwipe;
   loadoutContent.addEventListener("wheel", event => {
@@ -389,13 +398,13 @@ function setup(step) {
     if (up > 32 && up > Math.abs(touch.clientX - start.clientX)) snapDeck(2);
   }, { passive: true });
   loadoutContent.addEventListener("touchcancel", () => { endSwipe = undefined; });
-  const equipmentHeading = el(equipment, "h2", "Persönliche Ausrüstung", "office-heading office-loadout-title");
+  const equipmentHeading = el(equipment, "h2", "Abo-Karte", "office-heading office-loadout-title");
   equipmentHeading.tabIndex = -1;
   const equipmentContent = el(equipment, "div", "", "office-loadout");
   const equipmentLayout = el(equipmentContent, "div", "", "office-equipment-layout");
   const itemGallery = el(equipmentLayout, "div", "", "office-item-gallery");
   itemGallery.setAttribute("role", "region");
-  itemGallery.setAttribute("aria-label", "Persönliche Ausrüstung wählen");
+  itemGallery.setAttribute("aria-label", "Abo-Karte wählen");
   itemGallery.tabIndex = 0;
   const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
   let startingBranch;
@@ -403,12 +412,11 @@ function setup(step) {
     cue();
     advance({ character: figureAt(0), item, talentBranch: startingBranch });
   }, { primary: true, disabled: true });
-  const directoryBack = button(equipment, "↓ Zurück zur persönlichen Ausrüstung", () => snapDeck(2));
-  directoryBack.className = "office-deck-back";
+  const directoryBack = deckLink(equipment, "Zurück zur Abo-Karte", 2, true);
   const directory = el(track, "section", "", "office-directory-page office-deck-card");
-  const directoryForward = button(directory, "↑ Bürokartei", () => snapDeck(3));
-  directoryForward.className = "office-directory-teaser";
-  const directoryHeading = el(directory, "h2", "Bürokartei", "office-heading");
+  const directoryTitle = "Begegnungen";
+  const directoryForward = deckLink(directory, directoryTitle, 3);
+  const directoryHeading = el(directory, "h2", directoryTitle, "office-heading office-loadout-title");
   directoryHeading.tabIndex = -1;
   const directoryContent = el(directory, "div", "", "office-directory-content");
   const directoryLayout = el(directoryContent, "div");
@@ -435,13 +443,13 @@ function setup(step) {
     directoryEntries.textContent = "";
     const ids = bosses ? Object.keys(BOSSES) : Object.keys(directoryNotes).filter(id => !BOSSES[id]);
     for (const id of ids) {
-      const figure = FIGURES[id];
-      const entry = button(directoryEntries, "", () => showNote(entry, figure.name, directoryNotes[id]));
+      const figure = id === "siggi" ? siggi : FIGURES[id];
+      const entry = button(directoryEntries, "", () => showNote(entry, figure.name, directoryNotes[id], directoryEffects[id]));
       entry.className = "office-directory-entry";
       entry.setAttribute("aria-haspopup", "dialog");
       portrait(entry, figure);
       el(entry, "strong", figure.name);
-      showGroup(entry, el(entry, "span", "", "office-group-label"), figure);
+      if (bosses) showGroup(entry, el(entry, "span", "", "office-group-label"), figure);
     }
     fitSelectionContent(directoryContent, directoryLayout);
   }
@@ -504,7 +512,7 @@ function setup(step) {
     showNote(noteToggle, figure.name, figure.note);
   }
 
-  function showNote(trigger, name, text) {
+  function showNote(trigger, name, text, effects) {
     if (notePopup) return;
     noteTrigger = trigger;
     const source = trigger.getBoundingClientRect();
@@ -516,6 +524,10 @@ function setup(step) {
     const isPlayerNote = trigger === noteToggle;
     const details = el(card, "span", text, "office-note-popup-text");
     if (isPlayerNote) details.classList.add("office-note-text");
+    if (effects) {
+      const markers = el(details, "span", "", "office-special-summary-markers office-note-effects");
+      for (const effect of effects) statChange(markers, effect);
+    }
     details.id = "office-note-description";
     card.setAttribute("aria-describedby", details.id);
     const title = el(card, "strong", isPlayerNote ? "SPIELRINFO" : name, "office-note-popup-name");
@@ -625,8 +637,9 @@ function setup(step) {
     skilltree.replaceChildren();
     showSkilltree(skilltree, character, startingBranch, branch => { startingBranch = branch; });
     loadoutContent.scrollTop = 0;
+    if (item !== undefined) showItemDescription(item);
     updateLoadoutSelection();
-    fitSelectionContent(profile, profileContent);
+    fitProfile();
     speak();
   }
 
@@ -799,8 +812,17 @@ function setup(step) {
       content.style.transform = `scale(${availableHeight / neededHeight})`;
     }
   }
-  function fitSelection() {
+  function fitProfile() {
+    const style = getComputedStyle(noteWindow);
+    const lineHeight = parseFloat(style.lineHeight);
+    const availableLines = parseFloat(style.getPropertyValue("--note-lines"));
+    const textLines = Math.round(note.offsetHeight / lineHeight);
+    const previewLines = Math.min(availableLines, Math.max(.5, textLines - .5));
+    noteWindow.style.setProperty("--note-preview", `${previewLines * lineHeight}px`);
     fitSelectionContent(profile, profileContent);
+  }
+  function fitSelection() {
+    fitProfile();
     fitSelectionContent(directoryContent, directoryLayout);
   }
   function updateLoadoutSelection() {
@@ -848,10 +870,10 @@ function setup(step) {
   itemDetail.setAttribute("aria-live", "polite");
   const itemSummary = el(itemDetail, "div", "", "office-item-summary");
   itemSummary.hidden = true;
-  const description = el(itemDetail, "p", "Wähle eine Startkarte. Sie liegt zu Beginn jedes Kampfs neben den sechs Zufallskarten.", "office-muted");
+  const description = el(itemDetail, "p", "Deine Abo-Karte liegt zu Beginn jedes Kampfs neben den sechs Zufallskarten.", "office-muted");
   function showItemDescription(id) {
-    const card = START_CARDS[id];
-    description.textContent = card.description;
+    const card = aboCardFor(START_CARDS[id], figureAt(0));
+    description.textContent = card.description + (card.aboHeal ? " Einmal pro Kampf, sobald LP fehlen." : "");
     itemSummary.replaceChildren();
     renderEffectSummary(itemSummary, [
       { target: "self", stat: "attack", delta: card.attack },
@@ -1085,7 +1107,7 @@ function cardRoundScreen(step) {
       },
     });
   }, { once: true });
-  frame.src = "./kartenkampf.html?bueroweg=51";
+  frame.src = "./kartenkampf.html?bueroweg=58";
   const viewport = window.visualViewport;
   const fitFrame = () => {
     const height = viewport?.scale === 1 ? viewport.height : window.innerHeight;
@@ -1124,7 +1146,27 @@ function advance(action) {
 }
 
 const randomSeed = () => Math.floor(Math.random() * 0x100000000);
+function titleScreen(seed) {
+  document.body.classList.add("office-title-screen");
+  panel.textContent = "";
+  const heading = el(panel, "h1", "", "office-title-logo");
+  const logo = el(heading, "img");
+  logo.src = "./grafik/showdown-startlogo.jpg";
+  logo.alt = "Showdown unterm Weihnachtsbaum";
+  logo.width = 1200;
+  logo.height = 1200;
+  const play = button(panel, "Spielen", () => {
+    enableAudio();
+    start(seed ?? randomSeed());
+    const name = panel.querySelector(".office-figure-name");
+    name.tabIndex = -1;
+    name.focus({ preventScroll: true });
+  });
+  play.className = "office-title-play";
+}
+
 function start(seed) {
+  document.body.classList.remove("office-title-screen");
   game = playOffice(seed, { combat: "cards" });
   log = [];
   logButton.hidden = true;
@@ -1152,4 +1194,4 @@ sound.addEventListener("change", () => {
 });
 panel.classList.add("office");
 const seed = new URLSearchParams(location.search).get("seed");
-start(seed && /^\d+$/.test(seed) && Number(seed) <= 0xffffffff ? Number(seed) : randomSeed());
+titleScreen(seed && /^\d+$/.test(seed) && Number(seed) <= 0xffffffff ? Number(seed) : undefined);

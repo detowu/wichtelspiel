@@ -39,7 +39,8 @@ function opponentCarryForecast(side, layout, moves, turns) {
       else if (!pinned && !card.keepFace) face = opposite(state.carryFaces.get(card) ?? stat);
       const muted = !state.second && (state.muted.has(card) ||
         applied("mute", card) || robinApplied("mute", card, moves));
-      const points = face => muted ? 0 : card[face] + (card.multiplier && face === "attack" ? 4 : 0);
+      const values = cardForSide(card, side);
+      const points = face => muted ? 0 : values[face] + (card.multiplier && face === "attack" ? 4 : 0);
       return { pinned, muted, points: points(face), flipped: points(opposite(face)) };
     });
   return choices.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.points - a.points).slice(0, carryCount);

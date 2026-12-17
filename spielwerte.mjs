@@ -1,18 +1,14 @@
 import "./figuren-basiswerte.js?v=2";
-import "./figurengruppen.js?v=2";
-import "./startkarten.js?v=1";
+import "./figurengruppen.js?v=4";
+import "./startkarten.js?v=2";
+import "./stat-tags.js?v=1";
 
 const { angi, robin } = (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte;
 export const START_CARDS = (typeof globalThis === "object" ? globalThis : self).wichtelStartkarten;
+export const aboCardFor = globalThis.wichtelAboKarteFuer;
 
 export const { groups: GROUPS, groupEffects } = globalThis.wichtelFigurengruppen;
-export const STAT_BADGES = {
-  hp: { label: "LP", color: "#b1d992" },
-  attack: { label: "Angriff", color: "#efa397" },
-  guard: { label: "Abwehr", color: "#91c8fa" },
-  miss: { label: "MISS-Chance", color: "#87d8c6" },
-  critical: { label: "CRITICAL-Chance", color: "#f7bc77" },
-};
+export const STAT_BADGES = globalThis.wichtelStatBadges;
 
 export const SPECIAL_ATTACK_OPENINGS = {
   "Kindergebrüll": "Bei dem Geschrei kann doch niemand arbeiten",
@@ -200,7 +196,7 @@ export const FIGURES = {
     special("Hardwareprüfung", 3, { damage: 10, guard: 5 }),
     special("Versandbereit", 4, { damage: 14, guard: 3 }),
   ]),
-  finale: figure("Thomas Wagner", "project", "thomas-wagner", 51, 8, 6, 8, 24, 9, 12, "Thomas dreht den Heizlüfter auf, wenn es im Raum zu kalt wird.", [
+  finale: figure("Thomas Wagner", "management", "thomas-wagner", 51, 8, 6, 8, 24, 9, 12, "Thomas dreht den Heizlüfter auf, wenn es im Raum zu kalt wird.", [
     special("Heizlüfter auf Anschlag", 2, { damage: 10 }),
     special("Zweite Hitzewelle", 3, { damage: 12, miss: 15 }),
     special("Feierabendansage", 4, { damage: 14, guard: 4 }),

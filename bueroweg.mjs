@@ -1,6 +1,6 @@
 import { officeRoute, randomSource } from "./kampf.mjs";
 import { startingTalentBranch, talentEffects, updateTalents } from "./spielertalente.mjs?v=2";
-import { BOSSES, CARD_ITEMS, CARTON_COVER, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_CARDS, START_ITEMS, groupEffects } from "./spielwerte.mjs?v=17";
+import { aboCardFor, BOSSES, CARD_ITEMS, CARTON_COVER, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_CARDS, START_ITEMS, groupEffects } from "./spielwerte.mjs?v=21";
 
 export const MAX_FOCUS = 5;
 export const INVENTORY_SIZE = 4;
@@ -145,6 +145,11 @@ export function roundPreview(step, command = {}, items = ITEMS) {
   };
 }
 
+function visitHealing(command) {
+  const amount = command.visitHealing;
+  return Number.isInteger(amount) && amount >= 1 && amount <= 4 ? amount : 0;
+}
+
 export function officeCardPreview(step, command = {}) {
   const attack = command.phase === "attack";
   const fits = (move, attacking) => attacking || !move.damage || move.guard || move.heal || move.miss || move.lock;
@@ -173,14 +178,14 @@ export function officeCardPreview(step, command = {}) {
       },
     };
   };
-  const hpAfter = (actor, chosenItem, action) =>
-    Math.min(actor.maxHP, actor.hp + (CARD_ITEMS[chosenItem?.id]?.effect?.heal ?? 0) + (action.special?.heal ?? 0));
+  const hpAfter = (actor, chosenItem, action, healing = 0) =>
+    Math.min(actor.maxHP, actor.hp + healing + (CARD_ITEMS[chosenItem?.id]?.effect?.heal ?? 0) + (action.special?.heal ?? 0));
   return {
     plan, options: selection,
     talent: talentEffects(step.player.id, step.player.talents).ability,
     player: profile(plan.outgoing, plan.action, plan.own, attack),
     robin: profile(plan.incoming, plan.enemyAction, plan.other, !attack),
-    playerHP: hpAfter(step.player, plan.selection, plan.action),
+    playerHP: hpAfter(step.player, plan.selection, plan.action, visitHealing(command)),
     enemyHP: hpAfter(step.enemy, step.intent.item, plan.enemyAction),
   };
 }
@@ -301,7 +306,7 @@ function* fight(state, encounter, context, random, useCards) {
     enemy.focus = boss ? MAX_FOCUS : 0;
   }
   const player = state;
-  if (useCards) player.keksdoseUsed = false;
+  if (useCards) Object.assign(player, { keksdoseUsed: false, aboHealingUsed: false });
   const startCartons = () => pick([0, 0, 1, 1, 2], random);
   for (const actor of [player, enemy]) {
     Object.assign(actor, { cartons: startCartons(), gearUsed: false, next: {}, active: {}, pending: [] });
@@ -344,6 +349,12 @@ function* fight(state, encounter, context, random, useCards) {
     if (!useCards) {
       player.focus = plan.player.focus - (action.special?.cost ?? Number(action.boost));
       enemy.focus = plan.enemy.focus - (enemyAction.special?.cost ?? 0);
+    }
+    const healingFromVisit = useCards ? visitHealing(command) : 0;
+    if (healingFromVisit) {
+      const before = player.hp;
+      applyHeal(player, healingFromVisit);
+      if (player.hp > before) notes.push(`Christians Andenken · +${player.hp - before} LP.`);
     }
     useItem(player, selection, own, round, notes);
     useItem(enemy, intent.item, other, round, notes);
@@ -403,6 +414,17 @@ function* fight(state, encounter, context, random, useCards) {
         fighter.keksdoseUsed = true;
         notes.push("Keksdose · +" + (fighter.hp - before) + " LP.");
         break;
+      }
+    }
+    const aboHealing = command.cards?.aboHealing;
+    if (useCards && !player.aboHealingUsed && Number.isInteger(aboHealing) && aboHealing > 0) {
+      const fighter = command.phase === "attack" ? player : enemy;
+      const card = aboCardFor(START_CARDS[player.startCard], fighter.id);
+      if (fighter.hp > 0 && fighter.hp < fighter.maxHP && aboHealing <= (card.aboHeal ?? 0)) {
+        const before = fighter.hp;
+        applyHeal(fighter, aboHealing);
+        player.aboHealingUsed = true;
+        notes.push(card.name + " · +" + (fighter.hp - before) + " LP.");
       }
     }
     if (!useCards) {
