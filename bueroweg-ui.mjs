@@ -1,4 +1,4 @@
-import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=30";
+import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=31";
 import { button, el } from "./bueroweg-dom.mjs";
 import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=9";
 import { statChange, statTag } from "./bueroweg-stat-tags.mjs?v=2";
@@ -1066,7 +1066,7 @@ function cardRoundScreen(step) {
       },
     });
   }, { once: true });
-  frame.src = "./kartenkampf.html?bueroweg=22";
+  frame.src = "./kartenkampf.html?bueroweg=28";
   const resize = new ResizeObserver(() => {
     if (!frame.isConnected) return resize.disconnect();
     frame.style.setProperty("--office-card-top", (frame.getBoundingClientRect().top + scrollY) + "px");

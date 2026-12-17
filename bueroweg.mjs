@@ -367,12 +367,17 @@ function* fight(state, encounter, context, random, useCards) {
       notes.push("Schildreserve · +" + (player.hp - before) + " LP.");
     }
     const cookieHealing = command.cards?.healing;
-    if (useCards && !player.keksdoseUsed && player.hp > 0 && player.hp < player.maxHP &&
-        Number.isInteger(cookieHealing) && cookieHealing > 0 && cookieHealing <= 4) {
-      const before = player.hp;
-      applyHeal(player, cookieHealing);
-      player.keksdoseUsed = true;
-      notes.push("Keksdose · +" + (player.hp - before) + " LP.");
+    const enemyCookieHealing = command.cards?.enemyHealing;
+    if (useCards && !player.keksdoseUsed && !enemy.keksdoseUsed) {
+      for (const [fighter, healing] of [[player, cookieHealing], [enemy, enemyCookieHealing]]) {
+        if (fighter.hp <= 0 || fighter.hp >= fighter.maxHP || !Number.isInteger(healing) ||
+            healing <= 0 || healing > 4) continue;
+        const before = fighter.hp;
+        applyHeal(fighter, healing);
+        fighter.keksdoseUsed = true;
+        notes.push("Keksdose · +" + (fighter.hp - before) + " LP.");
+        break;
+      }
     }
     if (!useCards) {
       player.focus = Math.min(MAX_FOCUS, player.focus + received.focus);

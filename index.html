@@ -837,7 +837,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=30
+  // prototyp/bueroweg.mjs?v=31
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -1143,7 +1143,7 @@ function figurenstimmeDatei(id) {
     }
   }
   function* fight(state, encounter, context, random, useCards) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s;
     const { stage, id, room, climate } = encounter;
     const boss = BOSSES[id];
     const figure3 = FIGURES2[id];
@@ -1279,11 +1279,16 @@ function figurenstimmeDatei(id) {
         notes.push("Schildreserve \xB7 +" + (player.hp - before) + " LP.");
       }
       const cookieHealing = (_m = command.cards) == null ? void 0 : _m.healing;
-      if (useCards && !player.keksdoseUsed && player.hp > 0 && player.hp < player.maxHP && Number.isInteger(cookieHealing) && cookieHealing > 0 && cookieHealing <= 4) {
-        const before = player.hp;
-        applyHeal(player, cookieHealing);
-        player.keksdoseUsed = true;
-        notes.push("Keksdose \xB7 +" + (player.hp - before) + " LP.");
+      const enemyCookieHealing = (_n = command.cards) == null ? void 0 : _n.enemyHealing;
+      if (useCards && !player.keksdoseUsed && !enemy.keksdoseUsed) {
+        for (const [fighter, healing] of [[player, cookieHealing], [enemy, enemyCookieHealing]]) {
+          if (fighter.hp <= 0 || fighter.hp >= fighter.maxHP || !Number.isInteger(healing) || healing <= 0 || healing > 4) continue;
+          const before = fighter.hp;
+          applyHeal(fighter, healing);
+          fighter.keksdoseUsed = true;
+          notes.push("Keksdose \xB7 +" + (fighter.hp - before) + " LP.");
+          break;
+        }
       }
       if (!useCards) {
         player.focus = Math.min(MAX_FOCUS, player.focus + received.focus);
@@ -1291,10 +1296,10 @@ function figurenstimmeDatei(id) {
       }
       rounds.push({
         round,
-        action: (_o = (_n = action.special) == null ? void 0 : _n.name) != null ? _o : action.type,
-        enemyAction: (_q = (_p = enemyAction.special) == null ? void 0 : _p.name) != null ? _q : enemyAction.type,
+        action: (_p = (_o = action.special) == null ? void 0 : _o.name) != null ? _p : action.type,
+        enemyAction: (_r = (_q = enemyAction.special) == null ? void 0 : _q.name) != null ? _r : enemyAction.type,
         item: selection == null ? void 0 : selection.id,
-        enemyItem: (_r = intent.item) == null ? void 0 : _r.id,
+        enemyItem: (_s = intent.item) == null ? void 0 : _s.id,
         notes,
         outgoing,
         incoming,
@@ -2807,7 +2812,7 @@ function figurenstimmeDatei(id) {
         }
       });
     }, { once: true });
-    frame.src = "./kartenkampf.html?bueroweg=22";
+    frame.src = "./kartenkampf.html?bueroweg=28";
     const resize = new ResizeObserver(() => {
       if (!frame.isConnected) return resize.disconnect();
       frame.style.setProperty("--office-card-top", frame.getBoundingClientRect().top + scrollY + "px");
