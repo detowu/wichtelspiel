@@ -10,6 +10,22 @@ export const ITEM_NAMES = {
 const DEVICES = new Set(["tfg", "handy"]);
 const STANDARD_ATTACK_DAMAGE = 5;
 const OFFICE_ROOMS = ["Raum 1", "Raum 2", "Raum 3", "Raum 6"];
+const OFFICE_ROOM_NAMES = {
+  "Raum 1": "First Büro in the Büro",
+  "Raum 2": "Offener Bereich",
+  "Raum 3": "Pflanzenbüro",
+  "Raum 4": "BOSS Büro",
+  "Raum 5": "Sabrinas Büro",
+  "Raum 6": "Robins Büro",
+  "Raum 7": "Hardware",
+  "Raum 9 · IT": "IT",
+  "Lager und Versand": "Lager",
+};
+
+export function officeRoomName(room) {
+  return OFFICE_ROOM_NAMES[room] ?? room;
+}
+
 const BASE_ACCURACY = {
   katha: [6, 8], samira: [8, 9], angi: [3, 15], rappl: [7, 15],
   david: [10, 12], philip: [4, 13], wuerger: [5, 10], stephan: [5, 11], gabriel: [6, 10],
@@ -153,11 +169,11 @@ function formatTime(minutes) {
   return [hour, minutes % 60].map(value => String(value).padStart(2, "0")).join(":");
 }
 
-export function officeRoute(seed, character, branch) {
+export function officeRoute(seed, character, branch, { cardCombat = false } = {}) {
   const random = randomSource(seed ^ 0x59d1763c);
   const occupant = ids => {
-    const weighted = ids.flatMap(id =>
-      Array(ROOM_OPPONENTS[id]?.encounterWeight ?? 2).fill(id));
+    const weighted = [].concat(...ids.map(id =>
+      Array(ROOM_OPPONENTS[id]?.encounterWeight ?? 2).fill(id)));
     const selected = pick(weighted, random);
     return selected === character ?
       pick(weighted.filter(id => id !== character), randomSource(seed ^ 0x44816f20)) : selected;
@@ -165,18 +181,20 @@ export function officeRoute(seed, character, branch) {
   const rooms = [
     occupant(["rappl", "wuerger", "philip", "samira"]),
     occupant(["olli", "stephie", "viktorib", "katha"]),
-    occupant(["tirsa", "kim", "victoria", "hermann"]),
+    occupant(cardCombat ? ["tirsa", "kim", "hermann"] : ["tirsa", "kim", "victoria", "hermann"]),
     "robin",
   ];
   if (branch === "hardware") {
-    return [...rooms, occupant(["christoph", "melissa", "sabrina"]), "hardwareFaul", "finale"];
+    rooms.push(occupant(cardCombat ? ["christoph", "melissa"] : ["christoph", "melissa", "sabrina"]), "hardwareFaul");
+  } else {
+    const it = [].concat(...["stephan", "gabriel", "david", "julian"].map(id => Array(3).fill(id)));
+    it.push("daniel", "angi");
+    const selected = pick(it, random);
+    rooms.push(selected === character ?
+      pick(it.filter(id => id !== character), randomSource(seed ^ 0x44816f20)) : selected, "micha");
   }
-  const it = ["stephan", "gabriel", "david", "julian"].flatMap(id => Array(3).fill(id));
-  it.push("daniel", "angi");
-  const selected = pick(it, random);
-  const opponent = selected === character ?
-    pick(it.filter(id => id !== character), randomSource(seed ^ 0x44816f20)) : selected;
-  return [...rooms, opponent, "micha", "finale"];
+  if (cardCombat) rooms.push(pick(["sabrina", "victoria"].filter(id => id !== character), random));
+  return [...rooms, "finale"];
 }
 
 function setup(seed, character, branch) {

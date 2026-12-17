@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -9,14 +9,14 @@
   * { box-sizing: border-box; }
   body { margin: 0; overflow-x: clip; background: #172922; color: #fff5dc; font: 16px system-ui, sans-serif; }
   main {
-    --card-height: 76px;
-    --card-width: calc(var(--card-height) * 5 / 7);
+    --card-width: 54px;
+    --card-height: calc(var(--card-width) * 7 / 5);
     --multiplier-face: #e8defc;
     --multiplier-ink: #3b2666;
     --multiplier-line: #ad93e7;
     --enemy-health: #ef9b8c;
     --carry-marker: #a4e0ce;
-    max-width: 470px; min-height: 100dvh; margin: auto;
+    max-width: 470px; max-height: 100vh; max-height: 100dvh; margin: auto;
     padding: 5px 8px max(4px, env(safe-area-inset-bottom));
     display: flex; flex-direction: column; overflow: clip;
   }
@@ -24,54 +24,110 @@
   h2, p { margin: 0; }
   h2 { font-size: 1rem; }
   section { margin-top: 4px; }
+  .combat-status {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px;
+    font-size: .82rem; font-weight: 650; line-height: 1.2; color: #e1efdf;
+  }
+  .combat-status > * {
+    display: grid; place-items: center; min-height: 28px; padding: 4px 6px;
+    border: 1px solid #6f8b78; border-radius: 6px; background: #20362e; text-align: center;
+  }
+  .combat-status time, #combat-progress { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .combat-board {
-    display: flex; flex-direction: column; flex: 1 0 auto; margin-top: 4px;
-    border: 1px solid #839b89; border-radius: 9px;
+    display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0;
+    gap: 6px;
+    overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none;
   }
   .combat-board > * { flex: none; }
-  .side { padding: 4px 5px; background: #20362e; }
+  .side { padding: 4px 5px; border: 1px solid #839b89; border-radius: 9px; background: #20362e; }
   .side-robin {
-    position: relative; overflow: clip; padding-block: 7px 0;
-    border-radius: 8px 8px 0 0; background: #442a27;
+    padding-block: 5px 8px; border-top: 0; border-radius: 0 0 9px 9px; background: #442a27;
+  }
+  .enemy-heading {
+    position: relative; z-index: 2; margin-top: 4px; padding: 8px 13px 3px 6px;
+    border: 1px solid #839b89; border-bottom: 0; border-radius: 9px 9px 0 0;
+    background: #442a27; clip-path: inset(0 0 -120px);
   }
   #robin-mps {
     position: absolute; top: 0; right: 6px; transform: translateY(-75%); z-index: 2;
   }
-  #robin-mps .mp-card + .mp-card { margin-left: calc(var(--card-width) * -.22); }
+  #robin-mps .mp-card + .mp-card { margin-left: calc(var(--card-width) * -.65); }
   #robin-mps .mp-card { pointer-events: none; transition: transform .16s ease-out; }
   #robin-mps .mp-inspecting { z-index: 1; transform: translateY(calc(var(--card-height) * .5)); }
   [data-targeting] #robin-mps { pointer-events: none; }
-  .robin-heading {
-    display: flow-root;
+  #enemy-layout-title {
+    font-size: .96rem;
     min-height: calc(var(--card-height) * .25);
-    padding-right: calc(var(--card-width) * 2.56 + 11px);
-    margin-bottom: 5px;
+    padding-right: calc(var(--card-width) * 1.7);
   }
-  .side-player { height: var(--locked-player-height, auto); padding-top: 0; border-radius: 0 0 8px 8px; }
+  .side-player { height: var(--locked-player-height, auto); padding-top: 8px; }
   .side section { margin-top: 0; }
   .side section + section { margin-top: 4px; }
-  .forecast { display: grid; gap: 2px; min-width: 0; }
+  .arena-panel { border: 1px solid #839b89; border-radius: 9px; overflow: clip; }
+  .combat-text {
+    height: calc(2.5em + 8px); margin: 0; padding: 4px 8px; overflow-y: auto;
+    background: #dae6ca; color: #23392d; font-size: .75rem; line-height: 1.25;
+    overscroll-behavior-y: contain;
+  }
+  .typing-text { display: grid; }
+  .typing-text > span { grid-area: 1 / 1; }
+  .typing-full { opacity: 0; }
+  .combat-visitor {
+    position: absolute; z-index: 1; bottom: 4px; left: 50%; translate: -50% 0;
+    display: grid; justify-items: center; pointer-events: none;
+  }
+  .combat-visitor[hidden], .combat-visitor img[hidden] { display: none; }
+  .combat-visitor img { width: min(36px, 10vw); height: min(36px, 10vw); object-fit: contain; }
+  .combat-visitor span {
+    padding: 2px 5px; border-radius: 4px; background: #dae6ca; color: #23392d;
+    font-size: .67rem; font-weight: 700; white-space: nowrap;
+  }
   .combat-scene {
-    position: relative; flex: 1 0 auto; min-height: clamp(68px, 17dvh, 156px); overflow: hidden;
+    display: grid; grid-template-rows: clamp(78px, 15dvh, 128px) auto;
+    overflow: hidden; padding-inline: clamp(8px, 4vw, 18px);
     background: linear-gradient(transparent 45%, #111d1666),
       #263d31 var(--combat-room, url("./grafik/raeume/raum-6.jpg")) center 65% / cover no-repeat;
   }
-  /* The inset gives the query container a definite height inside the flexible scene. */
-  .combat-stage {
-    position: absolute; inset: 0 0 5px; container-type: size;
-    display: grid; grid-template-columns: repeat(2, 1fr); align-items: end; justify-items: center;
+  .fighter-vitals {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center; padding-bottom: 5px;
   }
+  .combat-stage {
+    position: relative; container-type: size; padding-bottom: 2px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; justify-items: center;
+  }
+  .fighter-position { display: grid; justify-items: center; text-align: center; gap: 2px; min-width: 0; }
+  .fighter-position strong {
+    padding: 1px 5px; border-radius: 4px; background: #101f1a;
+    font-size: .73rem; line-height: 1.15;
+  }
+  .combat-cartons {
+    position: absolute; z-index: 1; bottom: 1px; pointer-events: none;
+    display: grid; grid-template-columns: repeat(2, clamp(12px, 5cqw, 24px));
+    grid-template-rows: repeat(2, clamp(9px, 3.8cqw, 18px)); gap: 1px;
+  }
+  .combat-cartons[hidden] { display: none; }
+  #player-cartons { left: calc(25% + 4px); }
+  #robin-cartons { right: calc(25% + 4px); }
+  .combat-cartons i {
+    grid-row: 2; border: 1px solid #392316; border-radius: 2px;
+    background: linear-gradient(90deg, #b27b44 42%, #eed099 42% 60%, #c39561 60%);
+  }
+  #robin-cartons i:first-child { grid-column: 2; }
+  .combat-cartons i:nth-child(3) { grid-row: 1; grid-column: 1; translate: 50%; }
   .fighter-sprite {
-    --head-size: min(52cqh, 23cqw, 108px);
-    --body-size: min(40cqh, 18cqw, 84px);
+    --sprite-height: calc(100cqh - 18px);
+    --head-size: min(calc(var(--sprite-height) * .54), 23cqw, 108px);
+    --body-size: min(calc(var(--sprite-height) * .42), 18cqw, 84px);
     --facing: 1;
     --reach: calc(50cqw - var(--body-size) * .45);
     --recoil: min(5cqw, 18px);
     --stick: #263d31;
+    --body-color: #b6ffd5;
     position: relative; display: grid; justify-items: center; grid-template-rows: var(--head-size) var(--body-size);
     transform-origin: 50% 96%;
   }
-  .fighter-robin { --stick: #452c2d; --facing: -1; }
+  .fighter-robin { --stick: #452c2d; --body-color: #ffcab5; --facing: -1; }
   .fighter-head {
     z-index: 1; align-self: end; display: block; width: var(--head-size); height: var(--head-size);
     object-fit: contain; filter: drop-shadow(0 2px 1px #14341f55);
@@ -86,9 +142,13 @@
     content: ""; position: absolute; inset: 52% 34% 23%;
     border-bottom: 2px solid var(--stick); border-radius: 50%;
   }
-  .stick-body { position: relative; width: var(--body-size); margin-top: -2px; color: var(--stick); }
+  .stick-body {
+    position: relative; width: var(--body-size); margin-top: -2px; color: var(--body-color);
+    filter: drop-shadow(1px 0 #181719) drop-shadow(-1px 0 #181719)
+      drop-shadow(0 1px #181719) drop-shadow(0 -1px #181719);
+  }
   .stick-body::before, .stick-arm::before, .stick-arm::after, .stick-legs::before, .stick-legs::after {
-    content: ""; position: absolute; left: 50%; width: 3px; margin-left: -1.5px;
+    content: ""; position: absolute; left: 50%; width: 4px; margin-left: -2px;
     border-radius: 2px; background: currentColor; transform-origin: 50% 1px;
   }
   .stick-body::before { top: 0; height: 57%; }
@@ -169,37 +229,36 @@
     .fighter-sprite[data-move="strike"] { filter: drop-shadow(0 0 5px #ffe2af); }
     .fighter-sprite[data-move="hit"] { filter: drop-shadow(0 0 7px var(--hit-glow, #ff5b43)) brightness(1.35); }
   }
-  .vitals { min-width: 0; margin-inline: -5px; }
-  .side-robin .vitals { margin-top: 9px; }
-  .side-player .vitals { margin-bottom: 5px; }
+  .vitals {
+    width: min(100%, 8.25rem); min-width: 0; display: flex; flex-direction: column;
+    justify-content: flex-end; gap: 2px;
+  }
   .health-track {
     position: relative; display: flex; align-items: center; justify-content: space-between;
-    min-height: 24px; padding: 2px 4px; background: #101f1a; overflow: hidden;
+    flex-wrap: wrap; gap: 2px 1px;
+    min-height: 24px; padding: 2px; border-radius: 4px; background: #101f1a; overflow: hidden;
   }
-  .health-track > span { position: absolute; inset-block: 0; width: 0;
+  .health-track.guard-track { min-height: 16px; }
+  .guard-track[hidden] { display: none; }
+  .health-track > :is(.health-fill, .guard-fill, .damage-preview) { position: absolute; inset-block: 0; width: 0;
     transition: left .24s ease-out, width .24s ease-out; }
   .health-label {
-    position: relative; z-index: 1; padding: 1px 5px; border-radius: 3px;
-    background: #101f1a; color: #fff5dc; font-size: .73rem; font-weight: 750;
+    position: relative; z-index: 1; padding: 1px 3px; border-radius: 3px;
+    background: #101f1a; color: #fff5dc; font-size: .65rem; font-weight: 750; white-space: nowrap;
   }
-  #enemy { margin-inline-start: auto; text-align: right; }
   .health-fill { left: 0; background: #7ed39c; }
   #enemy-vitals .health-fill { background: var(--enemy-health); }
-  .guard-fill { background: #84beff; }
+  .guard-fill { left: 0; background: #84beff; }
   .damage-preview { background: #fff; }
   .guard-count { color: #b6d9ff; }
-  .health-metrics { position: relative; z-index: 1; display: flex; gap: 3px; }
-  .health-metrics[hidden] { display: none; }
+  .damage-count[hidden] { display: none; }
   .damage-count { color: #ffc9ad; }
   .shield-heal-preview { color: #b6d9c6; white-space: nowrap; }
   .shield-heal-preview[data-healing] { background: #193d35; color: #d3ffe4; }
-  #player-vitals .health-track { flex-wrap: wrap; }
-  .shield-heal-next { flex: 0 0 100%; text-align: right; line-height: 1.15; }
-  .shield-heal-next .health-label { color: #d3ffe4; font-size: .64rem; }
-  .forecast { font-size: .85rem; }
-  .robin-plan { font-size: .75rem; margin: 3px 0 5px; color: #ffe2af; }
+  .shield-heal-next { flex: 0 0 100%; line-height: 1.15; }
+  .shield-heal-next .health-label { color: #d3ffe4; white-space: normal; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
   .score-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(48px, 16%, 76px); gap: 5px; align-items: center; }
   .score {
     display: grid; justify-items: center; gap: 1px; border-left: 1px solid #91aa9670;
@@ -207,14 +266,10 @@
   }
   .score strong { display: flex; align-items: center; gap: 2px; font-size: clamp(1.5rem, 7vw, 2.5rem); line-height: .96; }
   .score-equals { color: #d3ded5; }
-  .score small { font-size: .76rem; font-weight: 850; }
-  .score[data-stat="attack"] small { color: #ffe0aa; }
-  .score[data-stat="defense"] small { color: #b6d9ff; }
   .mp-row { flex: none; }
-  .mp-inspect { min-height: 1.2em; margin-top: 3px; font-size: .69rem; color: #b6d9c6; }
   .manipulations {
     position: relative; display: flex; gap: 5px;
-    touch-action: none; user-select: none;
+    touch-action: pan-y; user-select: none;
   }
   .card.mp-card {
     width: var(--card-width); height: var(--card-height); min-height: 0;
@@ -264,10 +319,11 @@
   }
   .combat-slot { display: grid; align-content: start; position: relative; min-width: 0; }
   #slots .combat-slot {
-    justify-self: center; width: min(100%, calc(var(--card-width) + 2px));
-    border: 1px solid var(--multiplier-line); border-radius: 8px; background: #30254c;
+    --slot-line: var(--multiplier-line);
+    border-radius: 8px; background: #30254c; box-shadow: inset 0 0 0 1px var(--slot-line);
   }
-  #slots .carried-slot { border-color: var(--carry-marker); }
+  #slots .combat-slot > .combat-card { border-color: var(--slot-line); }
+  #slots .carried-slot { --slot-line: var(--carry-marker); }
   #enemy-slots .carried-slot > .combat-card { border-color: var(--carry-marker); }
   .carry-mark {
     position: absolute; z-index: 2; inset-block-start: 3px;
@@ -359,20 +415,37 @@
   .hand-row:has(#player-mps[hidden]) { grid-template-columns: minmax(0, 1fr); column-gap: 0; }
   .hand-concealed, .combat-card.arriving { visibility: hidden; }
   .hand-row .manipulations { gap: 3px; }
+  .player-heading { margin: 0 0 3px; font-size: .82rem; line-height: 1.25; }
+  .layout-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 6px; }
+  .layout-values {
+    white-space: nowrap; font-size: .73rem; font-style: italic; font-weight: 500;
+    font-variant-numeric: tabular-nums; color: #eee3d1;
+  }
+  .layout-base { color: #ffe0aa; }
+  .layout-adjustment { color: #a4eac3; }
+  .layout-adjustment[data-penalty] { color: #ffaba2; }
+  .hand-row .player-heading { margin-bottom: 0; }
   [data-step="layout"] #manipulations, [data-step="carry"] #manipulations { gap: 0; }
   [data-step="layout"] #manipulations .mp-card + .mp-card,
   [data-step="carry"] #manipulations .mp-card + .mp-card {
     margin-left: max(calc(var(--card-width) * -.74), calc(15px - var(--card-width)));
   }
-  #manipulations .own-mp { transition: transform .16s ease-out; }
+  #manipulations .own-mp {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; padding: 2px; transition: transform .16s ease-out;
+  }
+  #manipulations .own-mp strong { font-size: clamp(.52rem, calc(var(--card-width) * .18), .72rem); }
+  #manipulations .own-mp small {
+    margin: 0; font-size: clamp(.5rem, calc(var(--card-width) * .17), .66rem); line-height: 1.05;
+  }
   #manipulations .mp-inspecting {
     z-index: 1; transform: translateY(-4px); outline: 2px solid #f0c279;
   }
   #manipulations .own-mp:disabled { pointer-events: none; }
   .card.slot-flight { position: fixed; z-index: 4; pointer-events: none; margin: 0; }
-  .hand { --fan-width: var(--card-width); display: flex; min-width: 0; padding: 3px 4px 0; touch-action: none; user-select: none; }
+  .hand { --fan-width: var(--card-width); display: flex; min-width: 0; padding: 3px 4px 0; touch-action: pan-y; user-select: none; }
   .hand .card {
-    flex: 0 0 var(--fan-width); width: var(--fan-width); touch-action: none;
+    flex: 0 0 var(--fan-width); width: var(--fan-width); touch-action: pan-y;
     transform: translate(var(--fan-offset, 0px), 0);
     transition: transform .16s ease-out;
   }
@@ -384,6 +457,10 @@
       calc((100% - var(--fan-count, 6) * var(--fan-width)) / (var(--fan-count, 6) - 1)));
   }
   .hand .card.fan-focus { z-index: 1; transform: translateY(-4px); outline: 2px solid #f0c279; }
+  .hand[data-scrubbing] .fan-focus,
+  #manipulations[data-scrubbing] .mp-inspecting {
+    z-index: 5; transform: translateY(calc(-1 * (var(--card-height) + 10px)));
+  }
   .card.resolving { animation: nudge .34s ease-in-out; box-shadow: inset 0 0 0 2px #ad6432; }
   .combat-card[data-result] { box-shadow: inset 0 0 0 2px var(--result-background); }
   .combat-card[data-result]::after { top: 50%; translate: -50% -50%; }
@@ -399,107 +476,140 @@
   @media (prefers-reduced-motion: reduce) {
     .card.resolving, .health-track span, .hand .card, #manipulations .own-mp, #robin-mps .mp-card { animation: none; transition: none; }
   }
-  .action { width: 100%; background: #f0c279; color: #261b14; border: 0;
+  .action { width: 100%; margin-top: 4px; background: #f0c279; color: #261b14; border: 0;
     border-radius: 8px; font-weight: 750; }
   #office-round-talent { align-self: center; padding: 4px; font-size: .73rem; }
   @media (max-height: 610px) {
     section { margin-top: 4px; }
+    #center-strip { margin-top: 0; }
+    .side-robin { padding-bottom: 6px; }
+    .side-player { padding-top: 6px; }
     main { padding-top: 4px; }
     h2 { font-size: .88rem; }
-    .robin-plan { margin: 2px 0 3px; font-size: .7rem; }
     .combat-card { padding: 2px; }
-    #hand-title { font-size: .74rem; }
-    main:not([data-step="carry"]) #hand-title { position: absolute; clip-path: inset(50%); }
-    [data-step="layout"] .mp-card small { display: none; }
   }
 </style>
 </head>
 <body>
 <main>
+  <div class="combat-status" role="group" aria-label="Kampfstatus">
+    <time id="combat-time"></time>
+    <span id="combat-room"></span>
+    <span id="combat-progress" role="status"></span>
+  </div>
+  <div class="enemy-heading" id="enemy-heading">
+    <h2 class="player-heading layout-heading" id="enemy-layout-title">
+      <span class="layout-label"></span>
+      <span class="layout-values">Basiswert <span class="layout-base"></span> <span class="layout-adjustment" hidden></span></span>
+    </h2>
+    <div class="mp-row" id="robin-mps" aria-label="Robins MPs">
+      <div class="manipulations" id="robin-mp-slots"></div>
+    </div>
+  </div>
   <div class="combat-board">
     <div class="side side-robin" id="robin-side">
-      <section id="enemy-section" aria-labelledby="threat">
-        <div class="robin-heading">
-          <div class="forecast"><strong id="threat"></strong><span id="penalty"></span></div>
-          <p class="robin-plan" id="robin-plan" aria-live="polite"></p>
-        </div>
-        <div class="mp-row" id="robin-mps" aria-label="Robins MPs">
-          <div class="manipulations" id="robin-mp-slots"></div>
-        </div>
+      <section id="enemy-section" aria-labelledby="enemy-layout-title">
         <div class="score-row">
           <div class="slots" id="enemy-slots"></div>
-          <div class="score" id="enemy-score"><strong><span class="score-equals">=</span><span class="score-amount"></span></strong><small></small></div>
+          <div class="score" id="enemy-score"><strong><span class="score-equals">=</span><span class="score-amount"></span></strong></div>
         </div>
       </section>
-      <div class="vitals" id="enemy-vitals">
-        <div class="health-track">
-          <span class="health-fill" aria-hidden="true"></span><span class="guard-fill" aria-hidden="true"></span><span class="damage-preview" aria-hidden="true"></span>
-          <div class="health-metrics"><span class="health-label damage-count"></span><span class="health-label guard-count"></span></div>
-          <div class="health-label" id="enemy"></div>
-        </div>
-      </div>
     </div>
-    <div class="combat-scene" aria-hidden="true">
-      <div class="combat-stage">
-        <div class="fighter-sprite" id="player-fighter">
-          <img class="fighter-head" src="./grafik/angela-schiemann-kopf.png" alt="">
-          <div class="stick-body">
-            <span class="stick-arm"></span>
-            <span class="stick-arm strike-arm"></span>
-            <span class="stick-legs"></span>
+    <div class="arena-panel">
+      <p class="combat-text" id="combat-event" role="status" tabindex="0"></p>
+      <div class="combat-scene">
+        <div class="combat-stage">
+          <div class="fighter-position">
+            <strong id="player-name"></strong>
+            <div class="fighter-sprite" id="player-fighter" aria-hidden="true">
+              <img class="fighter-head" src="./grafik/angela-schiemann-kopf.png" alt="">
+              <div class="stick-body">
+                <span class="stick-arm"></span>
+                <span class="stick-arm strike-arm"></span>
+                <span class="stick-legs"></span>
+              </div>
+            </div>
           </div>
+          <div class="fighter-position">
+            <strong id="enemy-name"></strong>
+            <div class="fighter-sprite fighter-robin" id="enemy-fighter" aria-hidden="true">
+              <span class="fighter-head portrait-placeholder"></span>
+              <div class="stick-body">
+                <span class="stick-arm strike-arm"></span>
+                <span class="stick-arm"></span>
+                <span class="stick-legs"></span>
+              </div>
+            </div>
+          </div>
+          <div class="combat-cartons" id="player-cartons" role="img" hidden></div>
+          <div class="combat-cartons" id="robin-cartons" role="img" hidden></div>
+          <div class="combat-visitor" id="combat-visitor" aria-hidden="true" hidden><img alt="" hidden><span></span></div>
         </div>
-        <div class="fighter-sprite fighter-robin" id="enemy-fighter">
-          <span class="fighter-head portrait-placeholder"></span>
-          <div class="stick-body">
-            <span class="stick-arm strike-arm"></span>
-            <span class="stick-arm"></span>
-            <span class="stick-legs"></span>
+        <div class="fighter-vitals">
+          <div class="vitals" id="player-vitals" role="group" aria-labelledby="player-name">
+            <div class="health-track guard-track" hidden>
+              <span class="guard-fill" aria-hidden="true"></span><span class="damage-preview" aria-hidden="true"></span>
+              <span class="health-label guard-count"></span>
+              <span class="health-label shield-heal-preview" id="shield-heal-preview" title="Schildreserve bei normalen Würfen" hidden></span>
+              <small class="shield-heal-next" hidden><span class="health-label" id="shield-heal-next"></span></small>
+            </div>
+            <div class="health-track lp-track">
+              <span class="health-fill" aria-hidden="true"></span><span class="damage-preview" aria-hidden="true"></span>
+              <div class="health-label" id="player"></div>
+              <span class="health-label damage-count"></span>
+            </div>
+          </div>
+          <div class="vitals" id="enemy-vitals" role="group" aria-labelledby="enemy-name">
+            <div class="health-track guard-track" hidden>
+              <span class="guard-fill" aria-hidden="true"></span><span class="damage-preview" aria-hidden="true"></span>
+              <span class="health-label guard-count"></span>
+            </div>
+            <div class="health-track lp-track">
+              <span class="health-fill" aria-hidden="true"></span><span class="damage-preview" aria-hidden="true"></span>
+              <div class="health-label" id="enemy"></div>
+              <span class="health-label damage-count"></span>
+            </div>
           </div>
         </div>
       </div>
+      <section class="combat-text" id="center-strip" aria-label="Kampfverlauf" tabindex="0">
+        <p id="hint"></p>
+        <p id="preview" aria-live="polite" hidden></p>
+        <p id="mp-reveal" role="status" hidden></p>
+        <p id="combat-effect" role="status" hidden></p>
+        <p id="log" role="status"></p>
+      </section>
     </div>
     <div class="side side-player" id="player-side">
-      <div class="vitals" id="player-vitals">
-        <div class="health-track">
-          <span class="health-fill" aria-hidden="true"></span><span class="guard-fill" aria-hidden="true"></span><span class="damage-preview" aria-hidden="true"></span>
-          <div class="health-label" id="player"></div>
-          <div class="health-metrics">
-            <span class="health-label damage-count"></span><span class="health-label guard-count"></span>
-            <span class="health-label shield-heal-preview" id="shield-heal-preview" title="Schildreserve bei normalen Würfen" hidden></span>
-          </div>
-          <small class="shield-heal-next" hidden><span class="health-label" id="shield-heal-next"></span></small>
-        </div>
-      </div>
-      <section aria-label="Deine Auslage" aria-describedby="hint">
-        <p class="visually-hidden" id="hint"></p>
+      <section aria-labelledby="player-layout-title" aria-describedby="hint">
+        <h2 class="player-heading layout-heading" id="player-layout-title">
+          <span class="layout-label"></span>
+          <span class="layout-values">Basiswert <span class="layout-base"></span> <span class="layout-adjustment" hidden></span></span>
+        </h2>
         <div class="score-row">
           <div class="slots" id="slots"></div>
-          <div class="score" id="player-score"><strong><span class="score-equals">=</span><span class="score-amount"></span></strong><small></small></div>
+          <div class="score" id="player-score"><strong><span class="score-equals">=</span><span class="score-amount"></span></strong></div>
         </div>
       </section>
-      <section id="hand-section" aria-labelledby="hand-title">
-        <h2 id="hand-title">Deine Karten</h2>
+      <section id="hand-section" aria-label="Hand und Trickkarten">
         <div class="hand-row">
-          <div class="hand" id="hand"></div>
-          <div class="mp-row" id="player-mps" aria-label="Deine MPs">
+          <div>
+            <h2 class="player-heading">Deine Hand</h2>
+            <div class="hand" id="hand"></div>
+          </div>
+          <div class="mp-row" id="player-mps">
+            <h2 class="player-heading">Trickkarten</h2>
             <div class="manipulations" id="manipulations"></div>
           </div>
         </div>
-        <p class="mp-inspect" id="mp-inspect" aria-live="polite"></p>
       </section>
     </div>
   </div>
-  <section class="visually-hidden" id="center-strip" aria-label="Zugrechnung" hidden>
-    <p id="preview" aria-live="polite"></p>
-    <p id="mp-reveal" role="status" hidden></p>
-  </section>
-  <p class="visually-hidden" id="log" role="status"></p>
   <p id="office-round-talent" hidden></p>
   <button class="action" id="confirm"></button>
 </main>
 <script src="figuren-basiswerte.js"></script>
 <script src="startkarten.js?v=1"></script>
-<script src="kartenkampf.js?v=30"></script>
+<script src="kartenkampf.js?v=40"></script>
 </body>
 </html>

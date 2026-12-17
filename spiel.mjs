@@ -1,4 +1,4 @@
-import { CHARACTERS, ITEM_NAMES, LUNCH_MEALS, MAX_FOCUS, getCharacterStats, playRun, previewAction } from "./kampf.mjs";
+import { CHARACTERS, ITEM_NAMES, LUNCH_MEALS, MAX_FOCUS, getCharacterStats, officeRoomName, playRun, previewAction } from "./kampf.mjs";
 
 const panel = document.querySelector("#game");
 const seedInput = document.querySelector("#seed");
@@ -299,7 +299,7 @@ logButton.addEventListener("click", () => {
   function render() {
     const { fight, round } = entries[index];
     body.replaceChildren();
-    const room = fight.room ? ` · ${fight.room}` : "";
+    const room = fight.room ? ` · ${officeRoomName(fight.room)}` : "";
     add(body, "h4", `${fight.name}${room} · Runde ${round.number} · ${round.time} Uhr`);
     add(body, "p", `${actionLabel(round.action)} · danach ${round.after.player} LP`);
     showEvents(body, roundEvents(round, fight.id, fight.name));
@@ -796,7 +796,7 @@ function actionScreen(step) {
 
   const scene = add(panel, "div", "", "game-scene");
   const hud = add(scene, "div", "", "combat-hud");
-  heading(`${step.room} · Runde ${step.round}`, hud);
+  heading(`${officeRoomName(step.room)} · Runde ${step.round}`, hud);
 
   const arena = roomView(scene, step.room, step.time, "arena");
   const playerCard = fighter(arena, "Spielfigur", player.name, step.playerHP, player.maxHP);
@@ -872,7 +872,7 @@ function victoryInfo(step) {
   add(scene, "p", `Du hast ${step.hp} / ${step.maxHP} LP${recovered ? ` (+${recovered} Erholung)` : ""}.`, "result-summary");
   if (step.inventory) showInventory(step.inventory, [], step.phoneUsed, undefined, side);
   if (step.nextOpponent) {
-    const room = step.nextRoom ? ` · ${step.nextRoom}` : "";
+    const room = step.nextRoom ? ` · ${officeRoomName(step.nextRoom)}` : "";
     add(side, "p", `Nächster Gegner · ${step.nextOpponent}${room}`, "intent");
   }
   return side;

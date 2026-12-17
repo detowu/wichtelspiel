@@ -1,8 +1,8 @@
-import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=33";
+import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=37";
 import { button, el } from "./bueroweg-dom.mjs";
 import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=9";
 import { statChange, statTag } from "./bueroweg-stat-tags.mjs?v=2";
-import { randomSource } from "./kampf.mjs";
+import { officeRoomName, randomSource } from "./kampf.mjs";
 import { BOSSES, FIGURES, GROUPS, START_CARDS, STAT_BADGES } from "./spielwerte.mjs?v=15";
 
 const panel = document.querySelector("#game");
@@ -10,7 +10,7 @@ const seedInput = document.querySelector("#seed");
 const logButton = document.querySelector("#open-log");
 const sound = document.querySelector("#speech-sound");
 const paths = {
-  "Raum 1": "raum-1", "Raum 2": "raum-2", "Raum 3": "raum-3", "Raum 4": "raum-4",
+  "Raum 1": "raum-1", "Raum 2": "raum-2", "Raum 3": "raum-3", "Raum 4": "raum-4", "Raum 5": "raum-5",
   "Raum 6": "raum-6", "Raum 7": "raum-7", "Raum 9 · IT": "raum-9", "Lager und Versand": "lager",
   Hardware: "hardware", Küche: "kueche",
 };
@@ -50,10 +50,20 @@ function later(time, work) {
   currentTimers.push(setTimeout(work, time));
 }
 
+function enableAudio() {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!sound.checked || !Context) return;
+  try {
+    audio ??= new Context();
+    void audio.resume().catch(() => {});
+    return audio;
+  } catch {
+    // The game can continue without sound.
+  }
+}
+
 function cue(reward = false) {
-  if (!sound.checked || !window.AudioContext) return;
-  audio ??= new AudioContext();
-  void audio.resume().catch(() => {});
+  if (!enableAudio()) return;
   const now = audio.currentTime;
   for (const [index, frequency] of (reward ? [523, 659, 784] : [392]).entries()) {
     const tone = audio.createOscillator();
@@ -70,7 +80,7 @@ function cue(reward = false) {
 
 function status(step, location) {
   const row = el(panel, "div", "", "office-status");
-  el(row, "span", [location, step.season].filter(Boolean).join(" · "));
+  el(row, "span", [officeRoomName(location), step.season].filter(Boolean).join(" · "));
   el(row, "time", step.time);
   if (step.player) el(row, "span", `${hours(step.player.hours)} Überstunden`);
 }
@@ -962,7 +972,7 @@ function resultScreen(step) {
 
 function routeScreen(step) {
   heading(step, `Weiter ins ${step.branchName === "IT" ? "IT-Büro" : "Lager"}`);
-  el(panel, "p", `Nächster Kampf · ${FIGURES[step.next.id].name} · ${step.next.room}`, "office-intent");
+  el(panel, "p", `Nächster Kampf · ${FIGURES[step.next.id].name} · ${officeRoomName(step.next.room)}`, "office-intent");
   button(panel, "Weitergehen", () => advance({}), { primary: true });
 }
 
@@ -1006,10 +1016,12 @@ function showLog() {
   el(dialog, "h2", "Kampfprotokoll");
   for (const fight of log) {
     const section = el(dialog, "details");
-    el(section, "summary", `${fight.room} · ${FIGURES[fight.id].name} · ${fight.won ? "Gewonnen" : "Ausgeschieden"}`);
+    el(section, "summary", `${officeRoomName(fight.room)} · ${FIGURES[fight.id].name} · ${fight.won ? "Gewonnen" : "Ausgeschieden"}`);
     for (const round of fight.rounds) {
       const row = el(section, "div", "", "office-log-round");
-      el(row, "strong", `Runde ${round.round} · ${labels[round.action] ?? round.action}`);
+      const combatRound = Math.ceil(round.round / 2);
+      const turn = (round.round - 1) % 2 + 1;
+      el(row, "strong", `Runde ${combatRound} · Zug ${turn} · ${labels[round.action] ?? round.action}`);
       roundReport(row, round);
       for (const [title, odds, hit] of [
         ["Dein Angriff", round.outgoing, round.dealt],
@@ -1032,7 +1044,7 @@ function showLog() {
 function finished(run) {
   heading(run.summary, run.summary.won ? "Feierabend!" : "Durchlauf beendet");
   el(panel, "p", run.summary.won ? "Geschafft ? der Arbeitstag ist vorbei!" : "Dein Durchlauf ist zu Ende. Du kannst es erneut versuchen.", "office-event");
-  el(panel, "p", `${FIGURES[run.start.character].name} · ${run.fights.filter(entry => entry.won).length}/7 Siege`);
+  el(panel, "p", `${FIGURES[run.start.character].name} · ${run.fights.filter(entry => entry.won).length}/${run.route.length} Siege`);
   el(panel, "p", `${run.summary.remainingHP} LP · ${hours(run.summary.hours)} Überstunden · Seed ${run.seed}`);
   button(panel, "Neuer Zufallsdurchlauf", () => start(randomSeed()), { primary: true });
   button(panel, "Gleichen Seed wiederholen", () => start(run.seed));
@@ -1054,8 +1066,13 @@ function cardRoundScreen(step) {
       round: step,
       startCard: step.player.startCard,
       room: paths[step.room],
+      roomName: officeRoomName(step.room),
       figures: { player: FIGURES[step.player.id], enemy: FIGURES[step.enemy.id] },
+      enableAudio,
+      typingAudio: () => sound.checked ? audio : undefined,
       random: randomSource((step.seed ^ Math.imul(step.position, 0x9e3779b9)) >>> 0),
+      visitorRandom: randomSource((step.seed ^ Math.imul(step.position, 0x85ebca6b)) >>> 0),
+      cartonRandom: step.position <= 3 ? randomSource((step.seed ^ Math.imul(step.position, 0xc2b2ae35)) >>> 0) : null,
       prepare: command => officeCardPreview(screen.value, command),
       complete: command => {
         if (game !== run || !frame.isConnected) return null;
@@ -1066,7 +1083,7 @@ function cardRoundScreen(step) {
       },
     });
   }, { once: true });
-  frame.src = "./kartenkampf.html?bueroweg=30";
+  frame.src = "./kartenkampf.html?bueroweg=40";
   const resize = new ResizeObserver(() => {
     if (!frame.isConnected) return resize.disconnect();
     frame.style.setProperty("--office-card-top", (frame.getBoundingClientRect().top + scrollY) + "px");
@@ -1116,7 +1133,8 @@ document.querySelector("#new-game").addEventListener("submit", event => {
 document.querySelector("#random-game").addEventListener("click", () => start(randomSeed()));
 logButton.addEventListener("click", showLog);
 sound.addEventListener("change", () => {
-  if (!sound.checked) stopPreviewVoice();
+  if (sound.checked) enableAudio();
+  else stopPreviewVoice();
 });
 panel.classList.add("office");
 const seed = new URLSearchParams(location.search).get("seed");

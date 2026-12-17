@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wichtel-Roguelike · Büro in der Europaallee</title>
   <link rel="stylesheet" href="./kampflayout.css">
-  <link rel="stylesheet" href="./bueroweg.css?v=101">
+  <link rel="stylesheet" href="./bueroweg.css?v=102">
 </head>
 <body>
   <main>
@@ -86,6 +86,21 @@ function figurenstimmeDatei(id) {
 
 (() => {
   // prototyp/kampf.mjs
+  var OFFICE_ROOM_NAMES = {
+    "Raum 1": "First B\xFCro in the B\xFCro",
+    "Raum 2": "Offener Bereich",
+    "Raum 3": "Pflanzenb\xFCro",
+    "Raum 4": "BOSS B\xFCro",
+    "Raum 5": "Sabrinas B\xFCro",
+    "Raum 6": "Robins B\xFCro",
+    "Raum 7": "Hardware",
+    "Raum 9 \xB7 IT": "IT",
+    "Lager und Versand": "Lager"
+  };
+  function officeRoomName(room) {
+    var _a;
+    return (_a = OFFICE_ROOM_NAMES[room]) != null ? _a : room;
+  }
   var START_MINUTE = 10 * 60 + 45;
   var LUNCH_START = 12 * 60;
   var LUNCH_END = 13 * 60;
@@ -118,30 +133,32 @@ function figurenstimmeDatei(id) {
   function pick(items, random) {
     return items[Math.floor(random() * items.length)];
   }
-  function officeRoute(seed2, character, branch) {
+  function officeRoute(seed2, character, branch, { cardCombat = false } = {}) {
     const random = randomSource(seed2 ^ 1506899516);
     const occupant = (ids) => {
       const weighted = [].concat(...ids.map((id) => {
         var _a, _b;
         return Array((_b = (_a = ROOM_OPPONENTS[id]) == null ? void 0 : _a.encounterWeight) != null ? _b : 2).fill(id);
       }));
-      const selected2 = pick(weighted, random);
-      return selected2 === character ? pick(weighted.filter((id) => id !== character), randomSource(seed2 ^ 1149333280)) : selected2;
+      const selected = pick(weighted, random);
+      return selected === character ? pick(weighted.filter((id) => id !== character), randomSource(seed2 ^ 1149333280)) : selected;
     };
     const rooms = [
       occupant(["rappl", "wuerger", "philip", "samira"]),
       occupant(["olli", "stephie", "viktorib", "katha"]),
-      occupant(["tirsa", "kim", "victoria", "hermann"]),
+      occupant(cardCombat ? ["tirsa", "kim", "hermann"] : ["tirsa", "kim", "victoria", "hermann"]),
       "robin"
     ];
     if (branch === "hardware") {
-      return [...rooms, occupant(["christoph", "melissa", "sabrina"]), "hardwareFaul", "finale"];
+      rooms.push(occupant(cardCombat ? ["christoph", "melissa"] : ["christoph", "melissa", "sabrina"]), "hardwareFaul");
+    } else {
+      const it = [].concat(...["stephan", "gabriel", "david", "julian"].map((id) => Array(3).fill(id)));
+      it.push("daniel", "angi");
+      const selected = pick(it, random);
+      rooms.push(selected === character ? pick(it.filter((id) => id !== character), randomSource(seed2 ^ 1149333280)) : selected, "micha");
     }
-    const it = [].concat(...["stephan", "gabriel", "david", "julian"].map((id) => Array(3).fill(id)));
-    it.push("daniel", "angi");
-    const selected = pick(it, random);
-    const opponent = selected === character ? pick(it.filter((id) => id !== character), randomSource(seed2 ^ 1149333280)) : selected;
-    return [...rooms, opponent, "micha", "finale"];
+    if (cardCombat) rooms.push(pick(["sabrina", "victoria"].filter((id) => id !== character), random));
+    return [...rooms, "finale"];
   }
 
   // prototyp/angi-talente.mjs?v=2
@@ -837,7 +854,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=33
+  // prototyp/bueroweg.mjs?v=37
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -856,6 +873,7 @@ function figurenstimmeDatei(id) {
     { scale: 1, miss: 0, critical: 0 },
     { scale: 0.9, miss: 2, critical: -2 },
     { scale: 1.05, miss: -1, critical: 2 },
+    { scale: 1.1, miss: -2, critical: 3 },
     { scale: 1.15, miss: -3, critical: 5 }
   ];
   var CLIMATE = {
@@ -866,8 +884,9 @@ function figurenstimmeDatei(id) {
   var pick2 = (items, random) => items[Math.floor(random() * items.length)];
   var roll = (random) => Math.floor(random() * 100);
   var copyState = (state) => typeof structuredClone === "function" ? structuredClone(state) : JSON.parse(JSON.stringify(state));
-  var clock = (stage) => {
-    const minutes = 540 + Math.round(540 * stage / 7);
+  var clock = (stage, useCards) => {
+    const progress = useCards && stage > 6 ? 6 + (stage - 6) / 2 : stage;
+    const minutes = 540 + Math.round(540 * progress / 7);
     return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   };
   function itemOptions(state, locked) {
@@ -937,7 +956,7 @@ function figurenstimmeDatei(id) {
       critical,
       hit: 100 - miss - critical,
       block,
-      ...items === ITEMS2 ? { fail, parry, guard: 100 - fail - parry } : {},
+      ...items === ITEMS2 ? { fail, parry, guard: 100 - fail - parry } : { base: { attack: traits.attack, guard: traits.guard } },
       damage,
       cartonProtection,
       influences: {
@@ -1006,6 +1025,7 @@ function figurenstimmeDatei(id) {
       return {
         attack: sheet.damage,
         guard: sheet.block,
+        base: sheet.base,
         miss: sheet.miss,
         critical: sheet.critical,
         protection: sheet.cartonProtection + ((_b = (_a2 = action.special) == null ? void 0 : _a2.guard) != null ? _b : 0) + ((_c = effects.guard) != null ? _c : 0)
@@ -1118,14 +1138,16 @@ function figurenstimmeDatei(id) {
     actor.pending = actor.pending.filter((entry) => entry.round > round);
   }
   function randomCombatEvent(player, enemy, random, useCards) {
-    var _a, _b, _c, _d, _e, _f;
-    switch (roll(random) % 4) {
+    var _a, _b, _c, _d;
+    const event = roll(random) % 4;
+    if (useCards && event !== 0) return;
+    switch (event) {
       case 0:
         player.active.miss = ((_a = player.active.miss) != null ? _a : 0) + 10;
         enemy.active.miss = ((_b = enemy.active.miss) != null ? _b : 0) + 10;
         enemy.next.miss = 10;
         player.next.miss = 10;
-        return "Rauchalarm \xB7 Beide haben zwei Runden lang +10 Prozentpunkte MISS.";
+        return "Rauchalarm \xB7 Beide haben zwei " + (useCards ? "Z\xFCge" : "Runden") + " lang +10 Prozentpunkte MISS.";
       case 1:
         if (player.id !== "gabriel") player.active.miss = ((_c = player.active.miss) != null ? _c : 0) + 12;
         return player.id === "gabriel" ? "Siggi schaut rein. Luke h\xE4lt ihn auf Abstand." : "Siggi schaut rein \xB7 Deine MISS-Chance steigt diese Runde um 12 Prozentpunkte.";
@@ -1133,11 +1155,6 @@ function figurenstimmeDatei(id) {
         enemy.active.miss = ((_d = enemy.active.miss) != null ? _d : 0) + 18;
         return "Elke saugt im B\xFCro \xB7 Der Gegner wird abgelenkt.";
       default:
-        if (useCards) {
-          player.active.attack = ((_e = player.active.attack) != null ? _e : 0) + 1;
-          player.active.block = ((_f = player.active.block) != null ? _f : 0) + 1;
-          return "Kurze Freigabe von Michael Mack \xB7 +1 Angriff und Abwehr in dieser Phase.";
-        }
         player.focus = Math.min(MAX_FOCUS, player.focus + 1);
         return "Kurze Freigabe von Michael Mack \xB7 +1 Fokus.";
     }
@@ -1213,7 +1230,7 @@ function figurenstimmeDatei(id) {
         notes,
         combatEvent,
         previous: rounds[rounds.length - 1],
-        time: clock(stage)
+        time: clock(stage, useCards)
       };
       let command = (_b = yield snapshot) != null ? _b : {};
       const preview = (command2) => useCards ? officeCardPreview(snapshot, command2).plan : roundPreview(snapshot, command2);
@@ -1332,11 +1349,10 @@ function figurenstimmeDatei(id) {
     };
   }
   function overtimeAwards(result, useCards) {
-    const rounds = result.rounds.length;
-    const turns = useCards ? Math.ceil(rounds / 2) : rounds;
+    const steps = result.rounds.length;
+    const rounds = useCards ? Math.ceil(steps / 2) : steps;
     const quickFight = useCards ? result.targetRounds / 2 : result.targetRounds;
-    const unit = useCards ? turns === 1 ? "Zyklus" : "Zyklen" : turns === 1 ? "Runde" : "Runden";
-    const duration = `${turns} ${unit}`;
+    const duration = `${rounds} ${rounds === 1 ? "Runde" : "Runden"}`;
     const attackGoal = useCards ? 16 : 8;
     const defenseGoal = useCards ? 12 : 5;
     const longFight = quickFight * 2 + (useCards ? 1 : 2);
@@ -1346,7 +1362,7 @@ function figurenstimmeDatei(id) {
       { name: "Bossbonus", detail: boss ? "Bosskampf" : "Regul\xE4re Begegnung", value: boss ? 5 : 0 },
       { name: "Starker Angriff", detail: `${result.bestAttack} Angriff \xB7 Ziel ${attackGoal}`, value: result.bestAttack >= attackGoal ? 3 : 0 },
       { name: "Starke Abwehr", detail: `${result.bestDefense} Abwehr \xB7 Ziel ${defenseGoal}`, value: result.bestDefense >= defenseGoal ? 3 : 0 },
-      { name: "Schneller Sieg", detail: `${duration} \xB7 h\xF6chstens ${quickFight}`, value: turns <= quickFight ? 5 : 0 },
+      { name: "Schneller Sieg", detail: `${duration} \xB7 h\xF6chstens ${quickFight}`, value: rounds <= quickFight ? 5 : 0 },
       ...useCards ? [
         {
           name: "Blitzkrieg",
@@ -1360,7 +1376,7 @@ function figurenstimmeDatei(id) {
         }
       ] : [],
       { name: "Sieg ohne Schaden", detail: `${result.netDamage} LP Verlust nach Heilung`, value: result.netDamage === 0 ? 5 : 0 },
-      { name: "Langer Kampf", detail: `${duration} \xB7 mindestens ${longFight}`, value: turns >= longFight ? 2 : 0 }
+      { name: "Langer Kampf", detail: `${duration} \xB7 mindestens ${longFight}`, value: rounds >= longFight ? 2 : 0 }
     ].map((award) => result.won ? award : { ...award, value: 0 });
   }
   function shopOffers(state, stage, random, useCards) {
@@ -1451,10 +1467,12 @@ function figurenstimmeDatei(id) {
       startCard: selectsStartCard ? choice.item : "karton",
       talents: { points: 1, levels: { [startingTalentBranch(id, choice.talentBranch)]: 1 }, equipped: null }
     });
-    const route = officeRoute(seed2, id, branch);
+    const route = officeRoute(seed2, id, branch, { cardCombat: useCards });
+    const rooms = ROOMS[branch].slice();
+    if (useCards) rooms.splice(-1, 0, "Raum 5");
     const encounters = route.map((opponent, stage) => {
       var _a2;
-      return { id: opponent, stage, room: ROOMS[branch][stage], climate: (_a2 = CLIMATE[season][ROOMS[branch][stage]]) != null ? _a2 : "Angenehm" };
+      return { id: opponent, stage, room: rooms[stage], climate: (_a2 = CLIMATE[season][rooms[stage]]) != null ? _a2 : "Angenehm" };
     });
     const fights = [];
     let complete = false;
@@ -1476,7 +1494,7 @@ function figurenstimmeDatei(id) {
         previousHours,
         finished: finished2,
         player: copyState(state),
-        time: clock(stage + Number(result.won))
+        time: clock(stage + Number(result.won), useCards)
       }) != null ? _b : {};
       if (result.won && state.talents) state.talents = updateTalents(id, state.talents, reward.talents);
       result.awards = awards;
@@ -1497,13 +1515,13 @@ function figurenstimmeDatei(id) {
           next,
           player: copyState(state),
           ...context,
-          time: clock(stage + 1)
+          time: clock(stage + 1, useCards)
         }) != null ? _c : {};
         if (!useCards && [0, 1, 2].includes(change.special)) state.special = change.special;
       }
       const event = betweenEvent(stage, random, useCards);
       const offers = shopOffers(state, stage, random, useCards);
-      const purchase = (_d = yield { type: "pause", next, event, offers, player: copyState(state), ...context, time: clock(stage + 1) }) != null ? _d : {};
+      const purchase = (_d = yield { type: "pause", next, event, offers, player: copyState(state), ...context, time: clock(stage + 1, useCards) }) != null ? _d : {};
       if (event && purchase.acceptEvent) applyOffer(state, event);
       const offer = offers[purchase.offer];
       if (offer && state.hours >= offer.price && (!useCards || state.hp < state.maxHP) && (!offer.item || take(state, offer.item, purchase.replace))) {
@@ -1518,7 +1536,7 @@ function figurenstimmeDatei(id) {
       branch,
       route,
       start: { character: id, item, special: special3 },
-      summary: { won: complete, remainingHP: state.hp, hours: state.hours, time: clock(fights.filter((entry) => entry.won).length) },
+      summary: { won: complete, remainingHP: state.hp, hours: state.hours, time: clock(fights.filter((entry) => entry.won).length, useCards) },
       fights
     };
   }
@@ -1770,6 +1788,7 @@ function figurenstimmeDatei(id) {
     "Raum 2": "raum-2",
     "Raum 3": "raum-3",
     "Raum 4": "raum-4",
+    "Raum 5": "raum-5",
     "Raum 6": "raum-6",
     "Raum 7": "raum-7",
     "Raum 9 \xB7 IT": "raum-9",
@@ -1816,11 +1835,19 @@ function figurenstimmeDatei(id) {
   function later(time, work) {
     currentTimers.push(setTimeout(work, time));
   }
+  function enableAudio() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!sound.checked || !Context) return;
+    try {
+      audio != null ? audio : audio = new Context();
+      void audio.resume().catch(() => {
+      });
+      return audio;
+    } catch {
+    }
+  }
   function cue(reward = false) {
-    if (!sound.checked || !window.AudioContext) return;
-    audio != null ? audio : audio = new AudioContext();
-    void audio.resume().catch(() => {
-    });
+    if (!enableAudio()) return;
     const now = audio.currentTime;
     for (const [index, frequency] of (reward ? [523, 659, 784] : [392]).entries()) {
       const tone = audio.createOscillator();
@@ -1836,7 +1863,7 @@ function figurenstimmeDatei(id) {
   }
   function status(step, location2) {
     const row = el(panel, "div", "", "office-status");
-    el(row, "span", [location2, step.season].filter(Boolean).join(" \xB7 "));
+    el(row, "span", [officeRoomName(location2), step.season].filter(Boolean).join(" \xB7 "));
     el(row, "time", step.time);
     if (step.player) el(row, "span", `${hours(step.player.hours)} \xDCberstunden`);
   }
@@ -2728,7 +2755,7 @@ function figurenstimmeDatei(id) {
   }
   function routeScreen(step) {
     heading(step, `Weiter ins ${step.branchName === "IT" ? "IT-B\xFCro" : "Lager"}`);
-    el(panel, "p", `N\xE4chster Kampf \xB7 ${FIGURES2[step.next.id].name} \xB7 ${step.next.room}`, "office-intent");
+    el(panel, "p", `N\xE4chster Kampf \xB7 ${FIGURES2[step.next.id].name} \xB7 ${officeRoomName(step.next.room)}`, "office-intent");
     button(panel, "Weitergehen", () => advance({}), { primary: true });
   }
   function pauseScreen(step) {
@@ -2772,10 +2799,12 @@ function figurenstimmeDatei(id) {
     el(dialog, "h2", "Kampfprotokoll");
     for (const fight2 of log) {
       const section = el(dialog, "details");
-      el(section, "summary", `${fight2.room} \xB7 ${FIGURES2[fight2.id].name} \xB7 ${fight2.won ? "Gewonnen" : "Ausgeschieden"}`);
+      el(section, "summary", `${officeRoomName(fight2.room)} \xB7 ${FIGURES2[fight2.id].name} \xB7 ${fight2.won ? "Gewonnen" : "Ausgeschieden"}`);
       for (const round of fight2.rounds) {
         const row = el(section, "div", "", "office-log-round");
-        el(row, "strong", `Runde ${round.round} \xB7 ${(_a = labels[round.action]) != null ? _a : round.action}`);
+        const combatRound = Math.ceil(round.round / 2);
+        const turn = (round.round - 1) % 2 + 1;
+        el(row, "strong", `Runde ${combatRound} \xB7 Zug ${turn} \xB7 ${(_a = labels[round.action]) != null ? _a : round.action}`);
         roundReport(row, round);
         for (const [title, odds, hit] of [
           ["Dein Angriff", round.outgoing, round.dealt],
@@ -2797,7 +2826,7 @@ function figurenstimmeDatei(id) {
   function finished(run) {
     heading(run.summary, run.summary.won ? "Feierabend!" : "Durchlauf beendet");
     el(panel, "p", run.summary.won ? "Geschafft ? der Arbeitstag ist vorbei!" : "Dein Durchlauf ist zu Ende. Du kannst es erneut versuchen.", "office-event");
-    el(panel, "p", `${FIGURES2[run.start.character].name} \xB7 ${run.fights.filter((entry) => entry.won).length}/7 Siege`);
+    el(panel, "p", `${FIGURES2[run.start.character].name} \xB7 ${run.fights.filter((entry) => entry.won).length}/${run.route.length} Siege`);
     el(panel, "p", `${run.summary.remainingHP} LP \xB7 ${hours(run.summary.hours)} \xDCberstunden \xB7 Seed ${run.seed}`);
     button(panel, "Neuer Zufallsdurchlauf", () => start(randomSeed()), { primary: true });
     button(panel, "Gleichen Seed wiederholen", () => start(run.seed));
@@ -2818,8 +2847,13 @@ function figurenstimmeDatei(id) {
         round: step,
         startCard: step.player.startCard,
         room: paths[step.room],
+        roomName: officeRoomName(step.room),
         figures: { player: FIGURES2[step.player.id], enemy: FIGURES2[step.enemy.id] },
+        enableAudio,
+        typingAudio: () => sound.checked ? audio : void 0,
         random: randomSource((step.seed ^ Math.imul(step.position, 2654435769)) >>> 0),
+        visitorRandom: randomSource((step.seed ^ Math.imul(step.position, 2246822507)) >>> 0),
+        cartonRandom: step.position <= 3 ? randomSource((step.seed ^ Math.imul(step.position, 3266489909)) >>> 0) : null,
         prepare: (command) => officeCardPreview(screen.value, command),
         complete: (command) => {
           var _a;
@@ -2831,7 +2865,7 @@ function figurenstimmeDatei(id) {
         }
       });
     }, { once: true });
-    frame.src = "./kartenkampf.html?bueroweg=30";
+    frame.src = "./kartenkampf.html?bueroweg=40";
     const resize = new ResizeObserver(() => {
       if (!frame.isConnected) return resize.disconnect();
       frame.style.setProperty("--office-card-top", frame.getBoundingClientRect().top + scrollY + "px");
@@ -2876,7 +2910,8 @@ function figurenstimmeDatei(id) {
   document.querySelector("#random-game").addEventListener("click", () => start(randomSeed()));
   logButton.addEventListener("click", showLog);
   sound.addEventListener("change", () => {
-    if (!sound.checked) stopPreviewVoice();
+    if (sound.checked) enableAudio();
+    else stopPreviewVoice();
   });
   panel.classList.add("office");
   var seed = new URLSearchParams(location.search).get("seed");
