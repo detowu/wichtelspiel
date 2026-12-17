@@ -27,7 +27,7 @@ let abo;
 const manipulations = [
   { id: "mute", name: "Stummschalten", description: "Karte zählt bis Zyklusende nicht", weight: 1 },
   { id: "freeze", name: "Festkleben", description: "Karte behält Slot und Seite beim Wechsel", weight: 2 },
-  { id: "boost", name: "Nachschärfen", description: "Aktueller Wert +2", weight: 4 },
+  { id: "boost", name: "Nachschärfen", description: "Die nach dem Drehen aktive Seite erhält +2", weight: 4 },
   { id: "weaken", name: "Malus verstärken", description: "Negativer Wert −2", weight: 2 },
   { id: "shield", name: "Versiegeln", description: "Blockt den eigenen Tausch und gegnerische MPs", weight: 1 },
   { id: "rotate", name: "Drehen", description: "Beide Seiten · anderer Wert zählt", weight: 1 },
@@ -136,6 +136,8 @@ const opposite = stat => stat === "attack" ? "defense" : "attack";
 const applied = (id, card) => card && state.mods.some(mod => mod.id === id && !mod.spent && mod.target === card);
 const robinApplied = (id, card, moves) => moves.some(move =>
   move.id === id && move.target === card && !move.blocked && !move.countered);
+const boostBonus = (card, moves) =>
+  (applied("boost", card) ? 2 : 0) + (robinApplied("boost", card, moves) ? 2 : 0);
 function faceFor(card, stat) {
   const normalFace = state.frozen.get(card) ?? state.carryFaces.get(card) ?? stat;
   return applied("rotate", card) ? opposite(normalFace) : normalFace;
@@ -328,8 +330,7 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
     let points = card[face];
     if (stat === "defense" && face === "defense" && index === 0) points += card.firstSlotDefense ?? 0;
     if (stat === "attack" && face === "attack") nextDefensePenalty += card.nextDefensePenalty ?? 0;
-    if (applied("boost", card)) points += 2;
-    if (robinApplied("boost", card, moves)) points += 2;
+    points += boostBonus(card, moves);
     if (applied("weaken", card)) points -= 2;
     if (robinApplied("weaken", card, moves)) points -= 2;
     let outcome;
@@ -403,7 +404,7 @@ function makeCardExpression(value) {
   return expression;
 }
 
-function makeCombatCard(card, side, phase, index, labels, onClick, face = activeFace(card, statFor(side, phase))) {
+function makeCombatCard(card, side, phase, index, labels, onClick, face = activeFace(card, statFor(side, phase)), boost = 0) {
   const button = makeCard(card.name, "", onClick);
   button.classList.add("combat-card");
   if (card.multiplier) button.classList.add("multiplier");
@@ -413,7 +414,7 @@ function makeCombatCard(card, side, phase, index, labels, onClick, face = active
   const value = face => card.multiplier && face === "attack" ? "×" + card.multiplier : signed(card[face]);
   const top = document.createElement("span");
   top.className = "card-value active";
-  top.append(makeCardExpression(value(face)));
+  top.append(makeCardExpression(multiplying ? value(face) : signed(card[face] + boost)));
   const bottom = document.createElement("span");
   bottom.className = "card-value inactive";
   const displayedRollFace = attackPreview ? "attack" : face;
@@ -459,6 +460,7 @@ function makeCombatCard(card, side, phase, index, labels, onClick, face = active
   if (card.healOnAttackFace && face === "attack" && !state.keksdoseUsed) labels.unshift("+4 LP am Phasenende");
   if (card.turnsNeighbors && face === "defense") labels.unshift("Dreht Nachbarn");
   if (card.effectLabel) labels.unshift(card.effectLabel);
+  if (multiplying && boost) labels.unshift(signed(boost));
   if (multiplying && stat === "attack" && index !== undefined) labels.push("Danach ½ Abwehr");
   if (labels.length) {
     const status = document.createElement("small");
@@ -663,7 +665,6 @@ function renderBoard(side, planned = []) {
     const labels = [];
     if (card && (state.muted.has(card) || assigned.some(mod => mod.id === "mute"))) labels.push("Stumm");
     if (assigned.some(mod => mod.id === "freeze") || state.frozen.has(card)) labels.push("Fest");
-    if (assigned.some(mod => mod.id === "boost")) labels.push("+2");
     if (assigned.some(mod => mod.id === "weaken")) labels.push("−2");
     if (assigned.some(mod => mod.id === "shield")) labels.push("Versiegelt");
     if (assigned.some(mod => mod.id === "rotate")) labels.push("Gedreht");
@@ -686,7 +687,8 @@ function renderBoard(side, planned = []) {
     const kept = card && carried.includes(card) && state.step !== "carry";
     const carryExpired = state.step === "carry" && card && !canCarry(card);
     const onClick = () => state.step === "manipulate" ? assign(side, card) : chooseSlot(index);
-    const button = card ? makeCombatCard(card, side, state.phase, index, labels, onClick, activeFace(card, statFor(side), moves, turns))
+    const button = card ? makeCombatCard(card, side, state.phase, index, labels, onClick,
+      activeFace(card, statFor(side), moves, turns), boostBonus(card, moves))
       : makeCard("Slot " + (index + 1), "", onClick);
     button.classList.add("board");
     if (!own) button.classList.add("enemy");
@@ -773,21 +775,20 @@ function emptyMpSlot() {
 function highlightMp(row, card) {
   if (row.querySelector(".mp-inspecting") === card) return;
   for (const mp of row.children) mp.classList.toggle("mp-inspecting", mp === card);
-  if (card && row.id === "manipulations" && ["layout", "carry"].includes(state.step)) {
+  if (card && row.id === "manipulations" && !state.activeMod) {
     byId("mp-inspect").textContent = card.getAttribute("aria-label");
   }
 }
 
-function hoverMp(row, event) {
-  if (event.pointerType !== "mouse" || !["layout", "carry", "manipulate"].includes(state?.step)) return;
+function inspectMp(row, clientX) {
   // Use the resting positions even while cards are raising or flying in.
-  const x = event.clientX - row.getBoundingClientRect().left;
-  let hovered = null;
+  const x = clientX - row.getBoundingClientRect().left;
+  let inspected = null;
   for (const card of row.children) {
     if (x < card.offsetLeft) break;
-    hovered = card;
+    inspected = card;
   }
-  highlightMp(row, hovered?.classList.contains("mp-empty") ? null : hovered);
+  highlightMp(row, inspected?.classList.contains("mp-empty") ? null : inspected);
 }
 
 function renderMpTable(step) {
@@ -1581,14 +1582,6 @@ byId("confirm").addEventListener("click", async () => {
 const fan = byId("hand");
 const ownMps = byId("manipulations");
 const opponentMps = byId("robin-mp-slots");
-for (const row of [ownMps, opponentMps]) {
-  row.addEventListener("pointerenter", event => hoverMp(row, event));
-  row.addEventListener("pointermove", event => hoverMp(row, event));
-}
-opponentMps.addEventListener("pointerleave", () => highlightMp(opponentMps, null));
-
-let finger = null;
-let scrubbed = false;
 
 function openFan(index) {
   state.fanFocus = index;
@@ -1612,37 +1605,54 @@ function fanIndex(x) {
     nearest < 0 || Math.abs(position - index) < Math.abs(nearest - index) ? position : nearest, -1);
 }
 
-fan.addEventListener("pointerdown", event => {
-  scrubbed = false;
-  if (event.pointerType === "mouse") return;
-  finger = { id: event.pointerId, x: event.clientX, card: event.target.closest("button:not(:disabled)") };
-  openFan(fanIndex(event.clientX));
-});
-fan.addEventListener("pointermove", event => {
-  if (event.pointerType !== "mouse" && finger?.id !== event.pointerId) return;
-  if (finger && Math.abs(event.clientX - finger.x) > 7 && !scrubbed) {
-    scrubbed = true;
-    fan.setPointerCapture(event.pointerId);
-  }
-  openFan(fanIndex(event.clientX));
-});
-function endScrub() {
-  finger = null;
+function bindFanPointer(row, inspect, canInspect) {
+  let finger = null;
+  let suppressClick = false;
+
+  row.addEventListener("pointerdown", event => {
+    if (!event.isPrimary) return;
+    suppressClick = false;
+    if (event.pointerType === "mouse" || !canInspect()) return;
+    finger = { id: event.pointerId, x: event.clientX, card: event.target.closest("button:not(:disabled)") };
+    inspect(event.clientX);
+  });
+  row.addEventListener("pointerenter", event => {
+    if (event.pointerType === "mouse" && canInspect()) inspect(event.clientX);
+  });
+  row.addEventListener("pointermove", event => {
+    if (!canInspect() || (event.pointerType !== "mouse" && finger?.id !== event.pointerId)) return;
+    if (finger?.id === event.pointerId && Math.abs(event.clientX - finger.x) > 7 && !suppressClick) {
+      suppressClick = true;
+      row.setPointerCapture(event.pointerId);
+    }
+    inspect(event.clientX);
+  });
+  row.addEventListener("pointerup", event => {
+    if (finger?.id !== event.pointerId) return;
+    const tapped = !suppressClick && canInspect() ? finger.card : null;
+    finger = null;
+    if (tapped) {
+      suppressClick = true;
+      tapped.click();
+    }
+  });
+  row.addEventListener("pointercancel", event => {
+    if (finger?.id === event.pointerId) finger = null;
+  });
+  row.addEventListener("click", event => {
+    if (!suppressClick || event.detail === 0) return;
+    event.stopPropagation();
+    event.preventDefault();
+  }, true);
 }
-fan.addEventListener("pointerup", event => {
-  const tapped = finger?.id === event.pointerId && !scrubbed ? finger.card : null;
-  endScrub();
-  if (tapped) {
-    scrubbed = true;
-    tapped.click();
-  }
+
+bindFanPointer(fan, x => openFan(fanIndex(x)), () => Boolean(state));
+for (const row of [ownMps, opponentMps]) {
+  bindFanPointer(row, x => inspectMp(row, x), () => ["layout", "carry", "manipulate"].includes(state?.step));
+}
+opponentMps.addEventListener("pointerleave", event => {
+  if (event.pointerType === "mouse") highlightMp(opponentMps, null);
 });
-fan.addEventListener("pointercancel", endScrub);
-fan.addEventListener("click", event => {
-  if (!scrubbed || event.detail === 0) return;
-  event.stopPropagation();
-  event.preventDefault();
-}, true);
 fan.addEventListener("focusin", event => {
   if (event.target.matches(":focus-visible")) openFan(Array.from(fan.children).indexOf(event.target));
 });
