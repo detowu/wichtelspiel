@@ -1,6 +1,6 @@
 import { officeRoute, randomSource } from "./kampf.mjs";
 import { startingTalentBranch, talentEffects, updateTalents } from "./spielertalente.mjs?v=2";
-import { BOSSES, CARD_ITEMS, CARTON_COVER, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_CARDS, START_ITEMS } from "./spielwerte.mjs?v=15";
+import { BOSSES, CARD_ITEMS, CARTON_COVER, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_CARDS, START_ITEMS, groupEffects } from "./spielwerte.mjs?v=17";
 
 export const MAX_FOCUS = 5;
 export const INVENTORY_SIZE = 4;
@@ -63,6 +63,8 @@ function chanceSheet(actor, opponent, action, opposingAction, own, other, climat
   const opponentTraits = FIGURES[opponent.id];
   const passive = items[actor.gear]?.passive ?? {};
   const { stats: talents } = talentEffects(actor.id, actor.talents);
+  const group = groupEffects(traits.group, opponentTraits.group);
+  const groupGuard = items === CARD_ITEMS ? group.guard : undefined;
   const passiveFactors = key => [[passive[key], "Ausrüstung"]];
   const activeFactors = (effect, item, key, label) => [[(effect[key] ?? 0) - (item[key] ?? 0), label], [item[key], "Gewählter Gegenstand"]];
   const attackMiss = [
@@ -70,11 +72,11 @@ function chanceSheet(actor, opponent, action, opposingAction, own, other, climat
     ...activeFactors(other, otherItem, "enemyMiss", "Gegnerischer Effekt"), [opposingAction.special?.miss, "Gegnerische Spezialattacke"],
     [opponent.cartons * CARTON_COVER.missPerCarton, "Kartondeckung"], [opening?.miss, "Auftakt"],
     [climate === "Kälte" ? 6 : 0, "Kälte"],
-    [traits.group === "project" && opponentTraits.group === "it" ? 8 : 0, "IT-Vorteil"],
+    group.miss ?? [],
   ];
   const criticalFactors = [
     [traits.critical, "Grundwert"], [talents.critical, "Talente"], ...passiveFactors("critical"), [action.special?.critical, "Spezialattacke"],
-    [traits.group === "art" && opponentTraits.group === "it" ? 8 : 0, "Artists-Vorteil"],
+    group.critical ?? [],
   ];
   const parryFactors = items === ITEMS ? [
     [traits.parry, "Grundwert"], ...passiveFactors("parry"), ...activeFactors(own, ownItem, "parry", "Aktiver Effekt"),
@@ -86,7 +88,7 @@ function chanceSheet(actor, opponent, action, opposingAction, own, other, climat
   const miss = limit(total(attackMiss), 0, 95);
   const critical = limit(total(criticalFactors), 0, 100 - miss);
   const block = Math.max(0, traits.guard + talents.guard + (passive.block ?? 0) + (own.block ?? 0) -
-    Number(climate === "Hitze") + Number(action.type === "guard" && action.boost));
+    Number(climate === "Hitze") + Number(action.type === "guard" && action.boost) + (groupGuard?.[0] ?? 0));
   const attackModifiers = {
     attack: talents.attack + (own.attack ?? 0) + (passive.attack ?? 0) - (actor.attackPenalty ?? 0),
   };
@@ -102,7 +104,7 @@ function chanceSheet(actor, opponent, action, opposingAction, own, other, climat
     influences: { miss: attackMiss.filter(([value]) => value), critical: criticalFactors.filter(([value]) => value),
       parry: parryFactors.filter(([value]) => value),
       attack: [[traits.attack, "Grundwert"], [talents.attack, "Talente"], ...passiveFactors("attack"), ...activeFactors(own, ownItem, "attack", "Aktiver Effekt"), [-(actor.attackPenalty ?? 0), "Angriffsmalus"], [Number(action.boost), "Fokus"]].filter(([value]) => value),
-      block: [[traits.guard, "Grundwert"], [talents.guard, "Talente"], ...passiveFactors("block"), ...activeFactors(own, ownItem, "block", "Aktiver Effekt"), [climate === "Hitze" ? -1 : 0, "Hitze"], [Number(action.type === "guard" && action.boost), "Fokus"]].filter(([value]) => value) },
+      block: [[traits.guard, "Grundwert"], [talents.guard, "Talente"], ...passiveFactors("block"), ...activeFactors(own, ownItem, "block", "Aktiver Effekt"), [climate === "Hitze" ? -1 : 0, "Hitze"], [Number(action.type === "guard" && action.boost), "Fokus"], groupGuard ?? []].filter(([value]) => value) },
   };
 }
 

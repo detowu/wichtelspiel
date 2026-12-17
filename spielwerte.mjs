@@ -1,10 +1,11 @@
-import "./figuren-basiswerte.js";
+import "./figuren-basiswerte.js?v=2";
+import "./figurengruppen.js?v=2";
 import "./startkarten.js?v=1";
 
 const { angi, robin } = (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte;
 export const START_CARDS = (typeof globalThis === "object" ? globalThis : self).wichtelStartkarten;
 
-export const GROUPS = { it: "IT & Hardware", project: "Projektleitung & Orga", art: "Artists" };
+export const { groups: GROUPS, groupEffects } = globalThis.wichtelFigurengruppen;
 export const STAT_BADGES = {
   hp: { label: "LP", color: "#b1d992" },
   attack: { label: "Angriff", color: "#efa397" },
@@ -144,7 +145,7 @@ export const FIGURES = {
     special("Powernap", 3, { heal: 9, guard: 7 }),
     special("Abheben", 4, { damage: 14, miss: 25 }),
   ]),
-  angi: figure("Angi", "art", "angela-schiemann", ...statValues(angi), "Angi bringt ihre Gaming-Reflexe mit ins Büro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
+  angi: figure("Angi", angi.group, "angela-schiemann", ...statValues(angi), "Angi bringt ihre Gaming-Reflexe mit ins Büro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
     special("Blitzreaktion", 2, { damage: 7, guard: 6 }),
     special("Tastatur-Kombo", 3, { damage: 12, critical: 20 }),
     special("Perfektes Timing", 4, { damage: 11, miss: 50 }),
@@ -184,7 +185,7 @@ export const FIGURES = {
   michaelM: placeholder("Michael Mack", "project", "michael-mack", "support", "Eine kurze Freigabe kann bei Michael viel in Bewegung setzen. Im Kampf ist er mit solider Abwehr und Heilung auf längere Begegnungen eingestellt. Projekt freigegeben verbindet einen Angriff mit Heilung, wenn die bisherigen Runden schon Kraft gekostet haben.", ["Kurze Freigabe", "Neue Priorität", "Projekt freigegeben"]),
   elke: placeholder("Elke", "project", null, "guard", "Elke schafft auch dann Ordnung, wenn gerade viel los ist. Im Spiel hält sie einiges aus und kann sich auf ihre Abwehr verlassen. Freie Bahn gibt ihr ein Zeitfenster, in dem sie angreifen und den Gegenschlag abfedern kann.", ["Platz da", "Freie Bahn", "Alles sauber"], false),
   christian: placeholder("Christian", "art", "christian-roder", "support", "Christian erscheint als Andenken und modelliert etwas für dich.", ["Skizze", "Low-Poly-Modell", "Kleines Andenken"]),
-  robin: figure("Robin", "project", null, ...statValues(robin), "Robin setzt seine Kampfsporterfahrung ein.", [
+  robin: figure("Robin", robin.group, null, ...statValues(robin), "Robin setzt seine Kampfsporterfahrung ein.", [
     special("Knockout-Konter", 2, { damage: 7, guard: 4 }),
     special("Lindt-Erpressungsnachricht", 3, { damage: 12 }),
     special("Letzter Konter", 4, { damage: 12, guard: 6 }),

@@ -204,11 +204,27 @@ function figurenstimmeDatei(id) {
     }
   ];
 
-  // prototyp/figuren-basiswerte.js
+  // prototyp/figuren-basiswerte.js?v=2
   (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte = Object.freeze({
-    angi: Object.freeze({ hp: 39, attack: 6, guard: 5, fail: 6, parry: 34, miss: 4, critical: 17 }),
-    robin: Object.freeze({ hp: 47, attack: 7, guard: 6, fail: 8, parry: 25, miss: 9, critical: 12 })
+    angi: Object.freeze({ group: "art", hp: 39, attack: 6, guard: 5, fail: 6, parry: 34, miss: 4, critical: 17 }),
+    robin: Object.freeze({ group: "project", hp: 47, attack: 7, guard: 6, fail: 8, parry: 25, miss: 9, critical: 12 })
   });
+
+  // prototyp/figurengruppen.js?v=2
+  globalThis.wichtelFigurengruppen = /* @__PURE__ */ (() => {
+    const groups = {
+      it: { name: "IT & Hardware", code: "IT&HW" },
+      project: { name: "Projektleitung & Orga", code: "PL&O" },
+      art: { name: "Artists", code: "ART" }
+    };
+    function groupEffects3(group, opponent) {
+      if (group === "project" && opponent === "it") return { miss: [8, "Gruppenvorteil " + groups.it.code] };
+      if (group === "art" && opponent === "it") return { critical: [8, "Gruppenvorteil " + groups.art.code] };
+      if (group === "project" && opponent === "art") return { guard: [2, "Gruppenvorteil " + groups.project.code] };
+      return {};
+    }
+    return { groups, groupEffects: groupEffects3 };
+  })();
 
   // prototyp/startkarten.js?v=1
   (typeof globalThis === "object" ? globalThis : self).wichtelStartkarten = Object.freeze({
@@ -251,6 +267,7 @@ function figurenstimmeDatei(id) {
   // prototyp/spielwerte.mjs?v=13
   var { angi, robin } = (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte;
   var START_CARDS = (typeof globalThis === "object" ? globalThis : self).wichtelStartkarten;
+  var { groups: GROUPS, groupEffects } = globalThis.wichtelFigurengruppen;
   var STAT_BADGES = {
     hp: { label: "LP", color: "#b1d992" },
     attack: { label: "Angriff", color: "#efa397" },
@@ -390,7 +407,7 @@ function figurenstimmeDatei(id) {
       special("Powernap", 3, { heal: 9, guard: 7 }),
       special("Abheben", 4, { damage: 14, miss: 25 })
     ]),
-    angi: figure("Angi", "art", "angela-schiemann", ...statValues(angi), "Angi bringt ihre Gaming-Reflexe mit ins B\xFCro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
+    angi: figure("Angi", angi.group, "angela-schiemann", ...statValues(angi), "Angi bringt ihre Gaming-Reflexe mit ins B\xFCro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
       special("Blitzreaktion", 2, { damage: 7, guard: 6 }),
       special("Tastatur-Kombo", 3, { damage: 12, critical: 20 }),
       special("Perfektes Timing", 4, { damage: 11, miss: 50 })
@@ -430,7 +447,7 @@ function figurenstimmeDatei(id) {
     michaelM: placeholder("Michael Mack", "project", "michael-mack", "support", "Eine kurze Freigabe kann bei Michael viel in Bewegung setzen. Im Kampf ist er mit solider Abwehr und Heilung auf l\xE4ngere Begegnungen eingestellt. Projekt freigegeben verbindet einen Angriff mit Heilung, wenn die bisherigen Runden schon Kraft gekostet haben.", ["Kurze Freigabe", "Neue Priorit\xE4t", "Projekt freigegeben"]),
     elke: placeholder("Elke", "project", null, "guard", "Elke schafft auch dann Ordnung, wenn gerade viel los ist. Im Spiel h\xE4lt sie einiges aus und kann sich auf ihre Abwehr verlassen. Freie Bahn gibt ihr ein Zeitfenster, in dem sie angreifen und den Gegenschlag abfedern kann.", ["Platz da", "Freie Bahn", "Alles sauber"], false),
     christian: placeholder("Christian", "art", "christian-roder", "support", "Christian erscheint als Andenken und modelliert etwas f\xFCr dich.", ["Skizze", "Low-Poly-Modell", "Kleines Andenken"]),
-    robin: figure("Robin", "project", null, ...statValues(robin), "Robin setzt seine Kampfsporterfahrung ein.", [
+    robin: figure("Robin", robin.group, null, ...statValues(robin), "Robin setzt seine Kampfsporterfahrung ein.", [
       special("Knockout-Konter", 2, { damage: 7, guard: 4 }),
       special("Lindt-Erpressungsnachricht", 3, { damage: 12 }),
       special("Letzter Konter", 4, { damage: 12, guard: 6 })
@@ -619,10 +636,10 @@ function figurenstimmeDatei(id) {
     return { stats, ability };
   }
 
-  // prototyp/spielwerte.mjs?v=15
+  // prototyp/spielwerte.mjs?v=17
   var { angi: angi2, robin: robin2 } = (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte;
   var START_CARDS2 = (typeof globalThis === "object" ? globalThis : self).wichtelStartkarten;
-  var GROUPS = { it: "IT & Hardware", project: "Projektleitung & Orga", art: "Artists" };
+  var { groups: GROUPS2, groupEffects: groupEffects2 } = globalThis.wichtelFigurengruppen;
   var STAT_BADGES2 = {
     hp: { label: "LP", color: "#b1d992" },
     attack: { label: "Angriff", color: "#efa397" },
@@ -670,7 +687,7 @@ function figurenstimmeDatei(id) {
       special2("Powernap", 3, { heal: 9, guard: 7 }),
       special2("Abheben", 4, { damage: 14, miss: 25 })
     ]),
-    angi: figure2("Angi", "art", "angela-schiemann", ...statValues2(angi2), "Angi bringt ihre Gaming-Reflexe mit ins B\xFCro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
+    angi: figure2("Angi", angi2.group, "angela-schiemann", ...statValues2(angi2), "Angi bringt ihre Gaming-Reflexe mit ins B\xFCro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
       special2("Blitzreaktion", 2, { damage: 7, guard: 6 }),
       special2("Tastatur-Kombo", 3, { damage: 12, critical: 20 }),
       special2("Perfektes Timing", 4, { damage: 11, miss: 50 })
@@ -710,7 +727,7 @@ function figurenstimmeDatei(id) {
     michaelM: placeholder2("Michael Mack", "project", "michael-mack", "support", "Eine kurze Freigabe kann bei Michael viel in Bewegung setzen. Im Kampf ist er mit solider Abwehr und Heilung auf l\xE4ngere Begegnungen eingestellt. Projekt freigegeben verbindet einen Angriff mit Heilung, wenn die bisherigen Runden schon Kraft gekostet haben.", ["Kurze Freigabe", "Neue Priorit\xE4t", "Projekt freigegeben"]),
     elke: placeholder2("Elke", "project", null, "guard", "Elke schafft auch dann Ordnung, wenn gerade viel los ist. Im Spiel h\xE4lt sie einiges aus und kann sich auf ihre Abwehr verlassen. Freie Bahn gibt ihr ein Zeitfenster, in dem sie angreifen und den Gegenschlag abfedern kann.", ["Platz da", "Freie Bahn", "Alles sauber"], false),
     christian: placeholder2("Christian", "art", "christian-roder", "support", "Christian erscheint als Andenken und modelliert etwas f\xFCr dich.", ["Skizze", "Low-Poly-Modell", "Kleines Andenken"]),
-    robin: figure2("Robin", "project", null, ...statValues2(robin2), "Robin setzt seine Kampfsporterfahrung ein.", [
+    robin: figure2("Robin", robin2.group, null, ...statValues2(robin2), "Robin setzt seine Kampfsporterfahrung ein.", [
       special2("Knockout-Konter", 2, { damage: 7, guard: 4 }),
       special2("Lindt-Erpressungsnachricht", 3, { damage: 12 }),
       special2("Letzter Konter", 4, { damage: 12, guard: 6 })
@@ -854,7 +871,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=39
+  // prototyp/bueroweg.mjs?v=41
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -905,12 +922,14 @@ function figurenstimmeDatei(id) {
     return Math.max(1, traits.attack + ((_b = modifiers.attack) != null ? _b : 0) + Number(action.boost));
   }
   function chanceSheet(actor, opponent, action, opposingAction, own, other, climate, opening, ownItem, otherItem, items) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
     const figure3 = FIGURES2[actor.id];
     const traits = actor.baseStats ? { ...figure3, ...actor.baseStats } : figure3;
     const opponentTraits = FIGURES2[opponent.id];
     const passive = (_b = (_a = items[actor.gear]) == null ? void 0 : _a.passive) != null ? _b : {};
     const { stats: talents } = talentEffects(actor.id, actor.talents);
+    const group = groupEffects2(traits.group, opponentTraits.group);
+    const groupGuard = items === CARD_ITEMS2 ? group.guard : void 0;
     const passiveFactors = (key) => [[passive[key], "Ausr\xFCstung"]];
     const activeFactors = (effect, item, key, label) => {
       var _a2, _b2;
@@ -926,14 +945,14 @@ function figurenstimmeDatei(id) {
       [opponent.cartons * CARTON_COVER2.missPerCarton, "Kartondeckung"],
       [opening == null ? void 0 : opening.miss, "Auftakt"],
       [climate === "K\xE4lte" ? 6 : 0, "K\xE4lte"],
-      [traits.group === "project" && opponentTraits.group === "it" ? 8 : 0, "IT-Vorteil"]
+      (_d = group.miss) != null ? _d : []
     ];
     const criticalFactors = [
       [traits.critical, "Grundwert"],
       [talents.critical, "Talente"],
       ...passiveFactors("critical"),
-      [(_d = action.special) == null ? void 0 : _d.critical, "Spezialattacke"],
-      [traits.group === "art" && opponentTraits.group === "it" ? 8 : 0, "Artists-Vorteil"]
+      [(_e = action.special) == null ? void 0 : _e.critical, "Spezialattacke"],
+      (_f = group.critical) != null ? _f : []
     ];
     const parryFactors = items === ITEMS2 ? [
       [traits.parry, "Grundwert"],
@@ -946,9 +965,9 @@ function figurenstimmeDatei(id) {
     const parry = limit(total(parryFactors), 0, 100 - fail);
     const miss = limit(total(attackMiss), 0, 95);
     const critical = limit(total(criticalFactors), 0, 100 - miss);
-    const block = Math.max(0, traits.guard + talents.guard + ((_e = passive.block) != null ? _e : 0) + ((_f = own.block) != null ? _f : 0) - Number(climate === "Hitze") + Number(action.type === "guard" && action.boost));
+    const block = Math.max(0, traits.guard + talents.guard + ((_g = passive.block) != null ? _g : 0) + ((_h = own.block) != null ? _h : 0) - Number(climate === "Hitze") + Number(action.type === "guard" && action.boost) + ((_i = groupGuard == null ? void 0 : groupGuard[0]) != null ? _i : 0));
     const attackModifiers = {
-      attack: talents.attack + ((_g = own.attack) != null ? _g : 0) + ((_h = passive.attack) != null ? _h : 0) - ((_i = actor.attackPenalty) != null ? _i : 0)
+      attack: talents.attack + ((_j = own.attack) != null ? _j : 0) + ((_k = passive.attack) != null ? _k : 0) - ((_l = actor.attackPenalty) != null ? _l : 0)
     };
     const damage = actionPower(action, traits, attackModifiers);
     const cartonProtection = actor.cartons === CARTON_COVER2.max ? CARTON_COVER2.fullProtection : 0;
@@ -967,8 +986,8 @@ function figurenstimmeDatei(id) {
         miss: attackMiss.filter(([value]) => value),
         critical: criticalFactors.filter(([value]) => value),
         parry: parryFactors.filter(([value]) => value),
-        attack: [[traits.attack, "Grundwert"], [talents.attack, "Talente"], ...passiveFactors("attack"), ...activeFactors(own, ownItem, "attack", "Aktiver Effekt"), [-((_j = actor.attackPenalty) != null ? _j : 0), "Angriffsmalus"], [Number(action.boost), "Fokus"]].filter(([value]) => value),
-        block: [[traits.guard, "Grundwert"], [talents.guard, "Talente"], ...passiveFactors("block"), ...activeFactors(own, ownItem, "block", "Aktiver Effekt"), [climate === "Hitze" ? -1 : 0, "Hitze"], [Number(action.type === "guard" && action.boost), "Fokus"]].filter(([value]) => value)
+        attack: [[traits.attack, "Grundwert"], [talents.attack, "Talente"], ...passiveFactors("attack"), ...activeFactors(own, ownItem, "attack", "Aktiver Effekt"), [-((_m = actor.attackPenalty) != null ? _m : 0), "Angriffsmalus"], [Number(action.boost), "Fokus"]].filter(([value]) => value),
+        block: [[traits.guard, "Grundwert"], [talents.guard, "Talente"], ...passiveFactors("block"), ...activeFactors(own, ownItem, "block", "Aktiver Effekt"), [climate === "Hitze" ? -1 : 0, "Hitze"], [Number(action.type === "guard" && action.boost), "Fokus"], groupGuard != null ? groupGuard : []].filter(([value]) => value)
       }
     };
   }
@@ -1839,7 +1858,6 @@ function figurenstimmeDatei(id) {
     K\u00FCche: "kueche"
   };
   var labels = { attack: "Angriff", guard: "Abwehr", special: "Spezialattacke" };
-  var groupCodes = { it: "IT", project: "PL", art: "ART" };
   var directoryNotes = {
     dennisG: "Dennis pr\xFCft neue St\xE4nde am Testlaptop. Wenn sich ein Fehler dort wiederholen l\xE4sst, wei\xDF das Team, wo es mit der Suche anfangen kann.",
     michaelM: "Michael gibt Projekten die n\xF6tige Freigabe und entscheidet, was Vorrang hat, wenn mehrere Dinge gleichzeitig fertig werden m\xFCssen.",
@@ -2690,11 +2708,11 @@ function figurenstimmeDatei(id) {
   }
   function showGroup(card, label, figure3) {
     card.dataset.group = figure3.group;
-    const groupName = GROUPS[figure3.group];
+    const { name: groupName, code } = GROUPS2[figure3.group];
     label.title = groupName;
     label.textContent = "";
     el(label, "span", groupName, "office-group-name");
-    el(label, "span", groupCodes[figure3.group], "office-group-code").setAttribute("aria-hidden", "true");
+    el(label, "span", code, "office-group-code").setAttribute("aria-hidden", "true");
   }
   function outcome(strike2) {
     if (strike2.attackRoll === null && !strike2.damage && !strike2.recoil && !strike2.miss && !strike2.critical) return "";
@@ -2895,6 +2913,7 @@ function figurenstimmeDatei(id) {
         enableAudio,
         typingAudio: () => sound.checked ? audio : void 0,
         random: randomSource((step.seed ^ Math.imul(step.position, 2654435769)) >>> 0),
+        tacticsRandom: randomSource((step.seed ^ Math.imul(step.position, 668265261)) >>> 0),
         visitorRandom: randomSource((step.seed ^ Math.imul(step.position, 2246822507)) >>> 0),
         cartonRandom: step.position <= 3 ? randomSource((step.seed ^ Math.imul(step.position, 3266489909)) >>> 0) : null,
         prepare: (command) => officeCardPreview(screen.value, command),
@@ -2908,7 +2927,7 @@ function figurenstimmeDatei(id) {
         }
       });
     }, { once: true });
-    frame.src = "./kartenkampf.html?bueroweg=47";
+    frame.src = "./kartenkampf.html?bueroweg=51";
     const viewport = window.visualViewport;
     const fitFrame = () => {
       const height = (viewport == null ? void 0 : viewport.scale) === 1 ? viewport.height : window.innerHeight;

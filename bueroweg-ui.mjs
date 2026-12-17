@@ -1,9 +1,9 @@
-import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=39";
+import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=41";
 import { button, el } from "./bueroweg-dom.mjs";
 import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=9";
 import { statChange, statTag } from "./bueroweg-stat-tags.mjs?v=2";
 import { officeRoomName, randomSource } from "./kampf.mjs";
-import { BOSSES, FIGURES, GROUPS, START_CARDS, STAT_BADGES } from "./spielwerte.mjs?v=15";
+import { BOSSES, FIGURES, GROUPS, START_CARDS, STAT_BADGES } from "./spielwerte.mjs?v=17";
 
 const panel = document.querySelector("#game");
 const seedInput = document.querySelector("#seed");
@@ -15,7 +15,6 @@ const paths = {
   Hardware: "hardware", Küche: "kueche",
 };
 const labels = { attack: "Angriff", guard: "Abwehr", special: "Spezialattacke" };
-const groupCodes = { it: "IT", project: "PL", art: "ART" };
 const directoryNotes = {
   dennisG: "Dennis prüft neue Stände am Testlaptop. Wenn sich ein Fehler dort wiederholen lässt, weiß das Team, wo es mit der Suche anfangen kann.",
   michaelM: "Michael gibt Projekten die nötige Freigabe und entscheidet, was Vorrang hat, wenn mehrere Dinge gleichzeitig fertig werden müssen.",
@@ -875,11 +874,11 @@ function arena(parent, step, room) {
 
 function showGroup(card, label, figure) {
   card.dataset.group = figure.group;
-  const groupName = GROUPS[figure.group];
+  const { name: groupName, code } = GROUPS[figure.group];
   label.title = groupName;
   label.textContent = "";
   el(label, "span", groupName, "office-group-name");
-  el(label, "span", groupCodes[figure.group], "office-group-code").setAttribute("aria-hidden", "true");
+  el(label, "span", code, "office-group-code").setAttribute("aria-hidden", "true");
 }
 
 function outcome(strike) {
@@ -1073,6 +1072,7 @@ function cardRoundScreen(step) {
       enableAudio,
       typingAudio: () => sound.checked ? audio : undefined,
       random: randomSource((step.seed ^ Math.imul(step.position, 0x9e3779b9)) >>> 0),
+      tacticsRandom: randomSource((step.seed ^ Math.imul(step.position, 0x27d4eb2d)) >>> 0),
       visitorRandom: randomSource((step.seed ^ Math.imul(step.position, 0x85ebca6b)) >>> 0),
       cartonRandom: step.position <= 3 ? randomSource((step.seed ^ Math.imul(step.position, 0xc2b2ae35)) >>> 0) : null,
       prepare: command => officeCardPreview(screen.value, command),
@@ -1085,7 +1085,7 @@ function cardRoundScreen(step) {
       },
     });
   }, { once: true });
-  frame.src = "./kartenkampf.html?bueroweg=47";
+  frame.src = "./kartenkampf.html?bueroweg=51";
   const viewport = window.visualViewport;
   const fitFrame = () => {
     const height = viewport?.scale === 1 ? viewport.height : window.innerHeight;

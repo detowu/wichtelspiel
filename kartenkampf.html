@@ -103,10 +103,19 @@
     display: grid; justify-items: center; align-content: end; text-align: center; gap: 2px;
     min-width: 44px; padding: 0 4px; background: none; border: 0; border-radius: 4px;
   }
-  .fighter-position strong {
-    padding: 1px 5px; border-radius: 4px; background: #101f1a;
+  .fighter-identity {
+    display: grid; justify-items: center; gap: 2px;
+    padding: 1px 4px; border-radius: 4px; background: #101f1a;
     font-size: .73rem; line-height: 1.15;
   }
+  .fighter-identity strong { overflow-wrap: anywhere; }
+  .fighter-group {
+    padding: 1px 3px; border-radius: 3px; color: #17241d;
+    font-size: .64rem; font-weight: 800;
+  }
+  .fighter-group[data-group="it"] { background: #85daff; }
+  .fighter-group[data-group="project"] { background: #ffd18a; }
+  .fighter-group[data-group="art"] { background: #e4baff; }
   .combat-cartons {
     position: absolute; z-index: 1; bottom: 1px; pointer-events: none;
     display: grid; grid-template-columns: repeat(2, clamp(12px, 5cqw, 24px));
@@ -122,7 +131,7 @@
   #robin-cartons i:first-child { grid-column: 2; }
   .combat-cartons i:nth-child(3) { grid-row: 1; grid-column: 1; translate: 50%; }
   .fighter-sprite {
-    --sprite-height: calc(100cqh - 18px);
+    --sprite-height: max(0px, 100cqh - 32px);
     --head-size: min(calc(var(--sprite-height) * .54), 23cqw, 108px);
     --body-size: min(calc(var(--sprite-height) * .42), 18cqw, 84px);
     --facing: 1;
@@ -600,7 +609,7 @@
       <div class="combat-scene">
         <div class="combat-stage">
           <button type="button" class="fighter-position" id="player-figure-stats" aria-haspopup="dialog" aria-controls="combat-stats">
-            <strong id="player-name"></strong>
+            <span class="fighter-identity"><strong id="player-name"></strong><span class="fighter-group" id="player-group"></span></span>
             <span class="fighter-sprite" id="player-fighter" aria-hidden="true">
               <img class="fighter-head" src="./grafik/angela-schiemann-kopf.png" alt="">
               <span class="stick-body">
@@ -611,7 +620,7 @@
             </span>
           </button>
           <button type="button" class="fighter-position" id="enemy-figure-stats" aria-haspopup="dialog" aria-controls="combat-stats">
-            <strong id="enemy-name"></strong>
+            <span class="fighter-identity"><strong id="enemy-name"></strong><span class="fighter-group" id="enemy-group"></span></span>
             <span class="fighter-sprite fighter-robin" id="enemy-fighter" aria-hidden="true">
               <span class="fighter-head portrait-placeholder"></span>
               <span class="stick-body">
@@ -690,6 +699,7 @@
     <button type="button" id="combat-stats-close" autofocus>Schließen</button>
   </header>
   <div class="combat-stats-body">
+    <p id="combat-stats-group"></p>
     <p>Kampfwerte vor Karten und Trickkarten. Chancen ohne kartenspezifische Boni oder Mali.</p>
     <table>
       <thead><tr><th scope="col">Wert</th><th scope="col">Basis</th><th scope="col">Aktuell</th></tr></thead>
@@ -697,8 +707,10 @@
     </table>
   </div>
 </dialog>
-<script src="figuren-basiswerte.js"></script>
+<script src="figuren-basiswerte.js?v=2"></script>
+<script src="figurengruppen.js?v=2"></script>
 <script src="startkarten.js?v=1"></script>
-<script src="kartenkampf.js?v=46"></script>
+<script src="kartenkampf-ki.js?v=1"></script>
+<script src="kartenkampf.js?v=50"></script>
 </body>
 </html>
