@@ -1,6 +1,8 @@
 import "./figuren-basiswerte.js";
+import "./startkarten.js?v=1";
 
 const { angi, robin } = (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte;
+export const START_CARDS = (typeof globalThis === "object" ? globalThis : self).wichtelStartkarten;
 
 export const GROUPS = { it: "IT & Hardware", project: "Projektleitung & Orga", art: "Artists" };
 export const STAT_BADGES = {
@@ -207,13 +209,13 @@ export const FIGURES = {
 export const PLAYABLE = Object.keys(FIGURES).filter(id =>
   !["elke", "dennisG", "michaelM", "christian", "robin", "micha", "hardwareFaul", "finale"].includes(id));
 
-export const CARTON_COVER = { max: 3, missPerCarton: 5, fullProtection: 3, winAward: 3 };
+export const CARTON_COVER = { max: 3, missPerCarton: 5, fullProtection: 3 };
 
 export const ITEMS = {
   karton: {
     name: "Karton",
     description: `+1 Karton für diesen Kampf, maximal ${CARTON_COVER.max}. Pro Karton verliert dein Gegner ${CARTON_COVER.missPerCarton} Prozentpunkte Trefferchance. Die fertige Pyramide gibt dir bei jeder Aktion ${CARTON_COVER.fullProtection} Schutz nach dem Volltrefferbonus.`,
-    startDescription: `Du meldest den Karton als flexible Raumaufteilung. Jeder Karton senkt die Trefferchance deines Gegners bis zum Kampfende um ${CARTON_COVER.missPerCarton} %-Pkt. Du kannst maximal ${CARTON_COVER.max} Kartons stapeln. Die fertige Pyramide fängt bei jeder deiner Aktionen ${CARTON_COVER.fullProtection} Schaden ab, auch nach einem Volltreffer. Gewinnst du dahinter, gibt es ${(CARTON_COVER.winAward / 10).toLocaleString("de-DE")} Überstunden extra.`,
+    startDescription: `Du meldest den Karton als flexible Raumaufteilung. Jeder Karton senkt die Trefferchance deines Gegners bis zum Kampfende um ${CARTON_COVER.missPerCarton} %-Pkt. Du kannst maximal ${CARTON_COVER.max} Kartons stapeln. Die fertige Pyramide fängt bei jeder deiner Aktionen ${CARTON_COVER.fullProtection} Schaden ab, auch nach einem Volltreffer.`,
     effect: { carton: 1 },
   },
   energy: { name: "Energydose", description: "+2 Fokus. In der nächsten Runde −10 Prozentpunkte Parade.", effect: { focus: 2, later: { parry: -10 } },

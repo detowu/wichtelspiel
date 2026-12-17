@@ -1,6 +1,6 @@
 import { officeRoute, randomSource } from "./kampf.mjs";
-import { talentEffects, updateTalents } from "./spielertalente.mjs";
-import { BOSSES, CARD_ITEMS, CARTON_COVER, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_ITEMS } from "./spielwerte.mjs?v=13";
+import { startingTalentBranch, talentEffects, updateTalents } from "./spielertalente.mjs?v=1";
+import { BOSSES, CARD_ITEMS, CARTON_COVER, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_CARDS, START_ITEMS } from "./spielwerte.mjs?v=15";
 
 export const MAX_FOCUS = 5;
 export const INVENTORY_SIZE = 4;
@@ -14,6 +14,15 @@ const ROOMS = {
   hardware: ["Raum 1", "Raum 2", "Raum 3", "Raum 6", "Lager und Versand", "Hardware", "Raum 4"],
 };
 const BRANCH_NAMES = { it: "IT", hardware: "Lager" };
+const CARD_ENCOUNTER_BALANCE = [
+  { scale: 0.55, miss: 10, critical: -7 },
+  { scale: 0.65, miss: 7, critical: -5 },
+  { scale: 0.78, miss: 4, critical: -3 },
+  { scale: 1, miss: 0, critical: 0 },
+  { scale: 0.9, miss: 2, critical: -2 },
+  { scale: 1.05, miss: -1, critical: 2 },
+  { scale: 1.15, miss: -3, critical: 5 },
+];
 const CLIMATE = {
   Sommer: { "Raum 1": "Hitze", "Raum 2": "Hitze", "Raum 7": "Hitze" },
   Winter: { "Raum 2": "Kälte", "Raum 3": "Kälte", "Raum 4": "Kälte", "Lager und Versand": "Kälte" },
@@ -46,7 +55,8 @@ function actionPower(action, traits, modifiers) {
 }
 
 function chanceSheet(actor, opponent, action, opposingAction, own, other, climate, opening, ownItem, otherItem, items) {
-  const traits = FIGURES[actor.id];
+  const figure = FIGURES[actor.id];
+  const traits = actor.baseStats ? { ...figure, ...actor.baseStats } : figure;
   const opponentTraits = FIGURES[opponent.id];
   const passive = items[actor.gear]?.passive ?? {};
   const { stats: talents } = talentEffects(actor.id, actor.talents);
@@ -207,11 +217,11 @@ function strike(attacker, defender, attack, defend, odds, defense, effects, rand
   const parried = guarded && !miss && defenseRoll < defense.fail + defense.parry;
   const protection = defense.cartonProtection + (guarded ? defense.block : 0) + (parried ? 2 : 0)
     + (defend.special?.guard ?? 0) + (effects.guard ?? 0);
-  const rawDamage = critical ? criticalDamage(odds.damage) : odds.damage;
-  const damage = odds.damage && !miss ? Math.max(0, rawDamage - protection) : 0;
+  const attackValue = miss ? 0 : critical ? criticalDamage(odds.damage) : odds.damage;
+  const damage = attackValue ? Math.max(0, attackValue - protection) : 0;
   const focus = effects.noGuardFocus ? 0 : parried ? 3 : guarded ? 1 : 0;
   return { attacker: attacker.id, defender: defender.id, attackRoll, defenseRoll, miss, critical, guarded, parried,
-    damage, focus, recoil: attackRoll !== null && !miss ? attack.special?.recoil ?? 0 : 0 };
+    damage, attackValue, protection, focus, recoil: attackRoll !== null && !miss ? attack.special?.recoil ?? 0 : 0 };
 }
 
 function activatePending(actor, round, notes) {
@@ -254,11 +264,24 @@ function randomCombatEvent(player, enemy, random, useCards) {
 function* fight(state, encounter, context, random, useCards) {
   const { stage, id, room, climate } = encounter;
   const boss = BOSSES[id];
-  const enemyHP = useCards ? FIGURES[id].hp : boss ? (id === "finale" ? 32 : 21 + stage) : 13 + stage * 2;
+  const figure = FIGURES[id];
+  const balance = useCards ? CARD_ENCOUNTER_BALANCE[stage] : undefined;
+  const enemyHP = balance ? Math.round(figure.hp * balance.scale) : boss ? (id === "finale" ? 32 : 21 + stage) : 13 + stage * 2;
   const enemy = { id, hp: enemyHP, maxHP: enemyHP, gear: boss?.equipment,
-    inventory: [], pending: [], special: 0, attackPenalty: 1 };
-  if (!useCards) enemy.focus = boss ? MAX_FOCUS : 0;
+    inventory: [], pending: [], special: 0 };
+  if (balance) {
+    enemy.baseStats = {
+      attack: Math.round(figure.attack * balance.scale),
+      guard: Math.round(figure.guard * balance.scale),
+      miss: Math.max(0, figure.miss + balance.miss),
+      critical: Math.max(0, figure.critical + balance.critical),
+    };
+  } else {
+    enemy.attackPenalty = 1;
+    enemy.focus = boss ? MAX_FOCUS : 0;
+  }
   const player = state;
+  if (useCards) player.keksdoseUsed = false;
   const startCartons = () => pick([0, 0, 1, 1, 2], random);
   for (const actor of [player, enemy]) {
     Object.assign(actor, { cartons: startCartons(), gearUsed: false, next: {}, active: {}, pending: [] });
@@ -272,7 +295,10 @@ function* fight(state, encounter, context, random, useCards) {
   const targetRounds = boss ? 6 : 4;
   const eventRound = random() < 0.38 ? pick([2, 3, 4], random) : 0;
   const rounds = [];
+  const startingHP = player.hp;
   let damageTaken = 0;
+  let bestAttack = 0;
+  let bestDefense = 0;
   const MAX_ROUNDS = 40;
   for (let round = 1; round <= MAX_ROUNDS && player.hp && enemy.hp; round++) {
     const notes = [];
@@ -320,9 +346,34 @@ function* fight(state, encounter, context, random, useCards) {
     } else if (!useCards) {
       received = strike(enemy, player, enemyAction, action, incoming, outgoing, own, random);
     }
+    if (useCards) {
+      const { attack, defense } = command.cards ?? {};
+      if (command.phase === "attack" && Number.isFinite(attack)) bestAttack = Math.max(bestAttack, attack);
+      if (command.phase === "defense" && Number.isFinite(defense)) {
+        bestDefense = Math.max(bestDefense, defense);
+      }
+    } else {
+      bestAttack = Math.max(bestAttack, dealt.attackValue);
+      bestDefense = Math.max(bestDefense, received.protection ?? 0);
+    }
     damageTaken += received.damage + dealt.recoil;
     player.hp = Math.max(0, player.hp - received.damage - dealt.recoil);
     enemy.hp = Math.max(0, enemy.hp - dealt.damage - received.recoil);
+    const shieldHealing = command.cards?.shieldHealing;
+    if (useCards && command.phase === "defense" && command.cards.attack > 0 && received.damage === 0 &&
+        player.hp > 0 && player.hp < player.maxHP && [1, 2].includes(shieldHealing)) {
+      const before = player.hp;
+      applyHeal(player, shieldHealing);
+      notes.push("Schildreserve · +" + (player.hp - before) + " LP.");
+    }
+    const cookieHealing = command.cards?.healing;
+    if (useCards && !player.keksdoseUsed && player.hp > 0 && player.hp < player.maxHP &&
+        Number.isInteger(cookieHealing) && cookieHealing > 0 && cookieHealing <= 4) {
+      const before = player.hp;
+      applyHeal(player, cookieHealing);
+      player.keksdoseUsed = true;
+      notes.push("Keksdose · +" + (player.hp - before) + " LP.");
+    }
     if (!useCards) {
       player.focus = Math.min(MAX_FOCUS, player.focus + received.focus);
       enemy.focus = Math.min(MAX_FOCUS, enemy.focus + dealt.focus);
@@ -331,26 +382,46 @@ function* fight(state, encounter, context, random, useCards) {
       item: selection?.id, enemyItem: intent.item?.id, notes, outgoing, incoming, dealt, received, boost: action.boost,
       playerHP: player.hp, enemyHP: enemy.hp, ...(useCards ? {} : { focus: player.focus }) });
   }
-  return { won: enemy.hp === 0 && player.hp > 0, rounds, damageTaken, targetRounds,
+  return { won: enemy.hp === 0 && player.hp > 0, rounds, damageTaken, netDamage: Math.max(0, startingHP - player.hp),
+    targetRounds, bestAttack, bestDefense,
     cartons: player.cartons, timedOut: player.hp > 0 && enemy.hp > 0, ...encounter };
 }
 
+function overtimeAwards(result, useCards) {
+  const rounds = result.rounds.length;
+  const turns = useCards ? Math.ceil(rounds / 2) : rounds;
+  const quickFight = useCards ? result.targetRounds / 2 : result.targetRounds;
+  const unit = useCards ? (turns === 1 ? "Zyklus" : "Zyklen") : (turns === 1 ? "Runde" : "Runden");
+  const duration = `${turns} ${unit}`;
+  const attackGoal = useCards ? 16 : 8;
+  const defenseGoal = useCards ? 12 : 5;
+  const longFight = quickFight * 2 + (useCards ? 1 : 2);
+  const boss = Boolean(BOSSES[result.id]);
+  return [
+    { name: "Sieg", detail: result.won ? "Kampf gewonnen" : "Kampf verloren", value: 10 },
+    { name: "Bossbonus", detail: boss ? "Bosskampf" : "Reguläre Begegnung", value: boss ? 5 : 0 },
+    { name: "Starker Angriff", detail: `${result.bestAttack} Angriff · Ziel ${attackGoal}`, value: result.bestAttack >= attackGoal ? 3 : 0 },
+    { name: "Starke Abwehr", detail: `${result.bestDefense} Abwehr · Ziel ${defenseGoal}`, value: result.bestDefense >= defenseGoal ? 3 : 0 },
+    { name: "Schneller Sieg", detail: `${duration} · höchstens ${quickFight}`, value: turns <= quickFight ? 5 : 0 },
+    { name: "Sieg ohne Schaden", detail: `${result.netDamage} LP Verlust nach Heilung`, value: result.netDamage === 0 ? 5 : 0 },
+    { name: "Langer Kampf", detail: `${duration} · mindestens ${longFight}`, value: turns >= longFight ? 2 : 0 },
+  ].map(award => result.won ? award : { ...award, value: 0 });
+}
+
 function shopOffers(state, stage, random, useCards) {
+  if (useCards) {
+    return [
+      { station: "Regeneration", name: "Wasserpause", heal: 5, price: 6 },
+      { station: "Regeneration", name: "Kekspause", heal: 10, price: 10 },
+      { station: "Regeneration", name: "Linzer Torte", heal: 16, price: 15 },
+    ];
+  }
   if (stage < 3) {
     return [
       { station: "Trudie", item: "kekse", price: 8 },
       { station: "Trudie", item: pick(["linzer", "snack"], random), price: 12 },
       { station: "Getränkeschrank", item: "wasser", price: 6 },
       { station: "Getränkeschrank", item: "energy", price: 10 },
-    ];
-  }
-  if (useCards) {
-    const coffee = FIGURES[state.id].coffee;
-    const miss = coffee ? -6 : -4;
-    return [
-      { station: "Kaffeemaschine", name: coffee ? "Kaffee" : "Tee",
-        description: `${miss} Prozentpunkte MISS beim Auftakt`, opening: { miss }, price: coffee ? 10 : 9 },
-      { station: "Kaffeemaschine", name: "Wasser", description: "+5 LP sofort", heal: 5, price: 7 },
     ];
   }
   return [
@@ -409,15 +480,21 @@ export function* playOffice(seed, { recovery = 8, combat = "classic" } = {}) {
   const season = pick(["Sommer", "Winter"], random);
   const branch = pick(["it", "hardware"], random);
   const context = { seed, season };
-  const choice = (yield { type: "setup", figures: PLAYABLE, items: START_ITEMS, combat, ...context, time: clock(0) }) ?? {};
-  const id = PLAYABLE.includes(choice.character) ? choice.character : PLAYABLE[0];
-  const item = START_ITEMS.includes(choice.item) || choice.item === "energy" ? choice.item : START_ITEMS[0];
-  const special = [0, 1, 2].includes(choice.special) ? choice.special : 0;
   const useCards = combat === "cards";
+  const items = useCards ? Object.keys(START_CARDS) : START_ITEMS;
+  const choice = (yield { type: "setup", figures: PLAYABLE, items, combat, ...context, time: clock(0) }) ?? {};
+  const id = PLAYABLE.includes(choice.character) ? choice.character : PLAYABLE[0];
+  const selectsStartCard = useCards && items.includes(choice.item);
+  const legacyItem = START_ITEMS.includes(choice.item) || choice.item === "energy" ? choice.item : undefined;
+  const item = useCards ? (selectsStartCard ? undefined : legacyItem) : (legacyItem ?? START_ITEMS[0]);
+  const special = [0, 1, 2].includes(choice.special) ? choice.special : 0;
   const state = { id, hp: FIGURES[id].hp, maxHP: FIGURES[id].hp,
-    hours: 0, inventory: [], gear: item, gearIsSubscription: !ITEMS[item].kind, opening: {} };
+    hours: 0, inventory: [], gear: item, gearIsSubscription: !!item && !ITEMS[item].kind, opening: {} };
   if (!useCards) Object.assign(state, { focus: 0, special, openingFocus: 0 });
-  if (useCards) state.talents = { points: 0, levels: {}, equipped: null };
+  if (useCards) Object.assign(state, {
+    startCard: selectsStartCard ? choice.item : "karton",
+    talents: { points: 1, levels: { [startingTalentBranch(id, choice.talentBranch)]: 1 }, equipped: null },
+  });
   const route = officeRoute(seed, id, branch);
   const encounters = route.map((opponent, stage) =>
     ({ id: opponent, stage, room: ROOMS[branch][stage], climate: CLIMATE[season][ROOMS[branch][stage]] ?? "Angenehm" }));
@@ -426,22 +503,11 @@ export function* playOffice(seed, { recovery = 8, combat = "classic" } = {}) {
   for (const encounter of encounters) {
     const { stage, id: opponent } = encounter;
     const result = yield* fight(state, encounter, context, random, useCards);
-    const total = result.rounds.length;
-    const noDamage = result.damageTaken === 0;
-    const fast = total <= result.targetRounds;
-    const awards = [];
-    if (result.won) {
-      if (state.talents) state.talents.points++;
-      awards.push({ name: "Sieg", value: 10 });
-      if (noDamage || fast) {
-        const reasons = [noDamage && "Ohne Schaden", fast && `Innerhalb von ${result.targetRounds} Runden`];
-        awards.push({ name: reasons.filter(Boolean).join(" und "), value: 5 });
-      }
-      if (result.cartons === CARTON_COVER.max) awards.push({ name: "Kartonpyramide fertiggestellt", value: CARTON_COVER.winAward });
-    }
+    const awards = overtimeAwards(result, useCards);
+    if (result.won && state.talents) state.talents.points++;
     const previousHours = state.hours;
     state.hours += awards.reduce((total, award) => total + award.value, 0);
-    const loot = result.won ? lootFor(opponent, random) : [];
+    const loot = result.won && !useCards ? lootFor(opponent, random) : [];
     const finished = stage === encounters.length - 1;
     const reward = (yield { type: "result", ...context, result, awards, loot, previousHours, finished,
       player: copyState(state), time: clock(stage + Number(result.won)) }) ?? {};
@@ -466,7 +532,8 @@ export function* playOffice(seed, { recovery = 8, combat = "classic" } = {}) {
     const purchase = (yield { type: "pause", next, event, offers, player: copyState(state), ...context, time: clock(stage + 1) }) ?? {};
     if (event && purchase.acceptEvent) applyOffer(state, event);
     const offer = offers[purchase.offer];
-    if (offer && state.hours >= offer.price && (!offer.item || take(state, offer.item, purchase.replace))) {
+    if (offer && state.hours >= offer.price && (!useCards || state.hp < state.maxHP) &&
+        (!offer.item || take(state, offer.item, purchase.replace))) {
       state.hours -= offer.price;
       applyOffer(state, offer);
       result.purchase = offer.item ?? offer.name;

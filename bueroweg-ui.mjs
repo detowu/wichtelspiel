@@ -1,9 +1,9 @@
-import { INVENTORY_SIZE, officeCardPreview, playOffice } from "./bueroweg.mjs?v=20";
+import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=30";
 import { button, el } from "./bueroweg-dom.mjs";
-import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=7";
+import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=9";
 import { statChange, statTag } from "./bueroweg-stat-tags.mjs?v=2";
 import { randomSource } from "./kampf.mjs";
-import { BOSSES, CARD_ITEMS as ITEMS, CARTON_COVER, FIGURES, GROUPS, STAT_BADGES } from "./spielwerte.mjs?v=13";
+import { BOSSES, FIGURES, GROUPS, START_CARDS, STAT_BADGES } from "./spielwerte.mjs?v=15";
 
 const panel = document.querySelector("#game");
 const seedInput = document.querySelector("#seed");
@@ -262,41 +262,7 @@ function renderEffectSummary(parent, effects, { showChanceModifiers = true } = {
   return groups;
 }
 
-function itemEffectMarkers({ effect = {}, passive = {} }) {
-  const markers = [
-    ...itemModifierMarkers(effect),
-    ...itemModifierMarkers(effect.later ?? {}, "in 1 Rd."),
-    ...itemModifierMarkers(passive),
-  ];
-  if (effect.delayedHeal) {
-    markers.push({ target: "self", stat: "hp", delta: effect.delayedHeal, when: "in 2 Rd." });
-  }
-  if (effect.carton) {
-    markers.push(
-      { target: "opponent", stat: "miss", delta: effect.carton * CARTON_COVER.missPerCarton, unit: " %-Pkt." },
-      { target: "self", condition: `bei ${CARTON_COVER.max} Kartons`, label: "Schutz", delta: CARTON_COVER.fullProtection,
-        hint: "Schutz bei jeder Aktion nach dem Volltrefferbonus" },
-    );
-  }
-  return markers;
-}
 
-function personalItemName({ name, kind, subscriptionName }) {
-  return subscriptionName ?? (kind ? name : `${name}-Abo`);
-}
-
-function itemModifierMarkers({ heal, attack, guard, block, miss, enemyMiss, critical, carton }, when) {
-  return [
-    heal && { stat: "hp", delta: heal },
-    attack && { stat: "attack", delta: attack },
-    guard && { label: "Schutz", delta: guard },
-    block && { stat: "guard", delta: block },
-    miss && { stat: "miss", delta: miss, unit: " %-Pkt." },
-    critical && { stat: "critical", delta: critical, unit: " %-Pkt." },
-    carton && { label: "Karton", delta: carton },
-    enemyMiss && { target: "opponent", stat: "miss", delta: enemyMiss, unit: " %-Pkt." },
-  ].filter(Boolean).map(marker => ({ target: "self", when, ...marker }));
-}
 
 function setup(step) {
   const figures = [...step.figures];
@@ -423,9 +389,10 @@ function setup(step) {
   itemGallery.setAttribute("aria-label", "Persönliche Ausrüstung wählen");
   itemGallery.tabIndex = 0;
   const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
+  let startingBranch;
   const start = button(equipmentFooter, "Durchlauf starten", () => {
     cue();
-    advance({ character: figureAt(0), item });
+    advance({ character: figureAt(0), item, talentBranch: startingBranch });
   }, { primary: true, disabled: true });
   const directoryBack = button(equipment, "↓ Zurück zur persönlichen Ausrüstung", () => snapDeck(2));
   directoryBack.className = "office-deck-back";
@@ -647,7 +614,7 @@ function setup(step) {
     });
     updateRadar(axes);
     skilltree.replaceChildren();
-    showSkilltree(skilltree, character);
+    showSkilltree(skilltree, character, startingBranch, branch => { startingBranch = branch; });
     loadoutContent.scrollTop = 0;
     updateLoadoutSelection();
     fitSelectionContent(profile, profileContent);
@@ -860,7 +827,7 @@ function setup(step) {
     }, { pressed: false });
     const previewSlot = el(card, "span", "", "office-item-preview");
     previewSlot.setAttribute("aria-hidden", "true");
-    el(card, "span", personalItemName(ITEMS[id]));
+    el(card, "span", START_CARDS[id].name);
     return card;
   });
   for (let index = 0; index < 4; index++) {
@@ -872,14 +839,16 @@ function setup(step) {
   itemDetail.setAttribute("aria-live", "polite");
   const itemSummary = el(itemDetail, "div", "", "office-item-summary");
   itemSummary.hidden = true;
-  const description = el(itemDetail, "p", "Wähle deine persönliche Ausrüstung. Aktive Effekte kannst du einmal pro Kampf einsetzen. Passive wirken dauerhaft.", "office-muted");
+  const description = el(itemDetail, "p", "Wähle eine Startkarte. Sie liegt zu Beginn jedes Kampfs neben den sechs Zufallskarten.", "office-muted");
   function showItemDescription(id) {
-    const entry = ITEMS[id];
-    const availability = entry.passive ? "Wirkt in jedem Kampf dauerhaft." : "Einmal pro Kampf verfügbar.";
-    description.textContent = `${entry.startDescription ?? entry.description} ${availability}`;
+    const card = START_CARDS[id];
+    description.textContent = card.description;
     itemSummary.replaceChildren();
-    renderEffectSummary(itemSummary, itemEffectMarkers(entry));
-    itemSummary.hidden = !itemSummary.childElementCount;
+    renderEffectSummary(itemSummary, [
+      { target: "self", stat: "attack", delta: card.attack },
+      { target: "self", stat: "guard", delta: card.defense },
+    ]);
+    itemSummary.hidden = false;
   }
   showDirectory(false);
   showFigure();
@@ -919,32 +888,10 @@ function roundReport(parent, step) {
   }
 }
 
-function offerCard(parent, label, description, activate, disabled) {
-  const card = button(parent, label, activate, { disabled });
-  el(card, "small", description);
-  return card;
-}
-
-function chooseReplacement(parent, items, item, callback) {
-  if (!item || ITEMS[item].kind || items.length < INVENTORY_SIZE) {
-    callback();
-    return;
-  }
-  const dialog = el(parent, "dialog", "", "office-dialog");
-  el(dialog, "h3", "Inventar voll");
-  el(dialog, "p", `Platz schaffen für ${ITEMS[item].name}`);
-  for (const [index, id] of items.entries()) {
-    button(dialog, `${ITEMS[id].name} ersetzen`, () => { dialog.remove(); callback(index); });
-  }
-  button(dialog, "Zurück", () => dialog.close());
-  dialog.addEventListener("close", () => dialog.remove());
-  dialog.showModal();
-}
-
 function resultScreen(step) {
   log.push(step.result);
   logButton.hidden = false;
-  heading(step, step.result.won ? (step.finished ? "Feierabend!" : "Kampf gewonnen") : "Ausgeschieden", step.result.room);
+  heading({ ...step, player: undefined }, step.result.won ? (step.finished ? "Feierabend!" : "Kampf gewonnen") : "Ausgeschieden", step.result.room);
   el(panel, "p", step.result.won ? `${FIGURES[step.result.id].name} ist besiegt${step.finished ? " ? Feierabend!" : "."}` : "Der Kampf ist verloren. Dein Durchlauf endet hier.", "office-event");
   const scene = arena(panel, step, step.result.room);
   const defeated = el(scene, "div", "", "office-defeated");
@@ -955,13 +902,27 @@ function resultScreen(step) {
     dizzy.setAttribute("aria-hidden", "true");
   }
   el(defeated, "strong", opponent.name);
-  const count = el(panel, "div", `${hours(step.previousHours)} Überstunden`, "office-counter");
-  const summary = el(panel, "p", `${step.result.rounds.length} Runden · ${step.result.damageTaken} Schaden erlitten · ${step.player.hp} LP übrig`);
+  const summary = el(panel, "p", `${step.result.damageTaken} LP verloren · ${step.player.hp} LP übrig`);
   if (step.result.timedOut) el(summary, "small", " · Das Kampflimit wurde erreicht.");
-  const reasons = el(panel, "ul", "", "office-awards");
-  const talents = step.result.won && step.player.talents ? el(panel, "section", "", "office-talents") : null;
-  const choices = el(panel, "div", "", "office-choices office-loot");
-  choices.hidden = true;
+  const statement = el(panel, "section", "", "office-statement");
+  el(statement, "h3", "Überstundenabrechnung");
+  const balance = el(statement, "p", `Kontostand vor dem Kampf ${hours(step.previousHours)} Std.`, "office-statement-balance");
+  const reasons = el(statement, "ul", "", "office-awards");
+  reasons.setAttribute("role", "list");
+  const amount = value => `${value > 0 ? "+" : ""}${hours(value)}`;
+  const rows = step.awards.map(award => {
+    const row = el(reasons, "li");
+    const label = el(row, "div");
+    el(label, "strong", award.name);
+    el(label, "small", award.detail);
+    el(row, "span", amount(award.value), "office-award-amount");
+    row.dataset.earned = String(award.value > 0);
+    return row;
+  });
+  const totalRow = el(statement, "div", "", "office-statement-total");
+  el(totalRow, "strong", "Summe für den Kampf");
+  const count = el(totalRow, "strong", `${amount(0)} Std.`);
+  const talents = step.result.won && step.player.talents ? el(panel, "section", "", "office-talents office-skilltree") : null;
   const after = el(panel, "div", "", "office-after");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let revealed = false;
@@ -971,35 +932,25 @@ function resultScreen(step) {
     clearTimers();
     skip?.remove();
     scene.querySelectorAll(".loot-star").forEach(star => star.remove());
-    reasons.textContent = "";
-    for (const award of step.awards) el(reasons, "li", `+${hours(award.value)} · ${award.name}`);
-    count.textContent = `${hours(step.player.hours)} Überstunden`;
-    if (step.awards.length) {
-      el(reasons, "li", `In diesem Kampf verdient · +${hours(step.player.hours - step.previousHours)}`);
-    }
-    choices.hidden = false;
+    rows.forEach(row => row.removeAttribute("data-current"));
+    count.textContent = `${amount(step.player.hours - step.previousHours)} Std.`;
+    balance.textContent = `Neuer Kontostand ${hours(step.player.hours)} Std.`;
     const draft = talents ? talentEditor(talents, step.player.id, step.player.talents) : undefined;
-    for (const id of step.loot) {
-      const item = ITEMS[id];
-      const suffix = item.rare ? " · Selten" : item.kind ? " · Ausrüstung" : "";
-      const currentGear = ITEMS[step.player.gear];
-      const replacement = item.kind && currentGear ? `Ersetzt ${step.player.gearIsSubscription ? personalItemName(currentGear) : currentGear.name}. ` : "";
-      offerCard(choices, item.name + suffix, replacement + item.description, () =>
-        chooseReplacement(panel, step.player.inventory, id, replace => advance({ item: id, replace, talents: draft })));
-    }
     button(after, step.finished || !step.result.won ? "Durchlauf ansehen" : "Weitergehen",
       () => advance({ talents: draft }), { primary: true });
   }
   const skip = step.result.won && !reduced ? button(after, "Animation überspringen", reveal) : undefined;
   if (!skip) { reveal(); return; }
-  let total = step.previousHours;
-  step.awards.forEach((award, index) => later(230 + index * 330, () => {
+  let total = 0;
+  step.awards.forEach((award, index) => later(160 + index * 220, () => {
+    rows[index - 1]?.removeAttribute("data-current");
+    rows[index].setAttribute("data-current", "");
     total += award.value;
-    count.textContent = `${hours(total)} Überstunden`;
-    el(reasons, "li", `+${hours(award.value)} · ${award.name}`);
-    cue();
+    count.textContent = `${amount(total)} Std.`;
+    if (award.value) cue();
   }));
-  later(460 + step.awards.length * 330, () => {
+  later(160 + step.awards.length * 220, () => {
+    rows[rows.length - 1].removeAttribute("data-current");
     for (const side of ["left", "right"]) {
       const flight = el(scene, "div", "", `loot-star loot-star-${side}`);
       el(flight, "span", "✦");
@@ -1025,19 +976,28 @@ function pauseScreen(step) {
     const toggle = button(panel, `${step.event.name} · ${step.event.description}`, () => {
       acceptEvent = !acceptEvent;
       toggle.setAttribute("aria-pressed", acceptEvent);
+      updateRegeneration();
     }, { pressed: false });
   }
-  for (const station of new Set(step.offers.map(offer => offer.station))) {
-    el(panel, "h3", station);
-    const row = el(panel, "div", "", "office-choices");
-    for (const [index, offer] of step.offers.entries()) {
-      if (offer.station !== station) continue;
-      const item = ITEMS[offer.item];
-      offerCard(row, `${item?.name ?? offer.name} · ${hours(offer.price)} Std.`, item?.description ?? offer.description,
-        () => chooseReplacement(panel, step.player.inventory, offer.item, replace => advance({ offer: index, replace, acceptEvent })),
-        step.player.hours < offer.price);
+  el(panel, "h3", "Regeneration");
+  const status = el(panel, "p", "", "office-muted");
+  status.setAttribute("role", "status");
+  const row = el(panel, "div", "", "office-choices");
+  const offers = step.offers.map((offer, index) => {
+    const buy = button(row, `${offer.name} · ${hours(offer.price)} Std.`, () => advance({ offer: index, acceptEvent }));
+    return { offer, buy, effect: el(buy, "small") };
+  });
+  function updateRegeneration() {
+    const { hp, maxHP, hours: budget } = step.player;
+    const healedHP = Math.min(maxHP, hp + (acceptEvent ? step.event.heal ?? 0 : 0));
+    const missing = maxHP - healedHP;
+    status.textContent = `${healedHP} / ${maxHP} LP · ${hours(budget)} Überstunden`;
+    for (const { offer, buy, effect } of offers) {
+      effect.textContent = `+${Math.min(missing, offer.heal)} LP sofort`;
+      buy.disabled = missing === 0 || budget < offer.price;
     }
   }
+  updateRegeneration();
   button(panel, "Weiter ohne Einkauf", () => advance({ acceptEvent }), { primary: true });
 }
 
@@ -1092,9 +1052,9 @@ function cardRoundScreen(step) {
     }
     cards.start({
       round: step,
+      startCard: step.player.startCard,
       room: paths[step.room],
       figures: { player: FIGURES[step.player.id], enemy: FIGURES[step.enemy.id] },
-      itemName: id => ITEMS[id].name,
       random: randomSource((step.seed ^ Math.imul(step.position, 0x9e3779b9)) >>> 0),
       prepare: command => officeCardPreview(screen.value, command),
       complete: command => {
@@ -1106,7 +1066,7 @@ function cardRoundScreen(step) {
       },
     });
   }, { once: true });
-  frame.src = "./kartenkampf.html?bueroweg=festkleben";
+  frame.src = "./kartenkampf.html?bueroweg=22";
   const resize = new ResizeObserver(() => {
     if (!frame.isConnected) return resize.disconnect();
     frame.style.setProperty("--office-card-top", (frame.getBoundingClientRect().top + scrollY) + "px");

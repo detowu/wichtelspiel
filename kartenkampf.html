@@ -11,6 +11,11 @@
   main {
     --card-height: 76px;
     --card-width: calc(var(--card-height) * 5 / 7);
+    --multiplier-face: #e8defc;
+    --multiplier-ink: #3b2666;
+    --multiplier-line: #ad93e7;
+    --enemy-health: #ef9b8c;
+    --carry-marker: #a4e0ce;
     max-width: 470px; min-height: 100dvh; margin: auto;
     padding: 5px 8px max(4px, env(safe-area-inset-bottom));
     display: flex; flex-direction: column; overflow: clip;
@@ -27,19 +32,19 @@
   .side { padding: 4px 5px; background: #20362e; }
   .side-robin {
     position: relative; overflow: clip; padding-block: 7px 0;
-    border-radius: 8px 8px 0 0; background: #312840;
+    border-radius: 8px 8px 0 0; background: #442a27;
   }
   #robin-mps {
-    position: absolute; top: 0; right: 6px; transform: translateY(-75%); z-index: 1;
+    position: absolute; top: 0; right: 6px; transform: translateY(-75%); z-index: 2;
   }
   #robin-mps .mp-card + .mp-card { margin-left: calc(var(--card-width) * -.22); }
-  #robin-mps .robin-mp { transition: transform .16s ease-out; }
-  #robin-mps .robin-mp:hover { z-index: 1; transform: translateY(calc(var(--card-height) * .5)); }
+  #robin-mps .mp-card { pointer-events: none; transition: transform .16s ease-out; }
+  #robin-mps .mp-inspecting { z-index: 1; transform: translateY(calc(var(--card-height) * .5)); }
   [data-targeting] #robin-mps { pointer-events: none; }
   .robin-heading {
     display: flow-root;
     min-height: calc(var(--card-height) * .25);
-    padding-right: calc(var(--card-width) * 1.78 + 11px);
+    padding-right: calc(var(--card-width) * 2.56 + 11px);
     margin-bottom: 5px;
   }
   .side-player { height: var(--locked-player-height, auto); padding-top: 0; border-radius: 0 0 8px 8px; }
@@ -118,6 +123,7 @@
     pointer-events: none;
   }
   .fighter-sprite[data-result]::after { bottom: 1px; }
+  .fighter-sprite[data-result="CRIT"]::after { content: "CRITICAL"; }
   .fighter-sprite[data-result="CRIT"] {
     --recoil: min(7cqw, 26px); --hit-tilt: 25deg; --hit-glow: #ffce68;
   }
@@ -176,24 +182,30 @@
     position: relative; z-index: 1; padding: 1px 5px; border-radius: 3px;
     background: #101f1a; color: #fff5dc; font-size: .73rem; font-weight: 750;
   }
+  #enemy { margin-inline-start: auto; text-align: right; }
   .health-fill { left: 0; background: #7ed39c; }
-  #enemy-vitals .health-fill { background: #ef9b8c; }
+  #enemy-vitals .health-fill { background: var(--enemy-health); }
   .guard-fill { background: #84beff; }
   .damage-preview { background: #fff; }
   .guard-count { color: #b6d9ff; }
   .health-metrics { position: relative; z-index: 1; display: flex; gap: 3px; }
   .health-metrics[hidden] { display: none; }
   .damage-count { color: #ffc9ad; }
+  .shield-heal-preview { color: #b6d9c6; white-space: nowrap; }
+  .shield-heal-preview[data-healing] { background: #193d35; color: #d3ffe4; }
+  #player-vitals .health-track { flex-wrap: wrap; }
+  .shield-heal-next { flex: 0 0 100%; text-align: right; line-height: 1.15; }
+  .shield-heal-next .health-label { color: #d3ffe4; font-size: .64rem; }
   .forecast { font-size: .85rem; }
   .robin-plan { font-size: .75rem; margin: 3px 0 5px; color: #ffe2af; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .slots, .manipulations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .score-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(64px, 18%, 88px); gap: 5px; align-items: center; }
+  .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .score-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(48px, 16%, 76px); gap: 5px; align-items: center; }
   .score {
     display: grid; justify-items: center; gap: 1px; border-left: 1px solid #91aa9670;
     color: #fff0cc; font-variant-numeric: tabular-nums;
   }
-  .score strong { display: flex; align-items: center; gap: 2px; font-size: clamp(1.85rem, 8vw, 2.7rem); line-height: .96; }
+  .score strong { display: flex; align-items: center; gap: 2px; font-size: clamp(1.5rem, 7vw, 2.5rem); line-height: .96; }
   .score-equals { color: #d3ded5; }
   .score small { font-size: .76rem; font-weight: 850; }
   .score[data-stat="attack"] small { color: #ffe0aa; }
@@ -201,7 +213,7 @@
   .mp-row { flex: none; }
   .mp-inspect { min-height: 1.2em; margin-top: 3px; font-size: .69rem; color: #b6d9c6; }
   .manipulations {
-    display: flex; gap: 5px;
+    position: relative; display: flex; gap: 5px;
   }
   .card.mp-card {
     width: var(--card-width); height: var(--card-height); min-height: 0;
@@ -249,7 +261,30 @@
     aspect-ratio: 5 / 7; justify-self: center; overflow: clip;
     padding: 4px; border-radius: 7px; box-shadow: inset 0 0 0 1px #88684d45;
   }
-  .combat-slot { display: grid; position: relative; grid-template-rows: 1fr auto; min-width: 0; gap: 2px; }
+  .combat-slot { display: grid; align-content: start; position: relative; min-width: 0; }
+  #slots .combat-slot {
+    justify-self: center; width: min(100%, calc(var(--card-width) + 2px));
+    border: 1px solid var(--multiplier-line); border-radius: 8px; background: #30254c;
+  }
+  #slots .carried-slot { border-color: var(--carry-marker); }
+  #enemy-slots .carried-slot > .combat-card { border-color: var(--carry-marker); }
+  .carry-mark {
+    position: absolute; z-index: 2; inset-block-start: 3px;
+    inset-inline-end: max(3px, calc((100% - var(--card-width)) / 2 + 3px));
+    width: 14px; height: 15px; border-radius: 4px;
+    background: #193d35; color: var(--carry-marker); pointer-events: none;
+  }
+  .carry-mark::before, .carry-mark::after { content: ""; position: absolute; }
+  .carry-mark::before {
+    inset: 2px 4px auto; height: 7px; border: 1px solid currentColor; border-radius: 4px 4px 1px 1px;
+  }
+  .carry-mark::after {
+    inset: auto 3px 3px; height: 6px; border-radius: 1px; background: currentColor;
+  }
+  .carry-limit {
+    background: #4a2d2c; color: #ffd1c2; text-align: center; border-radius: 3px 3px 6px 6px;
+    font-size: clamp(.48rem, calc(var(--card-height) * .11), .66rem); line-height: 1.15;
+  }
   .attached-mps {
     position: absolute; z-index: 1; inset-inline-end: 0; top: 16%; display: grid; gap: 2px;
     width: min(42px, calc(var(--card-width) * .55)); pointer-events: none;
@@ -260,37 +295,64 @@
     font-size: .54rem; font-weight: 750; line-height: 1.05; text-align: center; overflow-wrap: anywhere;
   }
   .attached-mps .robin-mp { background: #553b78; color: #fff3ff; }
-  .slot-risk { text-align: center; color: #d3ded5; font-size: .64rem; line-height: 1.15; }
+  .slot-risk {
+    color: var(--multiplier-face); text-align: center; white-space: nowrap; font-weight: 750;
+    font-size: clamp(.5rem, calc(var(--card-height) * .12), .65rem); line-height: 1.2;
+  }
   .card-face {
-    position: relative; display: grid; grid-template-rows: 1fr auto 1fr;
-    flex: 1; width: 100%; min-width: 0; align-items: center;
+    position: relative; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    flex: 1; width: 100%; min-width: 0; min-height: 0;
+  }
+  .card-caption {
+    display: flex; flex-direction: column; justify-content: safe center; min-height: 0; overflow: hidden;
   }
   .card-face strong {
     overflow-wrap: anywhere; border-top: 1px solid #79574485;
-    padding-top: 2px; font-size: .71rem;
+    padding-top: 2px; font-size: clamp(.55rem, calc(var(--card-height) * .14), .71rem);
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none;
   }
   .card-icon { margin-right: 3px; font-size: .9em; }
   .card-value { display: flex; align-items: center; justify-content: flex-start; gap: 2px; line-height: 1; text-align: left; }
-  .card-value.active { flex-direction: column; align-items: flex-start; justify-content: center; font-weight: 900; font-size: clamp(1.42rem, calc(var(--card-height) * .32), 2.6rem); }
-  .card-value.inactive { justify-content: flex-end; font-size: clamp(1.08rem, calc(var(--card-height) * .22), 1.7rem); }
+  .card-value.active { flex-direction: column; align-items: flex-start; gap: 1px; font-weight: 900; font-size: clamp(.875rem, calc(var(--card-height) * .29), 2.6rem); }
+  .card-value.inactive { justify-content: flex-end; font-size: clamp(.66rem, calc(var(--card-height) * .21), 1.7rem); }
   .card-value.inactive .card-expression { transform: rotate(180deg); }
-  .card-expression { display: inline-flex; align-items: baseline; gap: 1px; line-height: .9; color: #574e40; }
+  .card-value.inactive:has(.card-risk) {
+    justify-content: space-between;
+    gap: 1px;
+    font-size: clamp(.6rem, calc(var(--card-height) * .15), 1.25rem);
+  }
+  .card-value.inactive .card-risk {
+    flex-direction: column;
+    font-size: clamp(.4rem, calc(var(--card-height) * .09), .55rem);
+  }
+  .card-expression { display: inline-flex; align-items: baseline; gap: 1px; line-height: 1; color: #574e40; white-space: nowrap; }
   .card-expression[data-effect="positive"] { color: #145633; }
   .card-expression[data-effect="negative"] { color: #8f241f; }
+  .card-expression[data-effect="multiplier"] { color: var(--multiplier-ink); }
   .card-operator { font-size: 1.08em; font-weight: 900; }
   .card-number { font-weight: 900; font-variant-numeric: tabular-nums; }
-  .card-risk { font-size: .58rem; line-height: 1.1; font-weight: 650; color: #5c3025; }
-  .combat-card small { margin-top: 2px; border-top: 1px solid #9a6b563d; padding-top: 2px; font-size: .63rem; }
+  .card-risk {
+    display: flex; flex-wrap: wrap; column-gap: 3px;
+    max-width: 100%; overflow-wrap: anywhere;
+    font-size: clamp(.4rem, calc(var(--card-height) * .11), .58rem);
+    line-height: 1.05; font-weight: 650; color: #5c3025;
+  }
+  .card-odds { white-space: nowrap; }
+  .combat-card small {
+    margin-top: 2px; border-top: 1px solid #9a6b563d; padding-top: 2px; font-size: .63rem;
+    overflow: hidden; overflow-wrap: anywhere;
+  }
   .card.empty { background: #293d34; border: 1px dashed #819386; color: inherit; align-items: center; }
   .card.selected { border-color: #9c381e; box-shadow: inset 0 0 0 1px #9c381e; }
   .card.abo { background: #f0c279; }
   .card.enemy { background: #ecd3c6; }
+  .card.multiplier { background: var(--multiplier-face); color: var(--multiplier-ink); }
   .card.target { outline: 2px solid #fff; outline-offset: -3px; }
   .card.robin-target { border-color: #9c381e; }
   .card.board:disabled { opacity: 1; }
   .card.unavailable { filter: grayscale(.66) brightness(.92); }
   .hand-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; align-items: end; }
-  main:not([data-step="layout"]):not([data-step="carry"]) .hand-row { column-gap: 13px; }
+  main:not([data-step="layout"]) .hand-row { column-gap: 13px; }
   .hand-row:has(#player-mps[hidden]) { grid-template-columns: minmax(0, 1fr); column-gap: 0; }
   .hand-concealed, .combat-card.arriving { visibility: hidden; }
   .hand-row .manipulations { gap: 3px; }
@@ -300,9 +362,10 @@
     margin-left: max(calc(var(--card-width) * -.74), calc(15px - var(--card-width)));
   }
   #manipulations .own-mp { transition: transform .16s ease-out; }
-  #manipulations .own-mp:hover, #manipulations .own-mp:focus-visible, #manipulations .mp-inspecting {
+  #manipulations .mp-inspecting {
     z-index: 1; transform: translateY(-4px); outline: 2px solid #f0c279;
   }
+  #manipulations .own-mp:disabled { pointer-events: none; }
   .card.slot-flight { position: fixed; z-index: 4; pointer-events: none; margin: 0; }
   .hand { --fan-width: var(--card-width); display: flex; min-width: 0; padding: 3px 4px 0; touch-action: none; user-select: none; }
   .hand .card {
@@ -313,8 +376,9 @@
   .hand .card + .card {
     margin-left: calc((100% - var(--fan-count, 6) * var(--fan-width)) / (var(--fan-count, 6) - 1));
   }
-  main:not([data-step="layout"]):not([data-step="carry"]) .hand .card + .card {
-    margin-left: min(calc(var(--fan-width) * -.58), calc((100% - var(--fan-count, 6) * var(--fan-width)) / (var(--fan-count, 6) - 1)));
+  main:not([data-step="layout"]) .hand .card + .card {
+    margin-left: min(max(calc(var(--fan-width) * -.74), calc(15px - var(--fan-width))),
+      calc((100% - var(--fan-count, 6) * var(--fan-width)) / (var(--fan-count, 6) - 1)));
   }
   .hand .card.fan-focus { z-index: 1; transform: translateY(-4px); outline: 2px solid #f0c279; }
   .card.resolving { animation: nudge .34s ease-in-out; box-shadow: inset 0 0 0 2px #ad6432; }
@@ -324,32 +388,25 @@
     content: attr(data-talent); position: absolute; z-index: 3; inset: auto 1px 1px;
     padding: 2px; border-radius: 4px; background: #244536; color: #fff5dc; font-size: .59rem;
   }
+  .combat-card[data-heal]::after {
+    content: attr(data-heal); position: absolute; z-index: 3; left: 50%; top: 50%; translate: -50% -50%;
+    padding: 2px 4px; border-radius: 4px; background: #244536; color: #e0ffdc; white-space: nowrap; font-size: .66rem;
+  }
   @keyframes nudge { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
   @media (prefers-reduced-motion: reduce) {
-    .card.resolving, .health-track span, .hand .card, #manipulations .own-mp, #robin-mps .robin-mp { animation: none; transition: none; }
+    .card.resolving, .health-track span, .hand .card, #manipulations .own-mp, #robin-mps .mp-card { animation: none; transition: none; }
   }
   .action { width: 100%; background: #f0c279; color: #261b14; border: 0;
     border-radius: 8px; font-weight: 750; }
-  .office-round-controls { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 4px; }
-  .office-round-controls[hidden] { display: none; }
-  .office-round-controls select {
-    flex: 1 1 0; min-width: 0; min-height: 44px; padding: 3px 4px;
-    border: 1px solid #839b89; border-radius: 6px; background: #20362e; color: #fff5dc; font: 700 .71rem system-ui;
-  }
-  .office-round-controls > [hidden] { display: none; }
   #office-round-talent { align-self: center; padding: 4px; font-size: .73rem; }
   @media (max-height: 610px) {
     section { margin-top: 4px; }
     main { padding-top: 4px; }
     h2 { font-size: .88rem; }
     .robin-plan { margin: 2px 0 3px; font-size: .7rem; }
-    .card-risk { font-size: .56rem; }
     .combat-card { padding: 2px; }
     #hand-title { font-size: .74rem; }
     main:not([data-step="carry"]) #hand-title { position: absolute; clip-path: inset(50%); }
-    .card-face { gap: 1px; }
-    .card-face strong { font-size: .64rem; }
-    .slot-risk { font-size: .58rem; }
     [data-step="layout"] .mp-card small { display: none; }
   }
 </style>
@@ -374,8 +431,8 @@
       <div class="vitals" id="enemy-vitals">
         <div class="health-track">
           <span class="health-fill" aria-hidden="true"></span><span class="guard-fill" aria-hidden="true"></span><span class="damage-preview" aria-hidden="true"></span>
-          <div class="health-label" id="enemy"></div>
           <div class="health-metrics"><span class="health-label damage-count"></span><span class="health-label guard-count"></span></div>
+          <div class="health-label" id="enemy"></div>
         </div>
       </div>
     </div>
@@ -404,7 +461,11 @@
         <div class="health-track">
           <span class="health-fill" aria-hidden="true"></span><span class="guard-fill" aria-hidden="true"></span><span class="damage-preview" aria-hidden="true"></span>
           <div class="health-label" id="player"></div>
-          <div class="health-metrics"><span class="health-label damage-count"></span><span class="health-label guard-count"></span></div>
+          <div class="health-metrics">
+            <span class="health-label damage-count"></span><span class="health-label guard-count"></span>
+            <span class="health-label shield-heal-preview" id="shield-heal-preview" title="Schildreserve bei normalen Würfen" hidden></span>
+          </div>
+          <small class="shield-heal-next" hidden><span class="health-label" id="shield-heal-next"></span></small>
         </div>
       </div>
       <section aria-label="Deine Auslage" aria-describedby="hint">
@@ -431,13 +492,11 @@
     <p id="mp-reveal" role="status" hidden></p>
   </section>
   <p class="visually-hidden" id="log" role="status"></p>
-  <div class="office-round-controls" id="office-round-controls" hidden>
-    <select id="office-round-item" aria-label="Gegenstand einsetzen"></select>
-    <span id="office-round-talent" hidden></span>
-  </div>
+  <p id="office-round-talent" hidden></p>
   <button class="action" id="confirm"></button>
 </main>
 <script src="figuren-basiswerte.js"></script>
-<script src="kartenkampf.js?v=festkleben"></script>
+<script src="startkarten.js?v=1"></script>
+<script src="kartenkampf.js?v=22"></script>
 </body>
 </html>

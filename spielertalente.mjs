@@ -22,6 +22,11 @@ const playerTrees = new Map(PLAYABLE.map(character => {
 
 export const playerSkilltree = character => playerTrees.get(character);
 
+export function startingTalentBranch(character, requestedBranch) {
+  const { branches } = playerSkilltree(character);
+  return branches.find(branch => branch.id === requestedBranch)?.id ?? branches[0].id;
+}
+
 export function updateTalents(character, tree, changes) {
   if (!changes?.levels) return tree;
   const levels = {};

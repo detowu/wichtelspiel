@@ -413,7 +413,7 @@
 .office-breakdown summary::after { content: " ▾"; color: var(--office-dim); }
 .office-breakdown p { margin: 0; padding: .2rem .5rem; border: 0; font-size: .85rem; }
 .office-effect-details { margin: .5rem 0; }
-.office-last, .office-awards { color: var(--office-dim); }
+.office-last { color: var(--office-dim); }
 
 .office-arena {
   position: relative; isolation: isolate; overflow: hidden;
@@ -444,22 +444,53 @@
 .office-defeated { display: grid; justify-items: center; align-self: end; padding: 2rem 0 1.7rem; transform: rotate(-7deg); }
 .office-defeated strong { text-shadow: 0 2px 6px #000; }
 .office-dizzy { position: absolute; top: .8rem; color: var(--office-gold); animation: dizzy 1.5s ease-in-out infinite alternate; }
-.office-counter { font-size: 1.35rem; font-weight: bold; color: var(--office-gold); }
-.office-awards { margin-bottom: .25rem; }
+.office-statement {
+  padding: .65rem .75rem;
+  border: 1px solid #536353;
+  border-radius: .65rem;
+  background: #17241d;
+}
+.office-statement h3, .office-statement .office-statement-balance { margin: 0 0 .35rem; }
+.office-statement-balance, .office-awards small { color: var(--office-dim); }
+.office-awards { list-style: none; margin: 0; padding: 0; }
+.office-awards li, .office-statement-total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: .55rem;
+  padding: .38rem 0;
+}
+.office-awards li + li { border-top: 1px solid #35473c; }
+.office-awards li[data-current] { background: #344333; }
+.office-awards small { display: block; font-size: .78rem; }
+.office-award-amount { color: var(--office-dim); font-variant-numeric: tabular-nums; }
+.office-awards [data-earned="true"] .office-award-amount { color: var(--office-gold); }
+.office-statement-total { color: var(--office-gold); border-top: 1px solid #798875; }
 .office-after { display: flex; flex-wrap: wrap; gap: .5rem; }
 .office-loadout.office-skilltree-scroll { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .office-skilltree-card-header {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: .15rem; margin-bottom: .25rem;
 }
 .office-skilltree-story { font-size: .82rem; line-height: 1.32; color: #d7eadb; }
+.office-skilltree-level-row { position: relative; z-index: 2; width: min(100%, 176px); }
+.office-talents .office-skilltree-level-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 4fr) minmax(0, 1fr);
+  width: min(100%, 264px);
+}
+.office-talents .office-skilltree-levels { grid-column: 2; }
+.office .office-skilltree-increase { grid-column: 3; }
+.office .office-skilltree-decrease, .office .office-skilltree-increase {
+  min-width: 0; min-height: 44px; padding: 0; font-size: 1.15rem;
+}
+.office .office-talent-equip { position: relative; z-index: 2; min-height: 44px; }
 .office-skilltree-levels {
-  display: grid; grid-template-columns: repeat(4, 44px);
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   touch-action: pan-y pinch-zoom;
 }
 .office .office-skilltree-levels button,
 .office .office-skilltree-levels button[aria-pressed="true"] {
-  display: grid; place-items: center; width: 44px; min-height: 44px;
+  display: grid; place-items: center; width: 100%; min-width: 0; min-height: 44px;
   padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none;
 }
 .office-skilltree-circle {
@@ -499,14 +530,7 @@
 .office .office-skilltree-card-button:is(:hover, :active, [aria-pressed="true"]) {
   border: 0; background: transparent; box-shadow: none;
 }
-.office-skilltree .office-skilltree-levels { position: relative; z-index: 2; }
-.office-talent-actions, .office-talent-points {
-  display: flex; align-items: center; gap: .3rem;
-}
-.office-talent-actions { flex-wrap: wrap; justify-content: space-between; }
-.office-talent-level { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .office .office-talent-branch button { min-height: 44px; }
-.office .office-talent-points button { min-width: 44px; padding: 0; font-size: 1.15rem; }
 .loot-star { position: absolute; z-index: 1; left: 50%; top: 72%; pointer-events: none; color: #fff3ac; font-size: 2rem; line-height: 1; text-shadow: 0 0 12px #fff3ac, 0 0 25px #e99839; animation: star-flight 1.04s both; }
 .loot-star-left { --star-edge: -28%; --star-land: -14%; --trail: 1; }
 .loot-star-right { --star-edge: 28%; --star-land: 14%; --trail: -1; }

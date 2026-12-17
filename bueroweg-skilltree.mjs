@@ -1,4 +1,4 @@
-import { playerSkilltree } from "./spielertalente.mjs";
+import { playerSkilltree, startingTalentBranch } from "./spielertalente.mjs?v=1";
 import { FIGURES } from "./spielwerte.mjs?v=13";
 import { button, el } from "./bueroweg-dom.mjs";
 import { statChange } from "./bueroweg-stat-tags.mjs?v=2";
@@ -14,8 +14,8 @@ function talentLevelEffects({ attack, guard, critical, miss, chance, bonus }) {
   ].filter(Boolean);
 }
 
-function talentLevelPicker(card, header, branch) {
-  const row = el(header, "div", "", "office-skilltree-levels");
+function talentLevelPicker(card, controls, branch, chooseStart) {
+  const row = el(controls, "div", "", "office-skilltree-levels");
   row.setAttribute("role", "group");
   row.setAttribute("aria-label", branch.name + " · Stufe ansehen");
   let selected = 1;
@@ -24,7 +24,10 @@ function talentLevelPicker(card, header, branch) {
   let dragged = false;
   const buttons = branch.levels.map((_, index) => {
     const level = button(row, "", event => {
-      if (!dragged || event.detail === 0) preview(index);
+      if (!dragged || event.detail === 0) {
+        preview(index);
+        if (index === 0) chooseStart?.();
+      }
     }, { pressed: false });
     el(level, "span", String(index + 1), "office-skilltree-circle");
     return level;
@@ -92,13 +95,10 @@ function talentLevelPicker(card, header, branch) {
   return update;
 }
 
-export function showSkilltree(parent, character) {
-  const tree = playerSkilltree(character);
-  el(parent, "p", tree.provisional ? "Vorläufige Werte und Fähigkeiten. Talentpunkte gibt es nach Siegen."
-    : "Stufen ansehen. Freischalten kannst du sie nach einem Sieg.", "office-muted");
+function skilltreeBranches(parent, branches, onSelect) {
   let selectedCard;
   let selectedButton;
-  for (const branch of tree.branches) {
+  return branches.map(branch => {
     const card = el(parent, "article", "", "office-talent-branch office-special-card");
     card.dataset.talentBranch = branch.id;
     function mark() {
@@ -109,10 +109,11 @@ export function showSkilltree(parent, character) {
       select.setAttribute("aria-pressed", "true");
       selectedCard = card;
       selectedButton = select;
+      onSelect?.(branch.id);
     }
     const select = button(card, "", mark, { pressed: false });
     select.className = "office-skilltree-card-button";
-    select.setAttribute("aria-label", branch.name + " markieren");
+    select.setAttribute("aria-label", branch.name + (onSelect ? " auf Stufe 1 starten" : " markieren"));
     let touchStart;
     select.addEventListener("pointerdown", event => {
       if (event.pointerType === "touch" && event.isPrimary) touchStart = event;
@@ -126,59 +127,78 @@ export function showSkilltree(parent, character) {
     select.addEventListener("pointercancel", () => { touchStart = undefined; });
     const header = el(card, "div", "", "office-skilltree-card-header");
     el(header, "h3", branch.name, "office-special-name");
+    const row = el(header, "div", "", "office-skilltree-level-row");
     el(card, "p", branch.story, "office-skilltree-story");
-    const update = talentLevelPicker(card, header, branch);
-    update(0);
-  }
+    const updatePreview = talentLevelPicker(card, row, branch, onSelect ? mark : undefined);
+    return { branch, card, row, updatePreview, mark };
+  });
+}
+
+export function showSkilltree(parent, character, requestedBranch, onChange) {
+  const tree = playerSkilltree(character);
+  const hint = "Wähle einen Ast für Stufe 1. Weitere Talentpunkte gibt es nach Siegen.";
+  el(parent, "p", tree.provisional ? hint + " Die Werte und Fähigkeiten sind vorläufig." : hint, "office-muted");
+  const startingBranch = startingTalentBranch(character, requestedBranch);
+  const branches = skilltreeBranches(parent, tree.branches, selected => {
+    for (const { branch, updatePreview } of branches) {
+      if (branch.id === selected) updatePreview(1, 1);
+      else updatePreview(0);
+    }
+    onChange?.(selected);
+  });
+  branches.find(({ branch }) => branch.id === startingBranch).mark();
 }
 
 export function talentEditor(parent, character, tree) {
+  const skills = playerSkilltree(character);
   const draft = { levels: { ...tree.levels }, equipped: tree.equipped };
-  el(parent, "h3", "Skilltree · " + FIGURES[character].name);
+  const heading = el(parent, "h2", "Skilltree", "office-heading office-loadout-title");
+  heading.setAttribute("aria-label", "Skilltree von " + FIGURES[character].name);
   const points = el(parent, "p", "", "office-muted");
   points.setAttribute("role", "status");
+  if (skills.provisional) el(parent, "p", "Vorläufige Werte und Fähigkeiten.", "office-muted");
   const available = () => tree.points - Object.values(draft.levels).reduce((sum, level) => sum + level, 0);
-  const branches = playerSkilltree(character).branches.map(branch => {
-    const card = el(parent, "article", "", "office-talent-branch office-special-card");
-    card.dataset.talentBranch = branch.id;
-    const header = el(card, "div", "", "office-skilltree-card-header");
-    el(header, "h4", branch.name, "office-special-name");
-    const updatePreview = talentLevelPicker(card, header, branch);
-    const actions = el(card, "div", "", "office-talent-actions");
-    const controls = el(actions, "div", "", "office-talent-points");
-    const decrease = button(controls, "−", () => change(-1));
+  const branches = skilltreeBranches(parent, skills.branches).map(({ branch, card, row, updatePreview, mark }) => {
+    const decrease = button(row, "−", event => change(-1, event.currentTarget));
+    decrease.className = "office-skilltree-decrease";
+    row.prepend(decrease);
     decrease.setAttribute("aria-label", branch.name + " um eine Stufe senken");
-    const level = el(controls, "span", "", "office-talent-level");
-    const increase = button(controls, "+", () => change(1));
+    const increase = button(row, "+", event => change(1, event.currentTarget));
+    increase.className = "office-skilltree-increase";
     increase.setAttribute("aria-label", branch.name + " um eine Stufe steigern");
     const initial = draft.levels[branch.id] ?? 0;
     updatePreview(initial, Math.max(initial, 1));
-    const equip = button(actions, "", () => {
+    const equip = button(card, "", () => {
       draft.equipped = draft.equipped === branch.id ? null : branch.id;
+      mark();
       refresh();
     }, { pressed: false });
-    function change(amount) {
+    equip.className = "office-talent-equip";
+    function change(amount, source) {
+      const hadFocus = document.activeElement === source;
       draft.levels[branch.id] = (draft.levels[branch.id] ?? 0) + amount;
       if (draft.equipped === branch.id && draft.levels[branch.id] < 3) draft.equipped = null;
       updatePreview(draft.levels[branch.id], Math.max(draft.levels[branch.id], 1));
+      mark();
       refresh();
+      if (hadFocus && (source.hidden || source.disabled)) (amount > 0 ? decrease : increase).focus({ preventScroll: true });
     }
-    return () => {
+    return free => {
       const activeLevel = draft.levels[branch.id] ?? 0;
       const equipped = draft.equipped === branch.id;
-      level.textContent = activeLevel + " / " + branch.levels.length;
       decrease.disabled = activeLevel === 0;
-      increase.disabled = activeLevel >= branch.levels.length || available() === 0;
-      equip.textContent = equipped ? branch.ability + " ablegen"
-        : branch.ability + (activeLevel < 3 ? " ab Stufe 3" : " ausrüsten");
-      equip.disabled = activeLevel < 3;
+      increase.hidden = free === 0;
+      increase.disabled = increase.hidden || activeLevel >= branch.levels.length;
+      equip.hidden = activeLevel < 3;
+      equip.disabled = equip.hidden;
+      equip.textContent = branch.ability + (equipped ? " ablegen" : " ausrüsten");
       equip.setAttribute("aria-pressed", equipped);
     };
   });
   function refresh() {
     const free = available();
     points.textContent = free === 1 ? "1 freier Talentpunkt" : free + " freie Talentpunkte";
-    branches.forEach(update => update());
+    branches.forEach(update => update(free));
   }
   refresh();
   return draft;
