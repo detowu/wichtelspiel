@@ -1,4 +1,4 @@
-import { ANGI_TALENTS } from "./angi-talente.mjs?v=2";
+import { ANGI_TALENTS } from "./angi-talente.mjs?v=3";
 import { FIGURES, PLAYABLE, SPECIAL_ATTACK_OPENINGS } from "./spielwerte.mjs?v=13";
 
 // Reihenfolge der bisherigen Fähigkeiten für Kontrolle, Druck und Timing.

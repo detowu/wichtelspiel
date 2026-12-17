@@ -161,14 +161,14 @@ function figurenstimmeDatei(id) {
     return [...rooms, "finale"];
   }
 
-  // prototyp/angi-talente.mjs?v=2
+  // prototyp/angi-talente.mjs?v=3
   var ANGI_TALENTS = [
     {
       id: "control",
       name: "Kontrolle",
       ability: "Gegenreaktion",
       story: "Angi ist so selten im B\xFCro, dass ihr Platz fast als frei gilt. Kaum dreht jemand ihre Karte, ist sie schon wieder am Zug.",
-      description: "Dreht nach den MPs eine eigene, vom Gegner gedrehte Karte zur\xFCck.",
+      description: "Dreht nach dem Aufdecken der Trickkarten eine eigene, vom Gegner gedrehte Karte zur\xFCck.",
       levels: [
         { guard: 1, critical: -2 },
         { guard: 2, critical: -4 },
@@ -562,7 +562,7 @@ function figurenstimmeDatei(id) {
     "stift"
   ];
 
-  // prototyp/spielertalente.mjs?v=1
+  // prototyp/spielertalente.mjs?v=2
   var abilityOrder = {
     katha: [1, 2, 0],
     wuerger: [1, 2, 0],
@@ -854,7 +854,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=38
+  // prototyp/bueroweg.mjs?v=39
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -1386,8 +1386,8 @@ function figurenstimmeDatei(id) {
           value: result.attacks === 1 ? 5 : 0
         },
         {
-          name: "Sieg ohne MP",
-          detail: result.usedMp ? "Eigene MP eingesetzt" : "Keine eigene MP eingesetzt",
+          name: "Sieg ohne Trickkarten",
+          detail: result.usedMp ? "Eigene Trickkarte eingesetzt" : "Keine eigene Trickkarte eingesetzt",
           value: result.usedMp ? 0 : 5
         }
       ] : [],
@@ -1574,6 +1574,32 @@ function figurenstimmeDatei(id) {
     return node;
   }
 
+  // prototyp/spielertalente.mjs?v=1
+  var abilityOrder2 = {
+    katha: [1, 2, 0],
+    wuerger: [1, 2, 0],
+    viktorib: [1, 2, 0]
+  };
+  var playerTrees2 = new Map(PLAYABLE.map((character) => {
+    var _a;
+    if (character === "angi") return [character, { branches: ANGI_TALENTS, provisional: false }];
+    const { specials } = FIGURES[character];
+    const order = (_a = abilityOrder2[character]) != null ? _a : [1, 0, 2];
+    const branches = ANGI_TALENTS.map((branch, index) => {
+      var _a2, _b;
+      const ability = (_b = (_a2 = specials[order[index]]) == null ? void 0 : _a2.name) != null ? _b : branch.ability;
+      const opening = SPECIAL_ATTACK_OPENINGS[ability];
+      return { ...branch, ability, story: opening ? opening + "." : "Ein erster Entwurf f\xFCr " + FIGURES[character].name + "." };
+    });
+    return [character, { branches, provisional: true }];
+  }));
+  var playerSkilltree2 = (character) => playerTrees2.get(character);
+  function startingTalentBranch2(character, requestedBranch) {
+    var _a, _b;
+    const { branches } = playerSkilltree2(character);
+    return (_b = (_a = branches.find((branch) => branch.id === requestedBranch)) == null ? void 0 : _a.id) != null ? _b : branches[0].id;
+  }
+
   // prototyp/bueroweg-stat-tags.mjs?v=2
   function statTag(parent, { label, color }) {
     const tag = el(parent, "span", label, "office-stat-tag");
@@ -1723,10 +1749,10 @@ function figurenstimmeDatei(id) {
     });
   }
   function showSkilltree(parent, character, requestedBranch, onChange) {
-    const tree = playerSkilltree(character);
+    const tree = playerSkilltree2(character);
     const hint = "W\xE4hle einen Ast f\xFCr Stufe 1. Weitere Talentpunkte gibt es nach Siegen.";
     el(parent, "p", tree.provisional ? hint + " Die Werte und F\xE4higkeiten sind vorl\xE4ufig." : hint, "office-muted");
-    const startingBranch = startingTalentBranch(character, requestedBranch);
+    const startingBranch = startingTalentBranch2(character, requestedBranch);
     const branches = skilltreeBranches(parent, tree.branches, (selected) => {
       for (const { branch, updatePreview } of branches) {
         if (branch.id === selected) updatePreview(1, 1);
@@ -1737,7 +1763,7 @@ function figurenstimmeDatei(id) {
     branches.find(({ branch }) => branch.id === startingBranch).mark();
   }
   function talentEditor(parent, character, tree) {
-    const skills = playerSkilltree(character);
+    const skills = playerSkilltree2(character);
     const draft = { levels: { ...tree.levels }, equipped: tree.equipped };
     const heading2 = el(parent, "h2", "Skilltree", "office-heading office-loadout-title");
     heading2.setAttribute("aria-label", "Skilltree von " + FIGURES[character].name);
@@ -2882,7 +2908,7 @@ function figurenstimmeDatei(id) {
         }
       });
     }, { once: true });
-    frame.src = "./kartenkampf.html?bueroweg=44";
+    frame.src = "./kartenkampf.html?bueroweg=47";
     const viewport = window.visualViewport;
     const fitFrame = () => {
       const height = (viewport == null ? void 0 : viewport.scale) === 1 ? viewport.height : window.innerHeight;

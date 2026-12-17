@@ -29,11 +29,11 @@ const manipulations = [
   { id: "freeze", name: "Festkleben", cardText: "Slot und Seite bleiben", description: "Karte behält Slot und Seite beim Wechsel", weight: 2 },
   { id: "boost", name: "Nachschärfen", cardText: "Aktive Seite +2", description: "Die nach dem Drehen aktive Seite erhält +2", weight: 4 },
   { id: "weaken", name: "Malus verstärken", cardText: "Kartenwert −2", description: "Negativer Wert −2", weight: 2 },
-  { id: "shield", name: "Versiegeln", cardText: "Blockt Gegner-MPs und eigenen Tausch", description: "Blockt den eigenen Tausch und gegnerische MPs", weight: 1 },
+  { id: "shield", name: "Versiegeln", cardText: "Blockt Tricks und eigenen Tausch", description: "Blockt gegnerische Trickkarten und den eigenen Tausch", weight: 1 },
   { id: "rotate", name: "Drehen", cardText: "Andere Seite zählt", description: "Beide Seiten · anderer Wert zählt", weight: 1 },
   { id: "swap", name: "Tauschen", cardText: "Ziehe eine frische Zufallskarte", description: "Beim Bestätigen eine frische Zufallskarte außerhalb der aktuellen Hand ziehen", weight: 2 },
   { id: "ban", name: "Mitnahmesperre", cardText: "Sperrt die nächste Mitnahme", description: "Eine gegnerische Karte scheidet bei der nächsten Mitnahme aus", weight: 2 },
-  { id: "exchange", name: "Direkttausch", cardText: "Tauscht zwei Karten nach MP-Wahl", description: "Zwei ausgelegte Karten nach der gegnerischen MP-Wahl tauschen", weight: 1 },
+  { id: "exchange", name: "Direkttausch", cardText: "Zwei ausgelegte Karten tauschen", description: "Tauscht zwei eigene oder gegnerische Karten oder je eine von beiden Seiten", weight: 1 },
 ];
 const mpPriority = ({ id }) => id === "shield" ? 0 : id === "exchange" ? 1 : id === "swap" ? 2 : 3;
 const opponentTactics = [
@@ -52,14 +52,14 @@ let traits = { player: angi, robin };
 const visitors = [
   { id: "siggi", name: "Siggi", arrival: "Siggi trottet herein und schnuppert unter dem Schreibtisch.",
     stay: "Siggi hat es sich unterm Schreibtisch bequem gemacht.", leave: "Siggi zieht weiter. Irgendwo raschelt eine Tüte.",
-    side: "player", stats: { miss: 12 }, effect: "Eigene MISS-Chance +12 Prozentpunkte" },
+    side: "player", stats: { miss: 12 } },
   { id: "elke", name: "Elke", arrival: "Elke kommt mit dem Staubsauger herein. Krümel fliegen aus der Deckung.",
     stay: "Elke saugt jetzt auch unter dem Schreibtisch.", leave: "Elke rollt das Kabel ein und zieht weiter.",
-    side: "robin", stats: { guard: -2 }, effect: "Gegnerische Abwehr −2" },
+    side: "robin", stats: { guard: -2 } },
   { id: "michaelM", name: "Michael Mack", portrait: "michael-mack", arrival: "Michael Mack gibt grünes Licht.",
     stay: "Michael Mack bleibt kurz stehen. Die Freigabe lässt sich bestimmt noch als Mail nachreichen.",
     leave: "Michael Mack ist schon auf dem Weg zum nächsten Termin.",
-    side: "player", stats: { attack: 1, guard: 1 }, effect: "Eigener Angriff und eigene Abwehr +1" },
+    side: "player", stats: { attack: 1, guard: 1 } },
 ];
 const slotCount = 4;
 const handCount = 6;
@@ -206,7 +206,7 @@ function renderVisit(finished) {
     npc.querySelector("span").textContent = name;
   }
   if (!visit) delete npc.dataset.visitor;
-  const [phaseStory, phaseEffect] = (office?.round.combatEvent ?? "").split(" · ");
+  const [phaseStory] = (office?.round.combatEvent ?? "").split(" · ");
   const openingStory = office?.round.room === "Raum 5"
     ? office.round.enemy.id === "sabrina"
       ? "Sabrina hat den Kalender des Chefs im Griff. Ohne Termin führt der Weg über sie."
@@ -214,28 +214,17 @@ function renderVisit(finished) {
     : enemyName() + " versperrt den Weg.";
   let story = state.round === 1 && !state.second ? openingStory
     : "Im Büro klappern die Tastaturen. Hier rascheln die Karten.";
-  let visitEffect;
+  const departing = state.departedVisitor && !finished && !state.second;
   if (visit) {
     story = visit.immune ? "Luke kommt dazu und hält Siggi auf Abstand."
       : visit.firstCycle === state.round && !state.second ? visit.visitor.arrival : visit.visitor.stay;
-    visitEffect = (visit.immune ? "Deine MISS-Chance bleibt gleich" : visit.visitor.effect) +
-      " · " + visit.remaining + (visit.remaining === 1 ? " Runde" : " Runden");
-  } else if (state.departedVisitor && !finished && !state.second) {
+  } else if (departing) {
     story = state.departedVisitor.leave;
-    visitEffect = "Besuchseffekt beendet.";
   }
-  if (phaseStory && !finished) story = visit || visitEffect ? story + " " + phaseStory + "!" : phaseStory + "!";
+  if (phaseStory && !finished) story = visit || departing ? story + " " + phaseStory + "!" : phaseStory + "!";
   if (finished) story = state.player ? enemyName() + " gibt den Weg frei." : "Der Büroweg endet hier.";
   if (combatText.get(byId("combat-event"))?.text !== story) byId("combat-event").scrollTop = 0;
   typeCombatText("combat-event", story);
-  const { half, penalty } = state.nextDefense[state.phase === "attack" ? "robin" : "player"];
-  const effect = finished ? "" : [
-    visitEffect, phaseEffect,
-    half && (state.phase === "attack" ? "Gegnerische Abwehr halbiert" : "Deine Abwehr halbiert"),
-    penalty && "−" + penalty + " Abwehr durch Monster",
-  ].filter(Boolean).join(" · ");
-  byId("combat-effect").hidden = !effect;
-  typeCombatText("combat-effect", effect);
 }
 
 function draw(cards, count, exclude) {
@@ -287,8 +276,7 @@ function start() {
     cartons: { player: cartonCount(), robin: cartonCount() },
     nextDefense: { player: { half: false, penalty: 0 }, robin: { half: false, penalty: 0 } },
     chairTurns: null, frozen: new Map(), carryBlocked: new Set(), multiplierUse: new Map(),
-    mode: new URLSearchParams(location.search).get("mp") === "open" ? "open" : "hidden",
-    log: "" };
+    mode: new URLSearchParams(location.search).get("mp") === "open" ? "open" : "hidden" };
   if (office) {
     state.player = office.round.player.hp;
     state.enemy = office.round.enemy.hp;
@@ -516,7 +504,7 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
   let healingCard;
   for (const [index, card] of layout.entries()) {
     if (!card || state.muted.has(card) || applied("mute", card) || robinApplied("mute", card, moves)) {
-      steps.push({ value, label: card ? "Stumm" : "Leer" });
+      steps.push({ value });
       previousHit = false;
       continue;
     }
@@ -525,7 +513,7 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
     const multiplying = card.multiplier && face === "attack";
     let attackRoll = multiplying && roll ? Math.floor(roll() * 100) : undefined;
     if (multiplying && attackRoll < odds(card, side, index, true).miss) {
-      steps.push({ value, label: "MISS", outcome: "MISS", attackRoll });
+      steps.push({ value, outcome: "MISS", attackRoll });
       previousHit = false;
       continue;
     }
@@ -562,9 +550,7 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
     }
     previousHit = hit;
     value += points;
-    const label = multiplying ? "×" + card.multiplier : outcome === "CRIT" ? "CRITICAL" : outcome;
-    steps.push({ value, outcome, attackRoll, triggered,
-      label: label ? label + (points ? " " + signed(points) : "") : signed(points) });
+    steps.push({ value, outcome, attackRoll, triggered });
   }
   if (stat === "defense" && state.nextDefense[side].half) {
     value = Math.floor(value / 2);
@@ -735,7 +721,7 @@ function playHandCard(card, source) {
   const index = state.selected ?? state.slots.indexOf(null);
   if (index < 0) return;
   if (state.carried.includes(state.slots[index])) {
-    typeCombatText("hint", "Übernommene Karten bleiben in der Auslage.");
+    typeCombatText("hint", "Wähle einen Platz ohne übernommene Karte.");
     return;
   }
   moveIntoSlot(card, index, source);
@@ -789,7 +775,7 @@ function canTarget(mod, side, card) {
         !other.spent && (other.target === target || other.partner === target));
     if (!movable(card)) return false;
     if (state.exchangeFirst) return card !== state.exchangeFirst;
-    return side === "player" && [...state.slots, ...state.robin].some(partner => partner !== card && movable(partner));
+    return [...state.slots, ...state.robin].some(partner => partner !== card && movable(partner));
   }
   if ((mod.id === "swap" || mod.id === "freeze") && state.mods.some(other =>
     other.id === "exchange" && !other.spent && (other.target === card || other.partner === card))) return false;
@@ -864,7 +850,8 @@ function renderBoard(side, planned = []) {
   board.replaceChildren();
   for (const [index, card] of layout.entries()) {
     const targeting = canTarget(state.activeMod, side, card);
-    const assigned = state.mods.filter(mod => !mod.spent && (mod.target === card || mod.partner === card));
+    const assigned = card ? state.mods.filter(mod => !mod.spent && (mod.target === card || mod.partner === card)) : [];
+    const firstExchangeTarget = Boolean(card && card === state.exchangeFirst);
     const labels = [];
     if (card && (state.muted.has(card) || assigned.some(mod => mod.id === "mute"))) labels.push("Stumm");
     if (assigned.some(mod => mod.id === "freeze") || state.frozen.has(card)) labels.push("Fest");
@@ -875,7 +862,7 @@ function renderBoard(side, planned = []) {
     if (state.step === "manipulate") {
       if (assigned.some(mod => mod.id === "ban")) labels.push("Mitnahmesperre geplant");
       if (assigned.some(mod => mod.id === "exchange")) labels.push("Tauschpaar");
-      if (card && card === state.exchangeFirst) labels.push("Erste Tauschkarte");
+      if (firstExchangeTarget) labels.push("Erste Tauschkarte");
     }
     if (turns?.has(card)) labels.push("Vom Drehstuhl gedreht");
     if (assigned.some(mod => mod.id === "swap")) {
@@ -900,8 +887,7 @@ function renderBoard(side, planned = []) {
     if (card === abo) button.classList.add("abo");
     if (state.flyingCards.has(card)) button.classList.add("arriving");
     if (pending.length) button.classList.add("robin-target");
-    if (own && (state.step === "carry" ? carried.includes(card)
-      : state.selected === index || Boolean(card && card === state.exchangeFirst))) {
+    if (firstExchangeTarget || own && (state.step === "carry" ? carried.includes(card) : state.selected === index)) {
       button.classList.add("selected");
     }
     if (targeting) button.classList.add("target");
@@ -949,22 +935,28 @@ function renderBoard(side, planned = []) {
       slot.classList.add("carried-slot");
       slot.append(mark);
     }
-    if (descriptions.length) button.setAttribute("aria-describedby", descriptions.join(" "));
-    const attachments = state.attachments.filter(mp => mp.target === card);
+    const planning = state.step === "manipulate";
+    const attachments = planning ? [...assigned, ...(firstExchangeTarget ? [state.activeMod] : [])]
+      : state.attachments.filter(mp => mp.target === card);
     if (attachments.length) {
       const strip = document.createElement("div");
       strip.className = "attached-mps";
-      strip.classList.toggle("compact", attachments.length > 2);
+      strip.classList.toggle("pending-tricks", planning);
+      strip.classList.toggle("compact", attachments.length > (planning ? 1 : 2));
+      strip.id = side + "-tricks-" + index;
       for (const mp of attachments) {
         const tag = document.createElement("span");
         const status = mp.blocked ? "blockiert" : "";
         tag.textContent = mp.name + (status ? " ×" : "");
         if (mp.enemy) tag.classList.add("robin-mp");
-        tag.title = (mp.enemy ? "Gegnerische MP: " : "Deine MP: ") + mp.name + (status ? " · " + status : "");
+        tag.title = (planning ? "Vorgemerkt: " : mp.enemy ? "Gegnerische Trickkarte: " : "Deine Trickkarte: ") +
+          mp.name + (status ? " · " + status : "");
         strip.append(tag);
       }
+      descriptions.push(strip.id);
       slot.append(strip);
     }
+    if (descriptions.length) button.setAttribute("aria-describedby", descriptions.join(" "));
     board.append(slot);
   }
 }
@@ -1223,37 +1215,28 @@ function render() {
   byId("enemy-section").hidden = finished;
   byId("robin-side").hidden = finished;
   byId("enemy-heading").hidden = finished;
-  const pinned = choosingCarry ? state.carried.filter(card => state.frozen.has(card)).length : 0;
+  const carryRemaining = state.carryGoal - state.carried.length;
+  const layoutReady = !state.slots.includes(null);
   const mpHint = state.activeMod?.id === "exchange"
-    ? state.exchangeFirst ? "Tippe eine zweite eigene oder eine gegnerische Karte an."
-      : "Tippe zuerst eine eigene Karte für den Direkttausch an."
-    : state.activeMod ? state.activeMod.description + ". Tippe eine markierte Karte an."
-      : attack ? "Setze bei Bedarf MPs ein und greife an." : "Setze bei Bedarf MPs ein und wehre ab.";
-  const hint = byId("hint");
-  hint.hidden = step === "resolve" || step === "reveal";
+    ? state.exchangeFirst ? "Wähle die zweite Karte für den Tausch."
+      : "Wähle die erste Karte in einer der beiden Auslagen."
+    : state.activeMod ? "Tippe eine markierte Karte an."
+      : attack ? "Wähle bei Bedarf Trickkarten und tippe auf „Angreifen“."
+        : "Wähle bei Bedarf Trickkarten und tippe auf „Abwehren“.";
   typeCombatText("hint", {
     end: "Starte einen neuen Kampf.",
-    carry: state.carryGoal === 0 ? "Tippe auf Weiter, um alle Karten zu ersetzen."
-      : state.carryGoal === 1 ? "Wähle eine Karte zum Behalten."
-      : pinned === 2 ? "Deine zwei festgeklebten Karten bleiben liegen."
-      : pinned === 1 ? "Deine festgeklebte Karte bleibt liegen. Wähle eine weitere Karte."
-        : "Wähle zwei Karten zum Behalten.",
-    layout: attack ? "Lege vier Karten für den Angriff fest." : "Lege vier Karten für die Abwehr fest.",
+    carry: state.carryGoal === 0 ? "Tippe auf „Weiter“."
+      : carryRemaining === 0 ? "Bestätige die Kartenmitnahme."
+      : carryRemaining === 1 ? "Wähle noch eine Karte zum Behalten." : "Wähle zwei Karten zum Behalten.",
+    layout: layoutReady ? "Tippe auf „Karten festlegen“."
+      : attack ? "Lege Karten für deinen Angriff." : "Lege Karten für deine Abwehr.",
     manipulate: mpHint,
-  }[step] ?? "");
+    reveal: "Warte kurz.",
+    resolve: acknowledgeResult ? "Tippe auf „Weiter“." : "Warte kurz.",
+  }[step]);
   renderBoard("player", planned);
   renderBoard("robin", planned);
   byId("center-strip").scrollTop = 0;
-  const preview = byId("preview");
-  preview.hidden = step !== "resolve";
-  if (preview.hidden || enteringStep) {
-    typeCombatText("preview", preview.hidden ? "" : "Die Karten werden von links nach rechts verrechnet.");
-  }
-  const revealed = byId("mp-reveal");
-  revealed.hidden = step !== "reveal";
-  if (revealed.hidden || enteringStep) {
-    typeCombatText("mp-reveal", revealed.hidden ? "" : "Die gewählten MPs werden aufgedeckt.");
-  }
 
   const handSection = byId("hand-section");
   const layingOut = step === "layout";
@@ -1295,14 +1278,11 @@ function render() {
       : ["Weiter", "1 Karte behalten", "2 Karten behalten"][state.carryGoal],
     layout: "Karten festlegen",
     manipulate: attack ? "Angreifen" : "Abwehren",
-    reveal: "MPs werden aufgedeckt …",
+    reveal: "Trickkarten werden aufgedeckt …",
     resolve: "Wird aufgelöst …",
   }[step];
   confirm.disabled = step === "resolve" || step === "reveal" || Boolean(state.exchangeFirst) ||
-    (step === "carry" ? state.carried.length !== state.carryGoal : step === "layout" && state.slots.includes(null));
-  const log = byId("log");
-  log.hidden = step === "resolve" || step === "reveal" || !byId("combat-effect").hidden || !state.log;
-  typeCombatText("log", log.hidden ? "" : finished ? (state.player ? "Sieg! " : "Niederlage. ") + state.log : state.log);
+    (step === "carry" ? carryRemaining !== 0 : step === "layout" && !layoutReady);
   fitCards();
   openFan(Math.min(state.fanFocus, hand.children.length - 1));
   if (state.dealPending && (layingOut || choosingCarry)) {
@@ -1416,9 +1396,6 @@ function finishCarry() {
     if (!state.carried.includes(card) && !state.robinCarried.includes(card)) state.carryFaces.delete(card);
   }
   Object.assign(state, { step: "layout", selected: null });
-  state.log += " " + enemyName() + (state.robinCarried.length
-    ? " behält " + state.robinCarried.map(card => "„" + card.name + "“").join(" und ") + "."
-    : " ersetzt alle Karten.");
 }
 
 async function animateResolution(own, robin, attack, damage) {
@@ -1438,11 +1415,9 @@ async function animateResolution(own, robin, attack, damage) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const attackerSlots = byId(attack ? "slots" : "enemy-slots");
-  const attackCards = attack ? state.slots : state.robin;
   function showAttack(value, previousValue, outcome) {
     drawHealth(defendingSide, { block: defender.value, incoming: value, settled: true });
     const remaining = Math.max(0, defender.value - Math.max(0, value));
-    const lost = Math.min(state[defendingSide], damageFrom(value, defender.value));
     defendingFighter.toggleAttribute("data-guarding", remaining > 0);
     if (outcome) defendingFighter.dataset.result = outcome;
     if (outcome === "MISS") {
@@ -1453,7 +1428,6 @@ async function animateResolution(own, robin, attack, damage) {
       defendingFighter.dataset.move = damageFrom(value, defender.value) > damageFrom(previousValue, defender.value)
         ? "hit" : "block";
     }
-    return remaining ? "Noch " + remaining + " Schild." : lost ? lost + " LP verloren." : "Schild aufgebraucht.";
   }
   async function finishReaction(tail) {
     await pause(700);
@@ -1466,12 +1440,11 @@ async function animateResolution(own, robin, attack, damage) {
   const defenseOutcome = defender.steps.find(step => step.outcome)?.outcome;
   if (defenseOutcome) {
     defendingFighter.dataset.result = defenseOutcome;
-    typeCombatText("preview", "Abwehr · " + defenseOutcome);
     await pause(450);
     delete defendingFighter.dataset.result;
   }
   if (attacker.base > 0) {
-    typeCombatText("preview", "Grundangriff: " + attacker.base + ". " + showAttack(attacker.base, 0));
+    showAttack(attacker.base, 0);
     await finishReaction(reduced ? 150 : 200);
   }
   for (const [index, step] of attacker.steps.entries()) {
@@ -1479,9 +1452,7 @@ async function animateResolution(own, robin, attack, damage) {
     card.classList.add("resolving");
     if (step.outcome) card.dataset.result = step.outcome;
     if (step.triggered) card.dataset.talent = step.triggered;
-    const feedback = showAttack(step.value, attacker.steps[index - 1]?.value ?? attacker.base, step.outcome);
-    typeCombatText("preview", [step.triggered, attackCards[index].name + ": " + step.label + ". " + feedback]
-      .filter(Boolean).join(" · "));
+    showAttack(step.value, attacker.steps[index - 1]?.value ?? attacker.base, step.outcome);
     await finishReaction(reduced ? 150 : 400);
     card.removeAttribute("data-talent");
     card.classList.remove("resolving");
@@ -1507,23 +1478,16 @@ async function animateResolution(own, robin, attack, damage) {
       settled: true, healing: enemyHealing });
     boardCard(robin.healingCard).dataset.heal = "+" + enemyHealing + " LP";
   }
-  let cartonLoss = "";
   if (attacker.value > 0 && state.cartons[defendingScore] > 0) {
     state.cartons[defendingScore]--;
     drawCartons(defendingScore);
-    cartonLoss = attack ? "Ein Karton vor " + enemyName() + " geht kaputt." : "Ein Karton vor dir geht kaputt.";
   }
-  typeCombatText("preview", attacker.value + " Angriff " + (defender.value < 0
-    ? "+ " + (-defender.value) + " aus negativer Abwehr"
-    : "− " + defender.value + " Abwehr") + " · " + damage + " Schaden" +
-    (healing || enemyHealing ? " · Keksdose: +" + (healing || enemyHealing) + " LP" : "") +
-    (shieldHealing ? " · Schildreserve: +" + shieldHealing + " LP" : "") +
-    (cartonLoss ? " · " + cartonLoss : ""));
+  typeCombatText("hint", "Tippe auf „Weiter“.");
   const confirm = byId("confirm");
   confirm.textContent = "Weiter";
   confirm.disabled = false;
   await new Promise(resolve => { acknowledgeResult = resolve; });
-  return { healing, shieldHealing, enemyHealing, cartonLoss };
+  return { healing, shieldHealing, enemyHealing };
 }
 
 function boardCard(card) {
@@ -1600,10 +1564,6 @@ function robinMoveLabel(move) {
   return move.name;
 }
 
-function robinMoveText(moves) {
-  return enemyName() + ": " + moves.map(move => move.target.name + " · " + robinMoveLabel(move)).join(" · ");
-}
-
 function replaceCard(side, slot, pool) {
   const layout = layoutFor(side);
   const [replacement] = draw(pool, 1);
@@ -1639,8 +1599,7 @@ async function resolvePhase() {
     render();
     window.scrollTo(0, 0);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    async function showMp(source, target, name, enemy, caption) {
-      typeCombatText("mp-reveal", caption);
+    async function showMp(source, target, name, enemy) {
       if (!reduced) return flyMp(source, boardCard(target), name, enemy);
       clearMpSource(source, enemy);
       return null;
@@ -1651,9 +1610,7 @@ async function resolvePhase() {
       const side = cardSide(target);
       const source = byId("manipulations").querySelector('[data-mp-index="' + index + '"]');
       const partner = mod.partner;
-      const flight = await showMp(source, target, mod.name, false,
-        "Du spielst „" + mod.name + "“ auf „" + target.name + "“" +
-          (partner ? " und „" + partner.name + "“." : "."));
+      const flight = await showMp(source, target, mod.name, false);
       let blocked = false;
       if (mod.id === "swap") {
         const pool = swapPool(side);
@@ -1671,24 +1628,18 @@ async function resolvePhase() {
             }
           }
           mod.target = replacement;
-          typeCombatText("mp-reveal", target.name + " wird zu " + replacement.name + ".");
         }
       } else if (mod.id === "ban") {
         blocked = enemySeals.has(target);
         if (!blocked) {
           state.carryBlocked.add(target);
-          typeCombatText("mp-reveal", "„" + target.name + "“ muss bei der nächsten Mitnahme abgelegt werden.");
         }
       } else if (mod.id === "exchange") {
         blocked = [target, partner].some(card => applied("shield", card) || enemySeals.has(card));
         if (!blocked) {
           exchangeCards(target, partner);
-          typeCombatText("mp-reveal", "„" + target.name + "“ und „" + partner.name + "“ tauschen die Plätze.");
         }
         state.attachments.push({ target: partner, name: mod.name, enemy: false, blocked });
-      }
-      if (blocked) {
-        typeCombatText("mp-reveal", "„" + mod.name + "“ auf „" + target.name + "“ wurde blockiert.");
       }
       state.attachments.push({ target: mod.target, name: mod.name, enemy: false, blocked });
       if (partner) {
@@ -1701,8 +1652,7 @@ async function resolvePhase() {
     for (const move of plannedRobinMoves(enemyPlan)) {
       move.target = layoutFor(move.side)[move.slot];
       if (move.id === "exchange") move.partner = layoutFor(move.partnerSide)[move.partnerSlot];
-      const flight = await showMp(byId("robin-mp-slots").children[move.index], move.target, move.name, true,
-        enemyName() + " spielt eine verdeckte MP.");
+      const flight = await showMp(byId("robin-mp-slots").children[move.index], move.target, move.name, true);
       if (move.id === "swap" && !move.blocked) {
         const pool = swapPool(move.side);
         move.blocked = !pool.length;
@@ -1723,7 +1673,6 @@ async function resolvePhase() {
       state.robinMoves.push(move);
       state.attachments.push({ target: move.target, name: move.name, enemy: true, blocked: move.blocked });
       if (move.partner) state.attachments.push({ target: move.partner, name: move.name, enemy: true, blocked: move.blocked });
-      typeCombatText("mp-reveal", robinMoveText([move]));
       renderBoard(move.side);
       if (move.partnerSide && move.partnerSide !== move.side) renderBoard(move.partnerSide);
       flight?.remove();
@@ -1737,7 +1686,6 @@ async function resolvePhase() {
         move.countered = talent.name;
         const attachment = state.attachments.findLast(mp => mp.target === move.target && mp.enemy && mp.name === "Drehen");
         attachment.name = "Drehen · zurück";
-        typeCombatText("mp-reveal", talent.name + " dreht „" + move.target.name + "“ zurück.");
         renderBoard("player");
         animateTurn(move.target);
         await new Promise(resolve => setTimeout(resolve, 650));
@@ -1753,7 +1701,6 @@ async function resolvePhase() {
       renderBoard("player");
       renderBoard("robin");
     }
-    typeCombatText("mp-reveal", "Der Drehstuhl dreht: " + [...state.chairTurns].map(card => card.name).join(", "));
     for (const card of state.chairTurns) animateTurn(card);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       await new Promise(resolve => setTimeout(resolve, 360));
@@ -1763,7 +1710,7 @@ async function resolvePhase() {
   const own = total("player", random);
   const robin = total("robin", random);
   const damage = attack ? damageFrom(own.value, robin.value) : damageFrom(robin.value, own.value);
-  const { healing, shieldHealing, enemyHealing, cartonLoss } = await animateResolution(own, robin, attack, damage);
+  const { healing, shieldHealing, enemyHealing } = await animateResolution(own, robin, attack, damage);
   recordMultiplierUse();
   const attacker = attack ? own : robin;
   const attackingSide = attack ? "player" : "robin";
@@ -1781,10 +1728,6 @@ async function resolvePhase() {
   state.enemy += enemyHealing;
   if (healing || enemyHealing) state.keksdoseUsed = true;
   state.aboUsed ||= state.slots.includes(abo) || state.robin.includes(abo);
-  state.log = (attack ? enemyName() + " erleidet " : "Du erleidest ") + damage + " Schaden.";
-  if (healing || shieldHealing) state.log += " Du erhältst " + (healing + shieldHealing) + " LP zurück.";
-  if (enemyHealing) state.log += " " + enemyName() + " erhält " + enemyHealing + " LP zurück.";
-  if (cartonLoss) state.log += " " + cartonLoss;
   const facesBeforeSwitch = [
     ...state.slots.map(card => ({ card, side: "player", face: activeFace(card, statFor("player")) })),
     ...state.robin.map(card => ({ card, side: "robin", face: activeFace(card, statFor("robin")) })),
@@ -1982,7 +1925,7 @@ if (new URLSearchParams(location.search).has("bueroweg")) {
       setPortrait("enemy", bridge.figures.enemy);
       const scene = main.querySelector(".combat-scene");
       if (bridge.room) scene.style.setProperty("--combat-room", 'url("./grafik/raeume/' + bridge.room + '.jpg")');
-      byId("robin-mps").setAttribute("aria-label", "Gegnerische MPs");
+      byId("robin-mps").setAttribute("aria-label", "Gegnerische Trickkarten");
       start();
     },
   };

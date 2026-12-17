@@ -2,7 +2,7 @@ export const ANGI_TALENTS = [
   {
     id: "control", name: "Kontrolle", ability: "Gegenreaktion",
     story: "Angi ist so selten im Büro, dass ihr Platz fast als frei gilt. Kaum dreht jemand ihre Karte, ist sie schon wieder am Zug.",
-    description: "Dreht nach den MPs eine eigene, vom Gegner gedrehte Karte zurück.",
+    description: "Dreht nach dem Aufdecken der Trickkarten eine eigene, vom Gegner gedrehte Karte zurück.",
     levels: [
       { guard: 1, critical: -2 },
       { guard: 2, critical: -4 },

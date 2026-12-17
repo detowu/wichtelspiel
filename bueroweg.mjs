@@ -1,5 +1,5 @@
 import { officeRoute, randomSource } from "./kampf.mjs";
-import { startingTalentBranch, talentEffects, updateTalents } from "./spielertalente.mjs?v=1";
+import { startingTalentBranch, talentEffects, updateTalents } from "./spielertalente.mjs?v=2";
 import { BOSSES, CARD_ITEMS, CARTON_COVER, CONSUMABLES, FIGURES, ITEMS, MEALS, PLAYABLE, START_CARDS, START_ITEMS } from "./spielwerte.mjs?v=15";
 
 export const MAX_FOCUS = 5;
@@ -435,8 +435,8 @@ function overtimeAwards(result, useCards) {
       { name: "Blitzkrieg",
         detail: result.attacks === 1 ? "1 eigener Angriff" : `${result.attacks} eigene Angriffe · Ziel 1`,
         value: result.attacks === 1 ? 5 : 0 },
-      { name: "Sieg ohne MP",
-        detail: result.usedMp ? "Eigene MP eingesetzt" : "Keine eigene MP eingesetzt",
+      { name: "Sieg ohne Trickkarten",
+        detail: result.usedMp ? "Eigene Trickkarte eingesetzt" : "Keine eigene Trickkarte eingesetzt",
         value: result.usedMp ? 0 : 5 },
     ] : []),
     { name: "Sieg ohne Schaden", detail: `${result.netDamage} LP Verlust nach Heilung`, value: result.netDamage === 0 ? 5 : 0 },

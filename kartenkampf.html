@@ -334,6 +334,22 @@
   #slots .combat-slot > .combat-card { border-color: var(--slot-line); }
   #slots .carried-slot { --slot-line: var(--carry-marker); }
   #enemy-slots .carried-slot > .combat-card { border-color: var(--carry-marker); }
+  #slots .combat-card[aria-pressed="true"] {
+    border-color: var(--carry-marker);
+    box-shadow: inset 0 0 0 2px #19543f;
+  }
+  #slots .combat-card[aria-pressed="true"]::before,
+  #slots .combat-card[aria-pressed="true"]::after {
+    content: ""; position: absolute; z-index: 1; pointer-events: none;
+  }
+  #slots .combat-card[aria-pressed="true"]::before {
+    inset-block-start: 2px; inset-inline-end: 2px; width: 18px; height: 18px;
+    border: 1px solid var(--carry-marker); border-radius: 50%; background: #19543f;
+  }
+  #slots .combat-card[aria-pressed="true"]::after {
+    inset-block-start: 5px; inset-inline-end: 8px; width: 6px; height: 10px;
+    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
   .carry-mark {
     position: absolute; z-index: 2; inset-block-start: 3px;
     inset-inline-end: max(3px, calc((100% - var(--card-width)) / 2 + 3px));
@@ -363,6 +379,9 @@
   .attached-mps .robin-mp { background: #553b78; color: #fff3ff; }
   .attached-mps.compact { top: 3px; width: min(52px, 100%); }
   .attached-mps.compact span { aspect-ratio: auto; }
+  .attached-mps.pending-tricks {
+    inset-inline-end: max(1px, calc((100% - var(--card-width)) / 2 + 1px)); opacity: .7;
+  }
   .slot-risk {
     color: var(--multiplier-face); text-align: center; white-space: nowrap; font-weight: 750;
     font-size: clamp(.5rem, calc(var(--card-height) * .12), .65rem); line-height: 1.2;
@@ -563,7 +582,7 @@
       <span class="layout-label"></span>
       <button type="button" class="layout-values" id="enemy-base-stats" aria-haspopup="dialog" aria-controls="combat-stats">Basiswert <span class="layout-base"></span> <span class="layout-adjustment" hidden></span></button>
     </h2>
-    <div class="mp-row" id="robin-mps" aria-label="Robins MPs">
+    <div class="mp-row" id="robin-mps" aria-label="Robins Trickkarten">
       <div class="manipulations" id="robin-mp-slots"></div>
     </div>
   </div>
@@ -633,12 +652,8 @@
           </div>
         </div>
       </div>
-      <section class="combat-text" id="center-strip" aria-label="Kampfverlauf" tabindex="0">
-        <p id="hint"></p>
-        <p id="preview" aria-live="polite" hidden></p>
-        <p id="mp-reveal" role="status" hidden></p>
-        <p id="combat-effect" role="status" hidden></p>
-        <p id="log" role="status"></p>
+      <section class="combat-text" id="center-strip" aria-label="Nächster Schritt" tabindex="0">
+        <p id="hint" role="status"></p>
       </section>
     </div>
     <div class="side side-player" id="player-side">
@@ -684,6 +699,6 @@
 </dialog>
 <script src="figuren-basiswerte.js"></script>
 <script src="startkarten.js?v=1"></script>
-<script src="kartenkampf.js?v=44"></script>
+<script src="kartenkampf.js?v=46"></script>
 </body>
 </html>
