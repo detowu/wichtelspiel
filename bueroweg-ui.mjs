@@ -7,7 +7,6 @@ import { aboCardFor, BOSSES, FIGURES, GROUPS, START_CARDS, STAT_BADGES } from ".
 
 const panel = document.querySelector("#game");
 const seedInput = document.querySelector("#seed");
-const logButton = document.querySelector("#open-log");
 const sound = document.querySelector("#speech-sound");
 const paths = {
   "Raum 1": "raum-1", "Raum 2": "raum-2", "Raum 3": "raum-3", "Raum 4": "raum-4", "Raum 5": "raum-5",
@@ -96,6 +95,15 @@ function status(step, location) {
 function heading(step, title, location) {
   status(step, location);
   el(panel, "h2", title, "office-heading");
+}
+
+function deckLink(parent, title, action, isBack = false) {
+  const link = button(parent, "", action);
+  link.className = isBack ? "office-deck-back office-arrow-back" : "office-deck-teaser";
+  el(link, "span", "‹", "office-deck-arrow").setAttribute("aria-hidden", "true");
+  el(link, "span", title, isBack ? "" : "office-loadout-title");
+  el(link, "span", "›", "office-deck-arrow").setAttribute("aria-hidden", "true");
+  return link;
 }
 
 function portrait(parent, figure) {
@@ -365,16 +373,16 @@ function setup(step) {
     return { number, denominator, fill: el(track, "span") };
   });
   const updateRadar = radar(el(plot, "span", "", "office-radar-layer"), initialAxes);
-  const back = deckLink(picker, "Zurück", 0, true);
+  const back = selectionDeckLink(picker, "Zurück", 0, true);
   const loadout = el(track, "section", "", "office-specials-page office-deck-card");
-  const forward = deckLink(loadout, "Skilltree", 1);
+  const forward = selectionDeckLink(loadout, "Skilltree", 1);
   const skilltreeHeading = el(loadout, "h2", "Skilltree", "office-heading office-loadout-title");
   skilltreeHeading.tabIndex = -1;
   const loadoutContent = el(loadout, "div", "", "office-loadout office-skilltree-scroll");
   const skilltree = el(loadoutContent, "section", "", "office-skilltree");
-  const equipmentBack = deckLink(loadout, "Zurück", 1, true);
+  const equipmentBack = selectionDeckLink(loadout, "Zurück", 1, true);
   const equipment = el(track, "section", "", "office-equipment-page office-deck-card");
-  const equipmentForward = deckLink(equipment, "Abo-Karte", 2);
+  const equipmentForward = selectionDeckLink(equipment, "Abo-Karte", 2);
   const skilltreeAtEnd = () => loadoutContent.scrollHeight - loadoutContent.clientHeight - loadoutContent.scrollTop <= 2;
   let endSwipe;
   loadoutContent.addEventListener("wheel", event => {
@@ -401,6 +409,7 @@ function setup(step) {
   const equipmentHeading = el(equipment, "h2", "Abo-Karte", "office-heading office-loadout-title");
   equipmentHeading.tabIndex = -1;
   const equipmentContent = el(equipment, "div", "", "office-loadout");
+  el(equipmentContent, "p", "Deine Abo-Karte ist in jedem Kampf verfügbar. Du kannst sie pro Kampf einmal ausspielen und beim Zugwechsel mitnehmen.", "office-abo-rule office-muted");
   const equipmentLayout = el(equipmentContent, "div", "", "office-equipment-layout");
   const itemGallery = el(equipmentLayout, "div", "", "office-item-gallery");
   itemGallery.setAttribute("role", "region");
@@ -412,10 +421,10 @@ function setup(step) {
     cue();
     advance({ character: figureAt(0), item, talentBranch: startingBranch });
   }, { primary: true, disabled: true });
-  const directoryBack = deckLink(equipment, "Zurück zur Abo-Karte", 2, true);
+  const directoryBack = selectionDeckLink(equipment, "Zurück zur Abo-Karte", 2, true);
   const directory = el(track, "section", "", "office-directory-page office-deck-card");
   const directoryTitle = "Begegnungen";
-  const directoryForward = deckLink(directory, directoryTitle, 3);
+  const directoryForward = selectionDeckLink(directory, directoryTitle, 3);
   const directoryHeading = el(directory, "h2", directoryTitle, "office-heading office-loadout-title");
   directoryHeading.tabIndex = -1;
   const directoryContent = el(directory, "div", "", "office-directory-content");
@@ -426,15 +435,10 @@ function setup(step) {
   const directoryEntries = el(directoryLayout, "div", "", "office-directory-entries");
   const deckCards = [picker, loadout, equipment, directory];
 
-  function deckLink(parent, title, index, isBack = false) {
-    const link = button(parent, "", () => {
+  function selectionDeckLink(parent, title, index, isBack = false) {
+    return deckLink(parent, title, () => {
       if (activeCard !== index) snapDeck(index);
-    });
-    link.className = isBack ? "office-deck-back office-arrow-back" : "office-deck-teaser";
-    el(link, "span", "‹", "office-deck-arrow").setAttribute("aria-hidden", "true");
-    el(link, "span", title, isBack ? "" : "office-loadout-title");
-    el(link, "span", "›", "office-deck-arrow").setAttribute("aria-hidden", "true");
-    return link;
+    }, isBack);
   }
 
   function showDirectory(bosses) {
@@ -870,7 +874,7 @@ function setup(step) {
   itemDetail.setAttribute("aria-live", "polite");
   const itemSummary = el(itemDetail, "div", "", "office-item-summary");
   itemSummary.hidden = true;
-  const description = el(itemDetail, "p", "Deine Abo-Karte liegt zu Beginn jedes Kampfs neben den sechs Zufallskarten.", "office-muted");
+  const description = el(itemDetail, "p", "Tippe eine Karte an, um ihre Wirkung für deine Figur zu sehen.", "office-muted");
   function showItemDescription(id) {
     const card = aboCardFor(START_CARDS[id], figureAt(0));
     description.textContent = card.description + (card.aboHeal ? " Einmal pro Kampf, sobald LP fehlen." : "");
@@ -920,22 +924,37 @@ function roundReport(parent, step) {
 }
 
 function resultScreen(step) {
-  log.push(step.result);
-  logButton.hidden = false;
-  heading({ ...step, player: undefined }, step.result.won ? (step.finished ? "Feierabend!" : "Kampf gewonnen") : "Ausgeschieden", step.result.room);
-  el(panel, "p", step.result.won ? `${FIGURES[step.result.id].name} ist besiegt${step.finished ? " ? Feierabend!" : "."}` : "Der Kampf ist verloren. Dein Durchlauf endet hier.", "office-event");
-  const scene = arena(panel, step, step.result.room);
+  const { result, player } = step;
+  log.push(result);
+  const status = el(panel, "div", "", "office-result-status");
+  status.setAttribute("role", "group");
+  status.setAttribute("aria-label", "Kampfstatus");
+  el(status, "time", step.time).dateTime = step.time;
+  el(status, "span", officeRoomName(result.room));
+  el(status, "span", `Runde ${Math.ceil(result.rounds.length / 2)}`);
+
+  const deck = el(panel, "div", "", "office-result-deck");
+  const overview = el(deck, "div", "", "office-result-overview");
+  const scene = arena(overview, step, result.room);
+  scene.classList.add("office-result-arena");
+  if (!result.won) scene.classList.add("office-result-lost");
+  const summary = el(scene, "div", "", "office-result-summary");
+  el(summary, "h2", result.won ? "SIEG!" : "NIEDERLAGE!");
+  if (result.won && step.finished) el(summary, "p", "Feierabend!");
+  if (result.timedOut) el(summary, "p", "Kampflimit erreicht.");
+  el(summary, "p", `${result.damageTaken} LP verloren`);
+  el(summary, "p", `${player.hp} LP übrig`);
   const defeated = el(scene, "div", "", "office-defeated");
-  const opponent = FIGURES[step.result.id];
-  portrait(defeated, opponent);
-  if (step.result.won) {
-    const dizzy = el(defeated, "span", "✦ ✧ ✦", "office-dizzy");
-    dizzy.setAttribute("aria-hidden", "true");
+  const defeatedId = result.won ? result.id : player.id;
+  const figure = FIGURES[defeatedId];
+  const sprite = previewSprite(defeated, figure, defeatedId);
+  const head = sprite.querySelector(".fighter-head");
+  for (const [index, star] of ["✦", "✧", "✦"].entries()) {
+    const orbit = el(head, "span", star, "office-result-star");
+    orbit.style.setProperty("--orbit-index", index);
   }
-  el(defeated, "strong", opponent.name);
-  const summary = el(panel, "p", `${step.result.damageTaken} LP verloren · ${step.player.hp} LP übrig`);
-  if (step.result.timedOut) el(summary, "small", " · Das Kampflimit wurde erreicht.");
-  const statement = el(panel, "section", "", "office-statement");
+  el(defeated, "strong", figure.name);
+  const statement = el(overview, "section", "", "office-statement");
   el(statement, "h3", "Überstundenabrechnung");
   const balance = el(statement, "p", `Kontostand vor dem Kampf ${hours(step.previousHours)} Std.`, "office-statement-balance");
   const reasons = el(statement, "ul", "", "office-awards");
@@ -943,9 +962,9 @@ function resultScreen(step) {
   const amount = value => `${value > 0 ? "+" : ""}${hours(value)}`;
   const rows = step.awards.map(award => {
     const row = el(reasons, "li");
-    const label = el(row, "div");
-    el(label, "strong", award.name);
-    el(label, "small", award.detail);
+    const description = el(row, "div");
+    el(description, "strong", award.name);
+    el(description, "small", award.detail);
     el(row, "span", amount(award.value), "office-award-amount");
     row.dataset.earned = String(award.value > 0);
     return row;
@@ -953,10 +972,31 @@ function resultScreen(step) {
   const totalRow = el(statement, "div", "", "office-statement-total");
   el(totalRow, "strong", "Summe für den Kampf");
   const count = el(totalRow, "strong", `${amount(0)} Std.`);
-  const talents = step.result.won && step.player.talents ? el(panel, "section", "", "office-talents office-skilltree") : null;
-  const after = el(panel, "div", "", "office-after");
+  const talents = result.won && player.talents ? el(deck, "section", "", "office-result-talents") : null;
+  if (talents) talents.hidden = true;
+  const footer = el(panel, "div", "", "office-result-footer");
+  const after = el(footer, "div", "", "office-after");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let revealed = false;
+  let openTalents;
+  let closeTalents;
+  let touchStart;
+  deck.addEventListener("touchstart", event => {
+    if (event.touches.length !== 1 || event.target.closest("button")) { touchStart = undefined; return; }
+    const { clientX, clientY } = event.touches[0];
+    touchStart = { clientX, clientY, atTop: !talents?.querySelector(".office-talents")?.scrollTop };
+  }, { passive: true });
+  deck.addEventListener("touchend", event => {
+    if (!touchStart || !openTalents) return;
+    const dx = event.changedTouches[0].clientX - touchStart.clientX;
+    const dy = event.changedTouches[0].clientY - touchStart.clientY;
+    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 55) {
+      if (talents.hidden && dy < 0 && deck.scrollHeight <= deck.clientHeight + 1) openTalents();
+      else if (!talents.hidden && dy > 0 && touchStart.atTop) closeTalents();
+    }
+    touchStart = undefined;
+  }, { passive: true });
+  deck.addEventListener("touchcancel", () => { touchStart = undefined; });
   function reveal() {
     if (revealed) return;
     revealed = true;
@@ -966,8 +1006,33 @@ function resultScreen(step) {
     rows.forEach(row => row.removeAttribute("data-current"));
     count.textContent = `${amount(step.player.hours - step.previousHours)} Std.`;
     balance.textContent = `Neuer Kontostand ${hours(step.player.hours)} Std.`;
-    const draft = talents ? talentEditor(talents, step.player.id, step.player.talents) : undefined;
-    button(after, step.finished || !step.result.won ? "Durchlauf ansehen" : "Weitergehen",
+    let draft;
+    if (talents) {
+      const editor = el(talents, "div", "", "office-talents office-skilltree");
+      draft = talentEditor(editor, player.id, player.talents);
+      const title = editor.querySelector("h2");
+      title.tabIndex = -1;
+      const navigation = el(footer, "div", "", "office-result-navigation");
+      const teaser = deckLink(navigation, "Skilltree", () => openTalents());
+      const back = deckLink(navigation, "Überstundenabrechnung", () => closeTalents(), true);
+      back.hidden = true;
+      openTalents = () => {
+        overview.hidden = true;
+        talents.hidden = false;
+        teaser.hidden = true;
+        back.hidden = false;
+        deck.scrollTop = 0;
+        title.focus({ preventScroll: true });
+      };
+      closeTalents = () => {
+        talents.hidden = true;
+        overview.hidden = false;
+        back.hidden = true;
+        teaser.hidden = false;
+        teaser.focus({ preventScroll: true });
+      };
+    }
+    button(after, step.finished || !result.won ? "Durchlauf ansehen" : "Weitergehen",
       () => advance({ talents: draft }), { primary: true });
   }
   const skip = step.result.won && !reduced ? button(after, "Animation überspringen", reveal) : undefined;
@@ -1069,6 +1134,7 @@ function finished(run) {
   el(panel, "p", `${run.summary.remainingHP} LP · ${hours(run.summary.hours)} Überstunden · Seed ${run.seed}`);
   button(panel, "Neuer Zufallsdurchlauf", () => start(randomSeed()), { primary: true });
   button(panel, "Gleichen Seed wiederholen", () => start(run.seed));
+  if (log.length) button(panel, "Kampfprotokoll", showLog);
 }
 
 let disposeCardRoundLayout;
@@ -1107,7 +1173,7 @@ function cardRoundScreen(step) {
       },
     });
   }, { once: true });
-  frame.src = "./kartenkampf.html?bueroweg=58";
+  frame.src = "./kartenkampf.html?bueroweg=60";
   const viewport = window.visualViewport;
   const fitFrame = () => {
     const height = viewport?.scale === 1 ? viewport.height : window.innerHeight;
@@ -1132,8 +1198,10 @@ function showScreen() {
   disposeCardRoundLayout?.();
   disposeCardRoundLayout = undefined;
   panel.classList.toggle("office-card-mode", screen.value?.type === "card-round");
+  panel.classList.toggle("office-result-mode", screen.value?.type === "result");
   panel.textContent = "";
   (screen.done ? finished : screens[screen.value.type])(screen.value);
+  if (screen.value?.type === "result") window.scrollTo(0, 0);
 }
 
 function advance(action) {
@@ -1165,11 +1233,10 @@ function titleScreen(seed) {
   play.className = "office-title-play";
 }
 
-function start(seed) {
+export function start(seed, run = playOffice(seed, { combat: "cards" })) {
   document.body.classList.remove("office-title-screen");
-  game = playOffice(seed, { combat: "cards" });
+  game = run;
   log = [];
-  logButton.hidden = true;
   seedInput.value = seed;
   document.querySelector(".run-settings").open = false;
   advance();
@@ -1187,7 +1254,6 @@ document.querySelector("#new-game").addEventListener("submit", event => {
   if (/^\d+$/.test(seedInput.value) && Number(seedInput.value) <= 0xffffffff) start(Number(seedInput.value));
 });
 document.querySelector("#random-game").addEventListener("click", () => start(randomSeed()));
-logButton.addEventListener("click", showLog);
 sound.addEventListener("change", () => {
   if (sound.checked) enableAudio();
   else stopPreviewVoice();

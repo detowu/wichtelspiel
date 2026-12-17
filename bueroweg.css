@@ -110,7 +110,9 @@ body:has(.office-card-mode) > main { margin-bottom: 0; }
 .office .office-deck-card[data-active="true"] > .office-deck-teaser { display: none; }
 .office-loadout, .office-directory-content { flex: 1; min-height: 0; padding: 0 .6rem .45rem; }
 .office-loadout, .office-directory-content { overflow: hidden; overflow: clip; }
-.office-equipment-layout { display: grid; grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); gap: .75rem; height: 100%; }
+.office-equipment-page .office-loadout { display: flex; flex-direction: column; }
+.office .office-abo-rule { margin: 0 0 .45rem; line-height: 1.25; }
+.office-equipment-layout { display: grid; grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); gap: .75rem; flex: 1; min-height: 0; }
 .office .office-loadout-attacks > p { margin: 0 0 .35rem; }
 .office-profile-content, .office-loadout-layout, .office-directory-content > div { transform-origin: top center; }
 .office-loadout-footer { padding: .2rem .6rem .45rem; }
@@ -486,32 +488,91 @@ body:has(.office-card-mode) > main { margin-bottom: 0; }
 .office-fighter:last-child .office-cartons { left: -0.5rem; transform: rotate(6deg); }
 .office-cartons i { border: 1px solid #392316; border-radius: 2px; background: linear-gradient(90deg, #b27b44 42%, #eed099 42% 60%, #c39561 60%); grid-row: 2; }
 .office-cartons i:nth-child(3) { grid-row: 1; grid-column: 1; transform: translateX(50%); }
-.office-defeated { display: grid; justify-items: center; align-self: end; padding: 2rem 0 1.7rem; transform: rotate(-7deg); }
-.office-defeated strong { text-shadow: 0 2px 6px #000; }
-.office-dizzy { position: absolute; top: .8rem; color: var(--office-gold); animation: dizzy 1.5s ease-in-out infinite alternate; }
+body:has(.office-result-mode) > main { width: min(100%, 470px); margin: 0 auto; }
+body:has(.office-result-mode) > main > header { display: none; }
+.office.office-result-mode {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 5px;
+  height: 100dvh; padding: 5px 8px max(5px, env(safe-area-inset-bottom)); border: 0;
+  background: transparent;
+}
+.office-result-mode > * + * { margin-top: 0; }
+.office-result-status {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px;
+  font-size: .82rem; font-weight: 650; line-height: 1.2; color: #e1efdf;
+}
+.office-result-status > * {
+  display: grid; place-items: center; min-height: 28px; padding: 4px 6px;
+  border: 1px solid #6f8b78; border-radius: 6px; background: #20362e; text-align: center;
+}
+.office-result-status time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.office-result-deck { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.office-result-overview { display: grid; gap: 5px; }
+.office-result-arena {
+  grid-template-columns: minmax(0, 1fr) minmax(6rem, 38%);
+  align-items: center; min-height: clamp(98px, 17dvh, 155px); padding: 4px .65rem; border-radius: 9px;
+}
+.office-result-summary { text-shadow: 0 1px 5px #000; }
+.office-result-summary h2 { margin: 0 0 .18rem; color: var(--office-gold); font-size: clamp(1.48rem, 7vw, 2.25rem); }
+.office-result-lost h2 { color: #ffc2b4; }
+.office-result-summary p { margin: 0; font-size: .8rem; }
+.office-defeated { display: grid; justify-items: center; text-align: center; font-size: .74rem; line-height: 1.1; text-shadow: 0 1px 5px #000; }
+.office-defeated .fighter-sprite {
+  --head-size: clamp(36px, 7dvh, 59px); --body-size: calc(var(--head-size) * .8); --stick: #ffcab5;
+  --orbit-radius: calc(var(--head-size) * .61);
+  transform: rotate(-7deg); margin: 9px 0 .15rem;
+}
+.office-defeated .fighter-head { position: relative; }
+.office-result-lost .fighter-sprite { --stick: #b6ffd5; }
+.office-defeated .stick-body { filter: drop-shadow(1px 0 #181719) drop-shadow(-1px 0 #181719) drop-shadow(0 1px #181719); }
+.office-result-star {
+  position: absolute; z-index: 2; top: 36%; left: 50%; pointer-events: none;
+  color: #ffe192; font-size: .82rem; line-height: 1; text-shadow: 0 0 4px #542900;
+  --orbit-start: calc(var(--orbit-index) * 120deg);
+  transform: translate(-50%, -50%) rotate(var(--orbit-start)) translateX(var(--orbit-radius));
+  animation: office-result-orbit 1.8s linear infinite;
+}
+@keyframes office-result-orbit {
+  from { transform: translate(-50%, -50%) rotate(var(--orbit-start)) translateX(var(--orbit-radius)) rotate(calc(-1 * var(--orbit-start))); }
+  to { transform: translate(-50%, -50%) rotate(calc(360deg + var(--orbit-start))) translateX(var(--orbit-radius)) rotate(calc(-360deg - var(--orbit-start))); }
+}
 .office-statement {
-  padding: .65rem .75rem;
+  padding: .32rem .8rem;
   border: 1px solid #536353;
-  border-radius: .65rem;
+  border-radius: 9px;
   background: #17241d;
 }
-.office-statement h3, .office-statement .office-statement-balance { margin: 0 0 .35rem; }
+.office-statement h3 { margin: 0; font-size: .95rem; }
+.office-statement .office-statement-balance { margin: 0 0 .15rem; font-size: .72rem; }
 .office-statement-balance, .office-awards small { color: var(--office-dim); }
 .office-awards { list-style: none; margin: 0; padding: 0; }
 .office-awards li, .office-statement-total {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  align-items: baseline;
-  gap: .55rem;
-  padding: .38rem 0;
+  align-items: center;
+  gap: .3rem;
+  padding: clamp(.035rem, calc(1.2dvh - 7px), .38rem) 0;
+  font-size: clamp(.76rem, 3.35vw, .9rem); line-height: 1.08;
 }
+.office-awards li { grid-template-columns: minmax(0, 1fr) 4ch; }
+.office-statement-total { grid-template-columns: minmax(0, 1fr) max-content; }
 .office-awards li + li { border-top: 1px solid #35473c; }
 .office-awards li[data-current] { background: #344333; }
-.office-awards small { display: block; font-size: .78rem; }
-.office-award-amount { color: var(--office-dim); font-variant-numeric: tabular-nums; }
+.office-awards small { display: block; font-size: clamp(.66rem, 2.85vw, .77rem); }
+.office-award-amount { color: var(--office-dim); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .office-awards [data-earned="true"] .office-award-amount { color: var(--office-gold); }
 .office-statement-total { color: var(--office-gold); border-top: 1px solid #798875; }
-.office-after { display: flex; flex-wrap: wrap; gap: .5rem; }
+.office-result-footer { display: grid; gap: 5px; }
+.office-after button { width: 100%; }
+.office .office-result-navigation button {
+  position: static; width: 100%; color: var(--office-gold);
+  min-height: 44px; height: auto; border: 1px solid var(--office-line); border-radius: 9px;
+  background: var(--office-card);
+}
+.office .office-result-navigation .office-deck-teaser .office-loadout-title { font-size: 1rem; }
+.office-result-talents { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr); }
+.office-result-talents .office-talents {
+  overflow: auto; overscroll-behavior: contain; padding: .4rem;
+  border: 1px solid var(--office-line); border-radius: 9px; background: var(--office-card);
+}
 .office-loadout.office-skilltree-scroll { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .office-skilltree-card-header {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -581,7 +642,6 @@ body:has(.office-card-mode) > main { margin-bottom: 0; }
 .loot-star-right { --star-edge: 28%; --star-land: 14%; --trail: -1; }
 .loot-star i { position: absolute; top: 0; left: 0; opacity: 0; font-size: .65rem; font-style: normal; animation: star-particle 1.08s calc(var(--particle) * .012s) both; }
 .loot-star span { display: inline-block; animation: star-burst 1.04s both; }
-@keyframes dizzy { from { transform: translateX(-8px) rotate(-8deg); } to { transform: translateX(8px) rotate(8deg); } }
 @keyframes star-flight {
   0% { top: 73%; left: 50%; transform: translate(-50%, -50%); }
   33% { top: 17%; left: calc(50% + var(--star-edge)); transform: translate(-50%, -50%) rotate(100deg); }
@@ -678,7 +738,7 @@ body:has(.office-card-mode) > main { margin-bottom: 0; }
 @media (prefers-reduced-motion: reduce) {
   .office-deck-specials .office-special-pending button, .office-deck-equipment .office-item-pending button,
   .office-deck-equipment .office-start-hint:not(:disabled) { animation: none; }
-  .office-dizzy, .office-figure-name span, .office-preview-snow::before, .office-preview-snow::after { animation: none; }
+  .office-result-star, .office-figure-name span, .office-preview-snow::before, .office-preview-snow::after { animation: none; }
   .office-sliding .office-preview-card, .office-stat-track span,
   .office-stat-label, .office-stat-value, .office-stat-track, .radar-plot, .radar-labels { transition: none; }
 }

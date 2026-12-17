@@ -1082,12 +1082,7 @@ function renderCombatStats(side) {
   const opponent = byId((fighter === "player" ? "enemy" : "player") + "-group").cloneNode(true);
   group.removeAttribute("id");
   opponent.removeAttribute("id");
-  const pairing = byId("combat-stats-group");
-  if (group.dataset.group === opponent.dataset.group) {
-    pairing.replaceChildren(group, " · Kein Gruppenvorteil");
-  } else {
-    pairing.replaceChildren(group, " gegen ", opponent);
-  }
+  byId("combat-stats-group").replaceChildren(group, " vs. ", opponent);
   const values = document.createDocumentFragment();
   for (const { key, base, current, percent, changes, note } of rows) {
     const row = values.appendChild(document.createElement("tr"));
@@ -1112,7 +1107,15 @@ function renderCombatStats(side) {
     const list = details.appendChild(document.createElement("ul"));
     for (const [amount, source] of visibleChanges) {
       const item = list.appendChild(document.createElement("li"));
-      item.appendChild(document.createElement("span")).textContent = source;
+      const label = item.appendChild(document.createElement("span"));
+      if (source.startsWith("Gruppenvorteil ")) {
+        const pairing = document.createElement("span");
+        pairing.className = "combat-stat-pairing";
+        pairing.append(group.cloneNode(true), " vs. ", opponent.cloneNode(true));
+        label.append("Gruppenvorteil ", pairing);
+      } else {
+        label.textContent = source;
+      }
       const change = item.appendChild(document.createElement("span"));
       change.textContent = signed(amount) + (percent ? " %-Pkt." : "");
       change.dataset.change = (key === "miss" ? amount < 0 : amount > 0) ? "good" : "bad";
