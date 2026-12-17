@@ -1,4 +1,4 @@
-import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=31";
+import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=32";
 import { button, el } from "./bueroweg-dom.mjs";
 import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=9";
 import { statChange, statTag } from "./bueroweg-stat-tags.mjs?v=2";

@@ -837,7 +837,7 @@ function figurenstimmeDatei(id) {
     { name: "Pizza von L\u2019ostaria", description: "+5 LP und beim n\xE4chsten Auftakt \u22128 Prozentpunkte MISS.", heal: 5, opening: { miss: -8 } }
   ];
 
-  // prototyp/bueroweg.mjs?v=31
+  // prototyp/bueroweg.mjs?v=32
   var MAX_FOCUS = 5;
   var INVENTORY_SIZE = 4;
   var CRITICAL_DAMAGE_BONUS = 30;
@@ -1186,6 +1186,7 @@ function figurenstimmeDatei(id) {
     const rounds = [];
     const startingHP = player.hp;
     let damageTaken = 0;
+    let attacks = 0;
     let bestAttack = 0;
     let bestDefense = 0;
     const MAX_ROUNDS = 40;
@@ -1261,7 +1262,10 @@ function figurenstimmeDatei(id) {
       }
       if (useCards) {
         const { attack, defense } = (_j = command.cards) != null ? _j : {};
-        if (command.phase === "attack" && Number.isFinite(attack)) bestAttack = Math.max(bestAttack, attack);
+        if (command.phase === "attack") {
+          attacks++;
+          if (Number.isFinite(attack)) bestAttack = Math.max(bestAttack, attack);
+        }
         if (command.phase === "defense" && Number.isFinite(defense)) {
           bestDefense = Math.max(bestDefense, defense);
         }
@@ -1319,6 +1323,7 @@ function figurenstimmeDatei(id) {
       targetRounds,
       bestAttack,
       bestDefense,
+      ...useCards ? { attacks } : {},
       cartons: player.cartons,
       timedOut: player.hp > 0 && enemy.hp > 0,
       ...encounter
@@ -1340,6 +1345,11 @@ function figurenstimmeDatei(id) {
       { name: "Starker Angriff", detail: `${result.bestAttack} Angriff \xB7 Ziel ${attackGoal}`, value: result.bestAttack >= attackGoal ? 3 : 0 },
       { name: "Starke Abwehr", detail: `${result.bestDefense} Abwehr \xB7 Ziel ${defenseGoal}`, value: result.bestDefense >= defenseGoal ? 3 : 0 },
       { name: "Schneller Sieg", detail: `${duration} \xB7 h\xF6chstens ${quickFight}`, value: turns <= quickFight ? 5 : 0 },
+      ...useCards ? [{
+        name: "Blitzkrieg",
+        detail: result.attacks === 1 ? "1 eigener Angriff" : `${result.attacks} eigene Angriffe \xB7 Ziel 1`,
+        value: result.attacks === 1 ? 5 : 0
+      }] : [],
       { name: "Sieg ohne Schaden", detail: `${result.netDamage} LP Verlust nach Heilung`, value: result.netDamage === 0 ? 5 : 0 },
       { name: "Langer Kampf", detail: `${duration} \xB7 mindestens ${longFight}`, value: turns >= longFight ? 2 : 0 }
     ].map((award) => result.won ? award : { ...award, value: 0 });
