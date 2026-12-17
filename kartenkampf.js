@@ -75,14 +75,21 @@ function start() {
   render();
 }
 
-function newCycle() {
+function newCycle(frozen = null) {
+  const phase = random() < 0.5 ? "attack" : "defense";
+  const slots = [null, null, null];
+  if (frozen?.side === "player") slots[state.slots.indexOf(frozen.target)] = frozen.target;
+  const hand = drawHand(slots);
+  const pinnedRobin = frozen?.side === "robin" ? frozen.target : null;
+  const robin = draw(robinCards, pinnedRobin ? 2 : 3, pinnedRobin);
+  if (pinnedRobin) robin.splice(state.robin.indexOf(pinnedRobin), 0, pinnedRobin);
   state.round++;
   Object.assign(state, {
-    phase: random() < 0.5 ? "attack" : "defense", second: false, step: "layout",
-    slots: [null, null, null], hand: drawHand(), dealPending: true, fanFocus: -1, turningCards: [],
-    flyingCards: new Set(), attachments: [], robin: draw(robinCards, 3),
+    phase, second: false, step: "layout",
+    slots, hand, dealPending: true, fanFocus: -1, turningCards: [],
+    flyingCards: new Set(), attachments: [], robin,
     mods: drawManipulations(),
-    selected: null, carried: null, robinCarried: null, activeMod: null, muted: null, frozen: null,
+    selected: null, carried: null, robinCarried: null, activeMod: null, muted: null, frozen,
     robinSpent: [false, false], robinMoves: [], robinLocked: null, lastTotals: null,
   });
 }
@@ -355,7 +362,6 @@ function reserveCards(side) {
 function canTarget(mod, side, card) {
   if (!mod || mod.spent || !card) return false;
   if (mod.id === "swap") return reserveCards(side).length > 0;
-  if (mod.id === "freeze") return !state.second;
   if (mod.id === "mute") return card !== state.muted;
   if (mod.id === "weaken") return card[faceFor(card, statFor(side))] < 0 && card !== state.muted;
   return true;
@@ -997,7 +1003,7 @@ async function resolvePhase() {
   if (frozen) {
     const side = cardSide(frozen.target);
     state.frozen = { target: frozen.target, side, face: activeFace(frozen.target, statFor(side)) };
-  }
+  } else state.frozen = null;
   for (const mod of state.mods) {
     if (!mod.target) continue;
     if (mod.id === "mute") state.muted = mod.target;
@@ -1026,7 +1032,7 @@ async function resolvePhase() {
   if (!state.player || !state.enemy) {
     state.step = "end";
   } else if (state.second) {
-    newCycle();
+    newCycle(state.frozen);
   } else {
     state.phase = opposite(state.phase);
     state.second = true;
