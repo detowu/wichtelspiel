@@ -6,7 +6,7 @@
   <title>Showdown unterm Weihnachtsbaum</title>
   <link rel="stylesheet" href="./kampflayout.css">
   <link rel="stylesheet" href="./stat-tags.css?v=1">
-  <link rel="stylesheet" href="./bueroweg.css?v=112">
+  <link rel="stylesheet" href="./bueroweg.css?v=115">
 </head>
 <body>
   <main>
@@ -219,7 +219,7 @@ function figurenstimmeDatei(id) {
       art: { name: "Artists", code: "ART" },
       management: { name: "Gesch\xE4ftsf\xFChrung", code: "CEO" }
     };
-    function groupEffects3(group, opponent) {
+    function groupEffects4(group, opponent) {
       if (opponent === "management" && ["it", "project", "art"].includes(group)) {
         return { miss: [8, "Gruppenvorteil " + groups.management.code] };
       }
@@ -228,10 +228,10 @@ function figurenstimmeDatei(id) {
       if (group === "project" && opponent === "art") return { guard: [2, "Gruppenvorteil " + groups.project.code] };
       return {};
     }
-    return { groups, groupEffects: groupEffects3 };
+    return { groups, groupEffects: groupEffects4 };
   })();
 
-  // prototyp/startkarten.js?v=2
+  // prototyp/startkarten.js?v=5
   var aboCardCatalog = Object.freeze({
     karton: {
       name: "Karton",
@@ -287,8 +287,7 @@ function figurenstimmeDatei(id) {
       attack: 1,
       defense: 4,
       keepFace: true,
-      effectLabel: "Mitnahme h\xE4lt die Seite fest",
-      description: "Nimmst du die Karte mit, bleibt ihre zuletzt aktive Seite oben. So bleiben auch die schwachen +1 kleben, wenn du sie aus dem Angriff mitnimmst."
+      description: "Klebt fest, dreht sich nicht."
     },
     aktentasche: {
       name: "Aktentasche",
@@ -296,8 +295,8 @@ function figurenstimmeDatei(id) {
       attack: -2,
       defense: 4,
       firstSlotDefense: 2,
-      effectLabel: "Links: +2 Abwehr",
-      description: "H\xE4ltst du die Tasche im linken Slot mit der Abwehrseite nach vorn, gibt sie dir +2 Abwehr extra. Beim Angriff ist sie dir im Weg."
+      effectLabel: "+2 Abwehr ganz links",
+      description: "Liegt die Aktentasche in deiner Abwehr ganz links und zeigt oben +4, gibt sie insgesamt +6 Abwehr."
     }
   });
   globalThis.wichtelStartkarten = aboCardCatalog;
@@ -965,8 +964,8 @@ function figurenstimmeDatei(id) {
   }
   function chanceSheet(actor, opponent, action, opposingAction, own, other, climate, opening, ownItem, otherItem, items) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
-    const figure3 = FIGURES2[actor.id];
-    const traits = actor.baseStats ? { ...figure3, ...actor.baseStats } : figure3;
+    const figure4 = FIGURES2[actor.id];
+    const traits = actor.baseStats ? { ...figure4, ...actor.baseStats } : figure4;
     const opponentTraits = FIGURES2[opponent.id];
     const passive = (_b = (_a = items[actor.gear]) == null ? void 0 : _a.passive) != null ? _b : {};
     const { stats: talents } = talentEffects(actor.id, actor.talents);
@@ -1172,11 +1171,11 @@ function figurenstimmeDatei(id) {
     const specials = FIGURES2[enemy.id].specials;
     const item = boss && round >= 2 && !enemy.gearUsed ? { id: enemy.gear, index: "gear" } : void 0;
     const index = (_a = boss == null ? void 0 : boss.schedule[round]) != null ? _a : 0;
-    const special3 = specials[index];
+    const special4 = specials[index];
     const scheduled = (boss == null ? void 0 : boss.schedule[round]) !== void 0;
-    const useSpecial = useCards ? scheduled : (scheduled || round % 3 === 0) && limit(enemy.focus + ((_d = (_c = (_b = ITEMS2[item == null ? void 0 : item.id]) == null ? void 0 : _b.effect) == null ? void 0 : _c.focus) != null ? _d : 0), 0, MAX_FOCUS) >= special3.cost;
+    const useSpecial = useCards ? scheduled : (scheduled || round % 3 === 0) && limit(enemy.focus + ((_d = (_c = (_b = ITEMS2[item == null ? void 0 : item.id]) == null ? void 0 : _b.effect) == null ? void 0 : _c.focus) != null ? _d : 0), 0, MAX_FOCUS) >= special4.cost;
     if (useSpecial) {
-      return { action: { type: "special", special: special3, boost: false }, item };
+      return { action: { type: "special", special: special4, boost: false }, item };
     }
     return { action: { type: round % 4 === 0 || random() < 0.12 ? "guard" : "attack", boost: false }, item };
   }
@@ -1244,9 +1243,9 @@ function figurenstimmeDatei(id) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v;
     const { stage, id, room, climate } = encounter;
     const boss = BOSSES[id];
-    const figure3 = FIGURES2[id];
+    const figure4 = FIGURES2[id];
     const balance = useCards ? CARD_ENCOUNTER_BALANCE[stage] : void 0;
-    const enemyHP = balance ? Math.round(figure3.hp * balance.scale) : boss ? id === "finale" ? 32 : 21 + stage : 13 + stage * 2;
+    const enemyHP = balance ? Math.round(figure4.hp * balance.scale) : boss ? id === "finale" ? 32 : 21 + stage : 13 + stage * 2;
     const enemy = {
       id,
       hp: enemyHP,
@@ -1258,10 +1257,10 @@ function figurenstimmeDatei(id) {
     };
     if (balance) {
       enemy.baseStats = {
-        attack: Math.round(figure3.attack * balance.scale),
-        guard: Math.round(figure3.guard * balance.scale),
-        miss: Math.max(0, figure3.miss + balance.miss),
-        critical: Math.max(0, figure3.critical + balance.critical)
+        attack: Math.round(figure4.attack * balance.scale),
+        guard: Math.round(figure4.guard * balance.scale),
+        miss: Math.max(0, figure4.miss + balance.miss),
+        critical: Math.max(0, figure4.critical + balance.critical)
       };
     } else {
       enemy.attackPenalty = 1;
@@ -1447,8 +1446,8 @@ function figurenstimmeDatei(id) {
     };
   }
   function overtimeAwards(result, useCards) {
-    const steps = result.rounds.length;
-    const rounds = useCards ? Math.ceil(steps / 2) : steps;
+    const steps2 = result.rounds.length;
+    const rounds = useCards ? Math.ceil(steps2 / 2) : steps2;
     const quickFight = useCards ? result.targetRounds / 2 : result.targetRounds;
     const duration = `${rounds} ${rounds === 1 ? "Runde" : "Runden"}`;
     const attackGoal = useCards ? 16 : 8;
@@ -1549,7 +1548,7 @@ function figurenstimmeDatei(id) {
     const selectsStartCard = useCards && items.includes(choice.item);
     const legacyItem = START_ITEMS2.includes(choice.item) || choice.item === "energy" ? choice.item : void 0;
     const item = useCards ? selectsStartCard ? void 0 : legacyItem : legacyItem != null ? legacyItem : START_ITEMS2[0];
-    const special3 = [0, 1, 2].includes(choice.special) ? choice.special : 0;
+    const special4 = [0, 1, 2].includes(choice.special) ? choice.special : 0;
     const state = {
       id,
       hp: FIGURES2[id].hp,
@@ -1560,7 +1559,7 @@ function figurenstimmeDatei(id) {
       gearIsSubscription: !!item && !ITEMS2[item].kind,
       opening: {}
     };
-    if (!useCards) Object.assign(state, { focus: 0, special: special3, openingFocus: 0 });
+    if (!useCards) Object.assign(state, { focus: 0, special: special4, openingFocus: 0 });
     if (useCards) Object.assign(state, {
       startCard: selectsStartCard ? choice.item : "karton",
       talents: { points: 1, levels: { [startingTalentBranch(id, choice.talentBranch)]: 1 }, equipped: null }
@@ -1633,7 +1632,7 @@ function figurenstimmeDatei(id) {
       ...context,
       branch,
       route,
-      start: { character: id, item, special: special3 },
+      start: { character: id, item, special: special4 },
       summary: { won: complete, remainingHP: state.hp, hours: state.hours, time: clock(fights.filter((entry) => entry.won).length, useCards) },
       fights
     };
@@ -1654,6 +1653,284 @@ function figurenstimmeDatei(id) {
     if (options.pressed !== void 0) node.setAttribute("aria-pressed", options.pressed);
     node.addEventListener("click", click);
     return node;
+  }
+
+  // prototyp/bueroweg-hilfe.mjs
+  var storageKey = "wichtelspiel:tutorial";
+  var steps = {
+    figure: ["Figur w\xE4hlen", "Wische seitlich oder tippe auf die Pfeile. Mit deiner Figur bestreitest du acht K\xE4mpfe bis zum Feierabend."],
+    treeLink: ["Zum Skilltree", "Tippe unten auf \u201ESkilltree\u201C. Dort w\xE4hlst du die erste St\xE4rke deiner Figur."],
+    branch: ["Startast w\xE4hlen", "Tippe auf Kontrolle, Druck oder Timing. Die Stufen zeigen dir, was der Ast sp\xE4ter freischaltet."],
+    aboLink: ["Zur Ausr\xFCstung", "Tippe unten auf \u201EAbo-Karte\u201C."],
+    abo: ["Abo-Karte w\xE4hlen", "Tippe auf eine Karte. Sie steht in jedem Kampf einmal zur Verf\xFCgung."],
+    start: ["Ins erste B\xFCro", "Mit \u201EDurchlauf starten\u201C beginnt dein erster Kampf."],
+    hand: ["Karten auslegen", "Tippe auf Karten in deiner Hand. Sie f\xFCllen die vier Slots deiner Auslage f\xFCr Angriff oder Abwehr."],
+    lock: ["Auslage best\xE4tigen", "Tippe auf \u201EKarten festlegen\u201C."],
+    tricks: ["Trickkarten", "Tippe f\xFCr einen Trick auf eine Karte oder gehe weiter. Danach l\xF6st \u201EAngreifen\u201C oder \u201EAbwehren\u201C den Zug aus."],
+    carry: ["Karten mitnehmen", "Tippe auf die Karten, die du im n\xE4chsten Zug behalten willst. Die freien Slots f\xFCllst du danach wieder auf."],
+    carryConfirm: ["Mitnahme best\xE4tigen", "Best\xE4tige die Auswahl mit dem Aktionsknopf."],
+    statement: ["\xDCberstundenabrechnung", "Hier steht, wie viele \xDCberstunden dir der Sieg bringt. In der Pause kannst du sie f\xFCr Heilung ausgeben."],
+    resultTree: ["Zum Skilltree", "\xD6ffne unten den Skilltree. F\xFCr den Sieg hast du einen Talentpunkt bekommen."],
+    point: ["Talentpunkt verteilen", "Tippe auf das Plus eines Asts. Die neue Stufe z\xE4hlt ab dem n\xE4chsten Kampf."]
+  };
+  var guides = {
+    result: ["\xDCberstundenabrechnung", "Die Liste zeigt, wof\xFCr du \xDCberstunden bekommen hast. Nach einem Sieg kannst du unten den Skilltree \xF6ffnen und deinen neuen Talentpunkt verteilen."],
+    skilltree: ["Skilltree", "Verteile Talentpunkte mit + und \u2212. Ab Stufe 3 kannst du die F\xE4higkeit des Asts ausr\xFCsten. Deine Auswahl wirkt ab dem n\xE4chsten Kampf."],
+    route: ["B\xFCroweg", "Die Statuszeile zeigt den Raum des n\xE4chsten Kampfs. Mit \u201EWeitergehen\u201C geht es zuerst in die Pause."],
+    pause: ["Pause", "Gib \xDCberstunden f\xFCr sofortige Heilung aus. Wenn ein Pausenereignis angeboten wird, kannst du es antippen und danach mit oder ohne Einkauf weitergehen."],
+    finished: ["Durchlauf\xFCbersicht", "Hier siehst du deine Siege, verbleibende Lebenspunkte und \xDCberstunden. Mit demselben Seed spielst du die Route erneut. Das Kampfprotokoll zeigt die Einzelheiten."]
+  };
+  function createOfficeHelp(panel2) {
+    const bar = el(panel2.parentElement, "div", "", "office-help-bar");
+    panel2.before(bar);
+    bar.hidden = true;
+    const controls = el(bar, "div", "", "office-help-controls");
+    const skip = button(controls, "\xDCberspringen", finish);
+    const hint = el(bar, "div", "", "office-tutorial-hint");
+    hint.hidden = true;
+    const heading = el(hint, "h2");
+    heading.tabIndex = -1;
+    const explanation = el(hint, "p");
+    explanation.id = "office-tutorial-explanation";
+    heading.setAttribute("aria-describedby", explanation.id);
+    const next = button(hint, "Weiter", () => continueStep == null ? void 0 : continueStep(), { primary: true });
+    const shade = el(document.body, "div", "", "office-tutorial-shade");
+    shade.setAttribute("aria-hidden", "true");
+    shade.hidden = true;
+    const guide = el(document.body, "dialog", "", "office-dialog office-quick-guide");
+    guide.id = "office-quick-guide";
+    const guideTitle = el(guide, "h2", "Kurzanleitung");
+    guideTitle.id = "office-quick-guide-title";
+    guide.setAttribute("aria-labelledby", guideTitle.id);
+    guideTitle.tabIndex = -1;
+    const guideText = el(guide, "p");
+    const actions = el(guide, "div", "", "office-quick-guide-actions");
+    button(actions, "Schlie\xDFen", () => guide.close(), { primary: true });
+    let saved;
+    try {
+      saved = localStorage.getItem(storageKey);
+    } catch {
+    }
+    let active = false;
+    let step;
+    let target;
+    let continueStep;
+    let focusHint;
+    let animation;
+    let clip;
+    let guideButton;
+    let combatGuide;
+    new ResizeObserver(() => {
+      bar.parentElement.style.setProperty("--office-help-height", bar.offsetHeight + "px");
+    }).observe(bar);
+    function remember(value) {
+      saved = value;
+      try {
+        localStorage.setItem(storageKey, value);
+      } catch {
+      }
+    }
+    function addGuide(row, context) {
+      guideButton = button(row, "Anleitung", () => {
+        [guideTitle.textContent, guideText.textContent] = guides[context()];
+        guide.showModal();
+        guideTitle.focus();
+      });
+      guideButton.className = "office-status-guide";
+      guideButton.setAttribute("aria-haspopup", "dialog");
+      guideButton.setAttribute("aria-controls", guide.id);
+    }
+    function cutout(element, barBottom) {
+      var _a, _b, _c, _d, _e, _f;
+      if (!(element == null ? void 0 : element.isConnected)) return "";
+      const doc = element.ownerDocument;
+      const frame = doc === document ? null : doc.defaultView.frameElement;
+      const offset = frame == null ? void 0 : frame.getBoundingClientRect();
+      const bounds = element.getBoundingClientRect();
+      let left = bounds.left, top = bounds.top, right = bounds.right, bottom = bounds.bottom;
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        const style = doc.defaultView.getComputedStyle(parent);
+        if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+        const rect = parent.getBoundingClientRect();
+        if (style.overflowX !== "visible") {
+          left = Math.max(left, rect.left);
+          right = Math.min(right, rect.right);
+        }
+        if (style.overflowY !== "visible") {
+          top = Math.max(top, rect.top);
+          bottom = Math.min(bottom, rect.bottom);
+        }
+      }
+      left = Math.max(0, left + ((_a = offset == null ? void 0 : offset.left) != null ? _a : 0));
+      right = Math.min((_b = offset == null ? void 0 : offset.right) != null ? _b : innerWidth, right + ((_c = offset == null ? void 0 : offset.left) != null ? _c : 0));
+      top = Math.max(barBottom, top + ((_d = offset == null ? void 0 : offset.top) != null ? _d : 0));
+      bottom = Math.min((_e = offset == null ? void 0 : offset.bottom) != null ? _e : innerHeight, bottom + ((_f = offset == null ? void 0 : offset.top) != null ? _f : 0));
+      top -= barBottom;
+      bottom -= barBottom;
+      return right > left && bottom > top ? `, ${left}px ${top}px, ${right}px ${top}px, ${right}px ${bottom}px, ${left}px ${bottom}px, ${left}px ${top}px, 0 0` : "";
+    }
+    function draw() {
+      animation = void 0;
+      if (!(target == null ? void 0 : target.isConnected)) return;
+      const barBottom = Math.max(0, Math.ceil(bar.getBoundingClientRect().bottom));
+      const shadeTop = barBottom + "px";
+      if (shade.style.top !== shadeTop) shade.style.top = shadeTop;
+      const holes = cutout(target, barBottom) + cutout(guideButton, barBottom);
+      const path = holes ? `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0${holes})` : "none";
+      if (clip !== path) shade.style.clipPath = clip = path;
+      if (focusHint && !guide.open && !(combatGuide == null ? void 0 : combatGuide.open)) {
+        heading.focus({ preventScroll: true });
+        focusHint = false;
+      }
+      animation = requestAnimationFrame(draw);
+    }
+    function show(id, element, { proceed, label = "Weiter" } = {}) {
+      if (!active) return;
+      step = id;
+      target = element;
+      continueStep = proceed;
+      [heading.textContent, explanation.textContent] = steps[id];
+      next.textContent = label;
+      next.hidden = !proceed;
+      hint.hidden = shade.hidden = false;
+      focusHint = true;
+      if (animation === void 0) draw();
+    }
+    function hide() {
+      cancelAnimationFrame(animation);
+      animation = step = target = void 0;
+      hint.hidden = shade.hidden = true;
+    }
+    function finish() {
+      if (!active) return;
+      hide();
+      active = false;
+      bar.hidden = true;
+      remember("gesehen");
+      if (!guide.open && !(combatGuide == null ? void 0 : combatGuide.open) && (guideButton == null ? void 0 : guideButton.isConnected)) guideButton.focus({ preventScroll: true });
+    }
+    function begin(isRegularRun) {
+      hide();
+      active = isRegularRun && saved !== "gesehen";
+      bar.hidden = !active;
+      if (active && saved === "erneut") remember("offen");
+    }
+    function allows(element) {
+      return !step || bar.contains(element) || guide.contains(element) || (combatGuide == null ? void 0 : combatGuide.contains(element)) || (guideButton == null ? void 0 : guideButton.contains(element)) || target.contains(element);
+    }
+    function preventOutside(event) {
+      if (!allows(event.target)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }
+    function keepFocus(event) {
+      if (event.target === (target == null ? void 0 : target.ownerDocument.defaultView.frameElement)) return;
+      if (!allows(event.target)) heading.focus({ preventScroll: true });
+    }
+    function keys(event) {
+      if (!step || guide.open || (combatGuide == null ? void 0 : combatGuide.open)) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        finish();
+        return;
+      }
+      if (event.key !== "Tab") {
+        preventOutside(event);
+        return;
+      }
+      const selector = "button:not([disabled]), a[href], [tabindex]:not([tabindex^='-'])";
+      const gameControls = [target, ...target.querySelectorAll(selector)].filter((element) => element.matches(selector) && element.tabIndex >= 0 && !element.closest("[hidden], [inert]") && element.getClientRects().length);
+      const options = [skip, ...(guideButton == null ? void 0 : guideButton.isConnected) ? [guideButton] : [], ...next.hidden ? [] : [next], ...gameControls];
+      const index = options.indexOf(event.target);
+      const offset = event.shiftKey ? -1 : 1;
+      event.preventDefault();
+      options[index < 0 && event.shiftKey ? options.length - 1 : (index + offset + options.length) % options.length].focus();
+    }
+    const listeners = { pointerdown: preventOutside, click: preventOutside, focusin: keepFocus, keydown: keys };
+    for (const [type, handler] of Object.entries(listeners)) document.addEventListener(type, handler, true);
+    function watchCombat(frame) {
+      const doc = frame.contentDocument;
+      const combatButton = doc.querySelector("#combat-guide-open");
+      const dialog = doc.querySelector("#combat-guide");
+      if (combatButton && dialog) {
+        guideButton = combatButton;
+        combatGuide = dialog;
+        combatButton.removeAttribute("aria-controls");
+        document.body.append(dialog);
+      }
+      const main = doc.querySelector("main");
+      const confirm = doc.querySelector("#confirm");
+      const board = doc.querySelector(".combat-board");
+      let tricksSeen = false;
+      let carrySeen = false;
+      function revealSpot() {
+        if (!target || !board.contains(target)) return;
+        const bounds = target.getBoundingClientRect();
+        const view = board.getBoundingClientRect();
+        if (bounds.height >= view.height || bounds.top < view.top) board.scrollTop += bounds.top - view.top;
+        else if (bounds.bottom > view.bottom) board.scrollTop += bounds.bottom - view.bottom;
+      }
+      function highlight(id, element, options) {
+        if (step === id) return;
+        show(id, element, options);
+        revealSpot();
+      }
+      function finishTricks() {
+        tricksSeen = true;
+        hide();
+      }
+      function sync() {
+        if (!active) return;
+        if (main.dataset.step === "carry" && !carrySeen) {
+          if (confirm.disabled) highlight("carry", doc.querySelector("#slots"));
+          else highlight("carryConfirm", confirm);
+        } else if (main.dataset.step === "layout" && !tricksSeen) {
+          if (confirm.disabled) highlight("hand", doc.querySelector("#hand").parentElement);
+          else highlight("lock", confirm);
+        } else if (main.dataset.step === "manipulate" && !tricksSeen) {
+          if (main.hasAttribute("data-targeting")) finishTricks();
+          else highlight("tricks", doc.querySelector("#player-mps"), { proceed: finishTricks });
+        } else if (step === "carryConfirm" && main.dataset.step !== "carry") {
+          carrySeen = true;
+          hide();
+        }
+      }
+      const observer = new MutationObserver(sync);
+      const boardSize = new ResizeObserver(revealSpot);
+      boardSize.observe(board);
+      observer.observe(main, { attributeFilter: ["data-step", "data-targeting"] });
+      observer.observe(confirm, { attributeFilter: ["disabled"] });
+      for (const [type, handler] of Object.entries(listeners)) doc.addEventListener(type, handler, true);
+      sync();
+      return () => {
+        observer.disconnect();
+        boardSize.disconnect();
+        for (const [type, handler] of Object.entries(listeners)) doc.removeEventListener(type, handler, true);
+        dialog == null ? void 0 : dialog.remove();
+        combatGuide = void 0;
+      };
+    }
+    return {
+      get active() {
+        return active;
+      },
+      get step() {
+        return step;
+      },
+      get canReplay() {
+        return saved === "gesehen";
+      },
+      replay: () => remember("offen"),
+      addGuide,
+      allows,
+      begin,
+      finish,
+      hide,
+      show,
+      watchCombat
+    };
   }
 
   // prototyp/spielertalente.mjs?v=1
@@ -1847,8 +2124,8 @@ function figurenstimmeDatei(id) {
   function talentEditor(parent, character, tree) {
     const skills = playerSkilltree2(character);
     const draft = { levels: { ...tree.levels }, equipped: tree.equipped };
-    const heading2 = el(parent, "h2", "Skilltree", "office-heading office-loadout-title");
-    heading2.setAttribute("aria-label", "Skilltree von " + FIGURES[character].name);
+    const heading = el(parent, "h2", "Skilltree", "office-heading office-loadout-title");
+    heading.setAttribute("aria-label", "Skilltree von " + FIGURES[character].name);
     const points = el(parent, "p", "", "office-muted");
     points.setAttribute("role", "status");
     if (skills.provisional) el(parent, "p", "Vorl\xE4ufige Werte und F\xE4higkeiten.", "office-muted");
@@ -1902,8 +2179,233 @@ function figurenstimmeDatei(id) {
     return draft;
   }
 
+  // prototyp/spielwerte.mjs?v=24
+  var { angi: angi3, robin: robin3 } = (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte;
+  var START_CARDS3 = (typeof globalThis === "object" ? globalThis : self).wichtelStartkarten;
+  var aboCardFor3 = globalThis.wichtelAboKarteFuer;
+  var { groups: GROUPS3, groupEffects: groupEffects3 } = globalThis.wichtelFigurengruppen;
+  var STAT_BADGES3 = globalThis.wichtelStatBadges;
+  function special3(name, cost, effects) {
+    return { name, cost, ...effects };
+  }
+  function figure3(name, group, portrait2, hp, attack, guard, fail, parry, miss, critical, note, specials, coffee = true) {
+    return { name, group, portrait: portrait2, hp, attack, guard, fail, parry, miss, critical, note, specials, coffee };
+  }
+  var statValues3 = ({ hp, attack, guard, fail, parry, miss, critical }) => [hp, attack, guard, fail, parry, miss, critical];
+  function placeholder3(name, group, portrait2, style, note, labels2, coffee = true) {
+    const stats = {
+      power: [43, 7, 5, 12, 19, 13, 14],
+      guard: [45, 5, 7, 7, 27, 8, 8],
+      quick: [40, 6, 5, 9, 29, 5, 16],
+      support: [42, 5, 6, 8, 25, 7, 11]
+    };
+    const attacks = [
+      [2, { damage: style === "power" ? 11 : 9 }],
+      [3, { damage: 6, guard: style === "guard" ? 8 : 5 }],
+      [4, { damage: 8, heal: style === "support" ? 9 : 5 }]
+    ];
+    return figure3(
+      name,
+      group,
+      portrait2,
+      ...stats[style],
+      note,
+      labels2.map((label, index) => special3(label, ...attacks[index])),
+      coffee
+    );
+  }
+  var FIGURES3 = {
+    katha: figure3("Katha", "project", null, 43, 5, 6, 8, 26, 7, 10, "Katha h\xF6rt selbst leises Spulenfiepen. Wenn irgendwo ein Netzteil fiept, hat sie die Quelle oft schon im Blick. Im Kampf pariert sie recht h\xE4ufig. Mit Kindergebr\xFCll st\xF6rt sie gegnerische Treffer, und der K\xFCchenruf verbindet Heilung mit Schutz.", [
+      special3("Kindergebr\xFCll", 2, { damage: 7, miss: 35 }),
+      special3("K\xFCchenruf", 3, { heal: 10, guard: 4 }),
+      special3("Zwei auf einmal", 4, { damage: 13, guard: 5 })
+    ]),
+    samira: figure3("Samira", "project", "samira-proegler", 41, 6, 5, 10, 23, 9, 12, "Wenn sich die Propellerkappe dreht, gilt Samira offiziell als wach. Ihr Arbeitswille ist eher knapp, daf\xFCr kann sie mit der Propellerkappe fr\xFCh ordentlich Schaden machen. Wer lieber auf den n\xE4chsten Gegenschlag vorbereitet ist, w\xE4hlt Powernap f\xFCr Heilung und Schutz.", [
+      special3("Propellerkappe", 2, { damage: 11 }),
+      special3("Powernap", 3, { heal: 9, guard: 7 }),
+      special3("Abheben", 4, { damage: 14, miss: 25 })
+    ]),
+    angi: figure3("Angi", angi3.group, "angela-schiemann", ...statValues3(angi3), "Angi bringt ihre Gaming-Reflexe mit ins B\xFCro. Sie verfehlt selten und pariert besonders oft, hat aber weniger Lebenspunkte als viele im Team. Blitzreaktion kombiniert Angriff und Schutz. Die Tastatur-Kombo setzt auf einen kritischen Treffer.", [
+      special3("Blitzreaktion", 2, { damage: 7, guard: 6 }),
+      special3("Tastatur-Kombo", 3, { damage: 12, critical: 20 }),
+      special3("Perfektes Timing", 4, { damage: 11, miss: 50 })
+    ], false),
+    rappl: figure3("Rappl", "art", "rappl", 46, 7, 5, 13, 19, 11, 14, "Rappl tr\xE4gt selbst im Winter kurze Hosen. Im Kampf hat er Ausdauer und haut kr\xE4ftig zu, seine Abwehr ist daf\xFCr weniger zuverl\xE4ssig. Die Holzhammer-Methode setzt auf fr\xFChen Schaden. Mit der Kekspause kann er sich erholen und den n\xE4chsten Gegenschlag abfedern.", [
+      special3("Holzhammer-Methode", 2, { damage: 12 }),
+      special3("Kekspause", 3, { heal: 10, guard: 4 }),
+      special3("Einmal richtig", 4, { damage: 16, recoil: 2 })
+    ]),
+    david: figure3("David", "it", "david-blunk", 45, 8, 5, 11, 20, 13, 15, "F\xFCr David geh\xF6ren Server, Lizenzen und Hanteln zum B\xFCroalltag. Seine Standardangriffe sind stark, gehen aber h\xE4ufiger daneben. Beim Armdr\xFCck-Notfall kostet ihn ein Treffer auch eigene Lebenspunkte. Stabile Haltung ist die sichere Wahl, wenn er zugleich angreifen und sich sch\xFCtzen will.", [
+      special3("Armdr\xFCck-Notfall", 2, { damage: 13, recoil: 3 }),
+      special3("Stabile Haltung", 3, { damage: 8, guard: 8 }),
+      special3("Letzte Wiederholung", 4, { damage: 16, critical: 12 })
+    ], false),
+    philip: figure3("Philip", "project", "philip-greiner-petter", 43, 5, 6, 8, 29, 5, 15, "Philip hat den Zeitplan auch im Liegen im Griff. Seine Standardangriffe sind eher leicht, treffen aber zuverl\xE4ssig, und beim Abwehren pariert er h\xE4ufig. Mit der Gaming-Kombo setzt er auf kritische Treffer. Im Liegen arbeiten gibt ihm Zeit zur Heilung und f\xE4ngt Schaden ab.", [
+      special3("Gaming-Kombo", 2, { damage: 9, critical: 15 }),
+      special3("Im Liegen arbeiten", 3, { heal: 10, guard: 8 }),
+      special3("Letzte Runde", 4, { damage: 13, guard: 5 })
+    ], false),
+    wuerger: placeholder3("W\xFCrger", "project", "dennis-toni-wuerger", "power", "W\xFCrger kennt f\xFCr jede Pause den passenden Snack. Im Spiel setzt er auf kr\xE4ftige Standardschl\xE4ge, nimmt daf\xFCr aber mehr Fehlschl\xE4ge und eine wackligere Abwehr in Kauf. Mit der Monsterpause kann er angreifen und sich gleichzeitig ein paar Lebenspunkte zur\xFCckholen.", ["Kuchen ist fertig", "Siggi, komm!", "Monsterpause"]),
+    olli: placeholder3("Olli", "project", "oliver-queck", "support", "Olli beh\xE4lt Termine und \xDCbergaben im Blick. Wenn ein Plan nicht mehr aufgeht, wird neu sortiert. Im Kampf liegt seine St\xE4rke im Durchhalten. Deadline gerettet verbindet einen Angriff mit kr\xE4ftiger Heilung, wenn unterwegs schon ein paar Treffer durchgekommen sind.", ["Kurzes Update", "Umplanung", "Deadline gerettet"]),
+    stephie: placeholder3("Stephie", "art", "stefanie-haupt", "support", "Stephie nimmt sich Zeit f\xFCr einen soliden Entwurf. Auch im Spiel l\xE4sst sie sich wenig hetzen und vertraut auf eine ordentliche Abwehr. Die Letzte Korrektur ist f\xFCr Runden gedacht, in denen sie Schaden machen und zugleich verlorene Lebenspunkte zur\xFCckholen will.", ["Erster Entwurf", "Saubere Kanten", "Letzte Korrektur"]),
+    viktorib: placeholder3("ViktoriB", "art", "viktoria-krieger", "quick", "ViktoriB ist als Unity Artist mit Vorschauen und Materialwechseln vertraut. Ihre schnellen Angriffe verfehlen selten, und auch kritische Treffer liegen ihr. Daf\xFCr hat sie weniger Lebenspunkte als die z\xE4heren Figuren. Extra Ketchup verbindet einen Angriff mit etwas Heilung.", ["Unity-Vorschau", "Materialwechsel", "Extra Ketchup"], false),
+    tirsa: placeholder3("Tirsa", "art", "tirsa-reeh", "quick", "Tirsa kann fast alles animieren und reagiert schnell, wenn sich ein Entwurf \xE4ndert. Im Kampf trifft sie zuverl\xE4ssig und pariert recht h\xE4ufig. Perspektivwechsel verbindet einen Treffer mit Schutz, w\xE4hrend der Finale Export neben dem Schaden auch ein paar Lebenspunkte zur\xFCckgibt.", ["Schnellskizze", "Perspektivwechsel", "Finaler Export"]),
+    kim: placeholder3("Kim", "art", "kim-michelle-treib", "guard", "Kim arbeitet ruhig und sorgf\xE4ltig. Im Spiel zeigt sich das an einer starken, verl\xE4sslichen Abwehr und einem guten Vorrat an Lebenspunkten. Ihre Standardschl\xE4ge fallen leichter aus. Zweite Ebene ist eine gute Wahl, wenn ein Gegenschlag angek\xFCndigt ist und sie trotzdem angreifen will.", ["Farbprobe", "Zweite Ebene", "Sauberes Finish"], false),
+    victoria: placeholder3("VictoriA", "project", "victoria-herrmann", "guard", "VictoriAs Laufhobby passt zu ihrer Ausdauer im Spiel. Sie h\xE4lt einige Treffer aus und verl\xE4sst sich auf eine starke Abwehr. Gleichm\xE4\xDFiger Schritt verbindet einen Angriff mit viel Schutz. F\xFCr verlorene Lebenspunkte ist Endspurt die passende Alternative.", ["Zwischenspurt", "Gleichm\xE4\xDFiger Schritt", "Endspurt"], false),
+    hermann: placeholder3("Hermann", "art", "hermann-fuchs", "guard", "Hermann bleibt auch in unruhigen Situationen gelassen. Im Kampf zeigt sich das in viel Arbeitswillen und einer verl\xE4sslichen Abwehr. Wer lieber auf die angek\xFCndigte Aktion des Gegners reagiert, kann mit Sicherer Aufbau gleichzeitig angreifen und viel Schaden abfangen.", ["Solide Basis", "Sicherer Aufbau", "Feinschliff"]),
+    stephan: placeholder3("Stephan", "it", "stephan-kazek", "guard", "Stephan kennt die IT-Infrastruktur seit Jahren. Ein Fehler, den es schon vor dem Umzug gab, bringt ihn so schnell nicht aus der Ruhe. Im Spiel gleicht seine starke Abwehr leichtere Standardschl\xE4ge aus. Firewall bietet Schutz, ohne auf den eigenen Angriff zu verzichten.", ["Verbindungstest", "Firewall", "Wiederherstellung"]),
+    gabriel: placeholder3("Gabriel", "it", "gabriel-schneider", "support", "Gabriel k\xFCmmert sich um den Rest, w\xE4hrend Luke auf Siggi aufpasst. Seine Abwehr ist solide, und mit Sicherer Neustart kann er in derselben Runde angreifen und sich deutlich heilen. Das hilft besonders, wenn er \xFCber mehrere K\xE4mpfe hinweg durchhalten soll.", ["Kurzer Eingriff", "Luke passt auf", "Sicherer Neustart"]),
+    daniel: placeholder3("Daniel", "it", "daniel-hilpert", "quick", "Daniel kennt Unity gut. Bei Gaussian Splats f\xE4ngt seine Erkl\xE4rung gern ganz vorne an. Im Spiel dagegen ist er schnell auf den Punkt: Er trifft zuverl\xE4ssig und pariert h\xE4ufig, muss mit seinem kleineren Vorrat an Lebenspunkten aber gut haushalten.", ["Unity-Shortcut", "Gaussian Splats", "Lichttechnik"], false),
+    julian: placeholder3("Julian", "it", "julian-herbold", "support", "Julian l\xF6st Fehler Schritt f\xFCr Schritt, bis es auch auf deinem Rechner l\xE4uft. Im Kampf h\xE4lt er sich mit solider Abwehr und Heilung im Spiel. Abgesicherter Modus kombiniert Schaden mit Schutz, und Update fertig gibt ihm beim Angriff verlorene Lebenspunkte zur\xFCck.", ["Fehlersuche", "Abgesicherter Modus", "Update fertig"]),
+    christoph: placeholder3("Christoph", "it", "christoph-marchetti", "power", "Christoph k\xFCmmert sich um Hardware und Inbetriebnahmen. Sein kr\xE4ftiger Standardangriff ist im Spiel eine St\xE4rke, solange er nicht daneben geht. Mit dem Hardware-Test kann er fr\xFCh Schaden machen. Die Inbetriebnahme gibt ihm beim Angriff etwas Ausdauer zur\xFCck.", ["Hardware-Test", "Solides Geh\xE4use", "Inbetriebnahme"]),
+    melissa: placeholder3("Melissa", "project", "melissa-marie-dannewitz", "support", "Melissa beh\xE4lt Lieferungen, \xDCbergaben und die Reihenfolge der Tickets im Blick. Ihre solide Abwehr hilft ihr, bis zur n\xE4chsten guten Gelegenheit im Kampf durchzuhalten. Paket angekommen ist die Wahl, wenn sie gleichzeitig angreifen und verlorene Lebenspunkte zur\xFCckgewinnen will.", ["Lieferschein", "Doppelt gepr\xFCft", "Paket angekommen"], false),
+    sabrina: placeholder3("Sabrina", "project", "sabrina-arslantepe", "power", "Sabrina greift schnell ein, wenn im B\xFCro etwas schiefl\xE4uft. Im Kampf bringt sie kr\xE4ftige Standardschl\xE4ge mit, muss sich aber auf gelegentliche Fehlschl\xE4ge einstellen. Kurzer Anruf ist ihre g\xFCnstige Angriffsoption. Rage Mode verbindet einen Treffer mit etwas Heilung.", ["Kurzer Anruf", "Zust\xE4ndigkeit gekl\xE4rt", "Rage Mode"]),
+    leon: placeholder3("Leon", "it", "leon-beckmann", "quick", "Leon probiert neue Varianten aus und schaut, welche funktioniert. Als K\xE4mpfer trifft er zuverl\xE4ssig und hat eine gute Chance auf kritische Treffer, h\xE4lt daf\xFCr weniger aus. Variantenvergleich ist n\xFCtzlich, wenn er gleichzeitig angreifen und sich auf die Reaktion des Gegners vorbereiten will.", ["Erster Versuch", "Variantenvergleich", "Trefferquote"]),
+    dennisG: placeholder3("Dennis Gordt", "it", null, "guard", "Dennis schaut lieber zuerst auf den Testlaptop. Im Spiel belohnt sein Profil dieselbe Vorsicht mit einer starken, zuverl\xE4ssigen Abwehr. Die Spezialattacke Test-Laptop gibt ihm Schutz und f\xFCgt dem Gegner zugleich Schaden zu.", ["Testlauf", "Test-Laptop", "Stabiler Build"]),
+    michaelM: placeholder3("Michael Mack", "project", "michael-mack", "support", "Eine kurze Freigabe kann bei Michael viel in Bewegung setzen. Im Kampf ist er mit solider Abwehr und Heilung auf l\xE4ngere Begegnungen eingestellt. Projekt freigegeben verbindet einen Angriff mit Heilung, wenn die bisherigen Runden schon Kraft gekostet haben.", ["Kurze Freigabe", "Neue Priorit\xE4t", "Projekt freigegeben"]),
+    elke: placeholder3("Elke", "project", null, "guard", "Elke schafft auch dann Ordnung, wenn gerade viel los ist. Im Spiel h\xE4lt sie einiges aus und kann sich auf ihre Abwehr verlassen. Freie Bahn gibt ihr ein Zeitfenster, in dem sie angreifen und den Gegenschlag abfedern kann.", ["Platz da", "Freie Bahn", "Alles sauber"], false),
+    christian: placeholder3("Christian", "art", "christian-roder", "support", "Christian erscheint als Andenken und modelliert etwas f\xFCr dich.", ["Skizze", "Low-Poly-Modell", "Kleines Andenken"]),
+    robin: figure3("Robin", robin3.group, null, ...statValues3(robin3), "Robin setzt seine Kampfsporterfahrung ein.", [
+      special3("Knockout-Konter", 2, { damage: 7, guard: 4 }),
+      special3("Lindt-Erpressungsnachricht", 3, { damage: 12 }),
+      special3("Letzter Konter", 4, { damage: 12, guard: 6 })
+    ]),
+    micha: figure3("Micha Heyse", "it", "michael-heyse", 48, 7, 6, 8, 25, 8, 12, "Micha kennt jede Admin-Sperre im B\xFCro.", [
+      special3("Admin-Sperre", 2, { damage: 7, lock: true }),
+      special3("Systempr\xFCfung", 3, { damage: 10, guard: 5 }),
+      special3("Harter Neustart", 4, { damage: 14 })
+    ]),
+    hardwareFaul: figure3("Thomas Faul", "it", "thomas-faul", 49, 7, 7, 7, 22, 10, 10, "Faul pr\xFCft Hardware doppelt und hat immer einen alten Spruch parat.", [
+      special3("Boomer-Humor", 2, { damage: 7, miss: 20 }),
+      special3("Hardwarepr\xFCfung", 3, { damage: 10, guard: 5 }),
+      special3("Versandbereit", 4, { damage: 14, guard: 3 })
+    ]),
+    finale: figure3("Thomas Wagner", "management", "thomas-wagner", 51, 8, 6, 8, 24, 9, 12, "Thomas dreht den Heizl\xFCfter auf, wenn es im Raum zu kalt wird.", [
+      special3("Heizl\xFCfter auf Anschlag", 2, { damage: 10 }),
+      special3("Zweite Hitzewelle", 3, { damage: 12, miss: 15 }),
+      special3("Feierabendansage", 4, { damage: 14, guard: 4 })
+    ])
+  };
+  var PLAYABLE3 = Object.keys(FIGURES3).filter((id) => !["elke", "dennisG", "michaelM", "christian", "robin", "micha", "hardwareFaul", "finale"].includes(id));
+  var CARTON_COVER3 = { max: 3, missPerCarton: 5, fullProtection: 3 };
+  var ITEMS3 = {
+    karton: {
+      name: "Karton",
+      description: `+1 Karton f\xFCr diesen Kampf, maximal ${CARTON_COVER3.max}. Pro Karton verliert dein Gegner ${CARTON_COVER3.missPerCarton} Prozentpunkte Trefferchance. Die fertige Pyramide gibt dir bei jeder Aktion ${CARTON_COVER3.fullProtection} Schutz nach dem Volltrefferbonus.`,
+      startDescription: `Du meldest den Karton als flexible Raumaufteilung. Jeder Karton senkt die Trefferchance deines Gegners bis zum Kampfende um ${CARTON_COVER3.missPerCarton} %-Pkt. Du kannst maximal ${CARTON_COVER3.max} Kartons stapeln. Die fertige Pyramide f\xE4ngt bei jeder deiner Aktionen ${CARTON_COVER3.fullProtection} Schaden ab, auch nach einem Volltreffer.`,
+      effect: { carton: 1 }
+    },
+    energy: {
+      name: "Energydose",
+      description: "+2 Fokus. In der n\xE4chsten Runde \u221210 Prozentpunkte Parade.",
+      effect: { focus: 2, later: { parry: -10 } },
+      startDescription: "Ein Schluck, und selbst die ungelesenen Mails wirken l\xF6sbar. Du gewinnst sofort Fokus, aber in der n\xE4chsten Runde zittern dir die H\xE4nde und du parierst schlechter."
+    },
+    monster: {
+      name: "Monster",
+      description: "+3 Fokus. In der n\xE4chsten Runde \u221210 Prozentpunkte Parade.",
+      effect: { focus: 3, later: { parry: -10 } },
+      startDescription: "Ein Schluck Monster, und die ungelesenen Mails sehen endlich nach einer machbaren Aufgabe aus. Der Fokus ist sofort da. In der n\xE4chsten Runde zittern dir die H\xE4nde, und du parierst schlechter."
+    },
+    goennrgy: {
+      name: "G\xF6nnrgy",
+      description: "+2 Fokus und bis zu 4 Arbeitswille zur\xFCck. In dieser Runde \u22128 Prozentpunkte Trefferchance.",
+      effect: { focus: 2, heal: 4, miss: 8 },
+      startDescription: "Eine kalte Dose G\xF6nnrgy macht dich wieder wach und bringt etwas Arbeitswillen zur\xFCck. Die Kohlens\xE4ure sorgt f\xFCr einen Schluckauf, und in dieser Runde zielst du schlechter."
+    },
+    kekse: {
+      name: "Kekse",
+      subscriptionName: "Keks-Abo",
+      description: "+7 LP. In dieser Runde kein Fokus durch Abwehr.",
+      effect: { heal: 7, noGuardFocus: true },
+      startDescription: "Mit einem Keks kommt der Arbeitswille zur\xFCck. Weil du diese Runde noch Kr\xFCmel vom Pulli klopfst, bringt dir Abwehren keinen Fokus."
+    },
+    linzer: {
+      name: "Linzer Torte",
+      description: "+10 LP. In dieser Runde +8 Prozentpunkte eigener MISS.",
+      effect: { heal: 10, miss: 8 },
+      startDescription: "Ein St\xFCck Linzer Torte macht sogar die n\xE4chste Besprechung ertr\xE4glich und bringt Arbeitswillen zur\xFCck. Mit den klebrigen Fingern zielst du diese Runde schlechter."
+    },
+    wasser: {
+      name: "Wasser",
+      description: "+2 Schutz in dieser Runde. Standardangriff \u22121 Schaden.",
+      effect: { guard: 2, attack: -1 },
+      startDescription: "Du h\xE4ltst die Wasserflasche zwischen dich und deinen Gegner. Sie f\xE4ngt etwas Schaden ab, aber dein Standardangriff f\xE4llt mit der Flasche in der Hand schw\xE4cher aus."
+    },
+    snack: {
+      name: "Pausensnack",
+      description: "Nach zwei Runden +12 LP. Jetzt +8 Prozentpunkte eigener MISS.",
+      effect: { miss: 8, delayedHeal: 12 },
+      startDescription: "Mit klebrigen Fingern zielst du in dieser Runde schlechter. Zwei Runden sp\xE4ter ist der Snack verdaut, und dein Arbeitswille kommt zur\xFCck."
+    },
+    tfg: {
+      name: "TFG",
+      kind: "active",
+      description: "Gegnerischer MISS +25, eigener MISS +8 Prozentpunkte.",
+      effect: { enemyMiss: 25, miss: 8 },
+      startDescription: "Das TFG fiept so, dass dein Gegner h\xE4ufiger danebenhaut. Du stehst direkt daneben und triffst ebenfalls schlechter."
+    },
+    tuer: {
+      name: "T\xFCr\xF6ffner",
+      kind: "active",
+      description: "+3 Schutz, +10 Prozentpunkte eigener MISS in dieser Runde.",
+      effect: { guard: 3, miss: 10 },
+      startDescription: "Du h\xE4ltst den T\xFCr\xF6ffner gedr\xFCckt und gehst hinter dem T\xFCrblatt in Deckung. Mit einer Hand am Knopf triffst du in dieser Runde schlechter."
+    },
+    handy: { name: "Handy", kind: "active", description: "+1 Fokus. In der n\xE4chsten Runde \u22121 Abwehrst\xE4rke.", effect: { focus: 1, later: { block: -1 } } },
+    hantel: {
+      name: "Hantel",
+      kind: "passive",
+      description: "Standardangriff +1, Abwehrst\xE4rke \u22121.",
+      passive: { attack: 1, block: -1 },
+      startDescription: "Mit der Hantel in der Hand haust du beim Standardangriff kr\xE4ftiger zu. Beim Abwehren merkst du, dass du diese Hand daf\xFCr gern frei h\xE4ttest."
+    },
+    stift: {
+      name: "Kugelschreiber",
+      kind: "passive",
+      description: "Eigener MISS \u22124, Parade \u22124 Prozentpunkte.",
+      passive: { miss: -4, parry: -4 },
+      startDescription: "Du markierst dir, wo du treffen willst. Beim Gegenschlag suchst du noch die Kappe und parierst seltener."
+    },
+    handschuh: { name: "Robins Trainingshandschuh", kind: "passive", description: "+1 Abwehrst\xE4rke, \u22124 Prozentpunkte CRITICAL.", passive: { block: 1, critical: -4 } },
+    handschuhSelten: { name: "Robins Wettkampfhandschuh", kind: "passive", rare: true, description: "+2 Abwehrst\xE4rke, \u22128 Prozentpunkte CRITICAL.", passive: { block: 2, critical: -8 } },
+    admin: { name: "Admin-Schl\xFCssel", kind: "active", description: "+2 Fokus, in der n\xE4chsten Runde \u22121 Abwehrst\xE4rke.", effect: { focus: 2, later: { block: -1 } } },
+    tester: { name: "Fauls Testger\xE4t", kind: "active", description: "Gegnerischer MISS +32, eigener MISS +12 Prozentpunkte.", effect: { enemyMiss: 32, miss: 12 } },
+    thermostat: { name: "Wagners Thermostat", kind: "active", description: "+2 Schutz f\xFCr diese Runde, danach \u22121 Abwehrst\xE4rke.", effect: { guard: 2, later: { block: -1 } } }
+  };
+  var cardItemChanges3 = {
+    energy: { effect: { attack: 2, later: { block: -1 } }, description: "+2 Angriff in dieser Phase. In der n\xE4chsten Phase \u22121 Grundabwehr." },
+    monster: { effect: { attack: 3, later: { block: -1 } }, description: "+3 Angriff in dieser Phase. In der n\xE4chsten Phase \u22121 Grundabwehr." },
+    goennrgy: { effect: { attack: 2, heal: 4, miss: 8 }, description: "+2 Angriff, bis zu +4 LP und +8 Prozentpunkte MISS-Chance in dieser Phase." },
+    kekse: { effect: { heal: 7 }, description: "Bis zu +7 LP." },
+    handy: { effect: { attack: 1, later: { block: -1 } }, description: "+1 Angriff in dieser Phase. In der n\xE4chsten Phase \u22121 Grundabwehr." },
+    stift: { passive: { miss: -4, block: -1 }, description: "\u22124 Prozentpunkte MISS-Chance und \u22121 Grundabwehr." },
+    admin: { effect: { attack: 2, later: { block: -1 } }, description: "+2 Angriff in dieser Phase. In der n\xE4chsten Phase \u22121 Grundabwehr." }
+  };
+  var CARD_ITEMS3 = Object.fromEntries(Object.entries(ITEMS3).map(([id, item]) => [
+    id,
+    cardItemChanges3[id] ? { ...item, ...cardItemChanges3[id], startDescription: void 0 } : item
+  ]));
+  var CONSUMABLES3 = Object.keys(ITEMS3).filter((id) => !ITEMS3[id].kind);
+  var START_ITEMS3 = [
+    "monster",
+    "goennrgy",
+    ...CONSUMABLES3.filter((id) => id !== "energy" && id !== "monster" && id !== "goennrgy"),
+    "tfg",
+    "tuer",
+    "hantel",
+    "stift"
+  ];
+  var BOSSES2 = {
+    robin: { equipment: "tuer", loot: "handschuh", rare: "handschuhSelten", schedule: { 2: 0, 3: 1 } },
+    micha: { equipment: "admin", loot: "admin", schedule: { 2: 0, 4: 1 } },
+    hardwareFaul: { equipment: "tester", loot: "tester", schedule: { 2: 0, 4: 1 } },
+    finale: { equipment: "thermostat", loot: "thermostat", schedule: { 2: 0, 4: 1, 6: 2 } }
+  };
+
   // prototyp/bueroweg-ui.mjs
   var panel = document.querySelector("#game");
+  var help = createOfficeHelp(panel);
   var seedInput = document.querySelector("#seed");
   var sound = document.querySelector("#speech-sound");
   var paths = {
@@ -1992,15 +2494,14 @@ function figurenstimmeDatei(id) {
       tone.stop(start2 + 0.17);
     }
   }
-  function status(step, location2) {
-    const row = el(panel, "div", "", "office-status");
-    el(row, "span", [officeRoomName(location2), step.season].filter(Boolean).join(" \xB7 "));
-    el(row, "time", step.time);
-    if (step.player) el(row, "span", `${hours(step.player.hours)} \xDCberstunden`);
-  }
-  function heading(step, title, location2) {
-    status(step, location2);
-    el(panel, "h2", title, "office-heading");
+  function status(time, room, phase, guideContext) {
+    const row = el(panel, "div", "", "office-result-status");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "Spielstatus");
+    el(row, "time", time).dateTime = time;
+    el(row, "span", officeRoomName(room));
+    el(row, "span", phase);
+    help.addGuide(row, guideContext);
   }
   function deckLink(parent, title, action, isBack = false) {
     const link = button(parent, "", action);
@@ -2010,30 +2511,30 @@ function figurenstimmeDatei(id) {
     el(link, "span", "\u203A", "office-deck-arrow").setAttribute("aria-hidden", "true");
     return link;
   }
-  function portrait(parent, figure3) {
-    if (figure3.portrait) {
+  function portrait(parent, figure4) {
+    if (figure4.portrait) {
       const img = el(parent, "img", "", "office-portrait");
-      img.src = `./grafik/${figure3.portrait}-kopf.png`;
+      img.src = `./grafik/${figure4.portrait}-kopf.png`;
       img.alt = "";
       return img;
     }
-    const face = el(parent, "span", figure3.name.split(/\s+/).slice(0, 2).map((name) => name[0]).join(""), "office-initial");
+    const face = el(parent, "span", figure4.name.split(/\s+/).slice(0, 2).map((name) => name[0]).join(""), "office-initial");
     face.setAttribute("aria-hidden", "true");
     return face;
   }
-  function figureValues(figure3) {
+  function figureValues(figure4) {
     return [
-      ["hp", figure3.hp, 100, "Maximale Lebenspunkte"],
-      ["attack", figure3.attack, 10, "Grundwert vor Angriffskarten"],
-      ["guard", figure3.guard, 10, "Grundwert vor Abwehrkarten"],
-      ["miss", figure3.miss, 25, "Chance, dass eine Angriffskarte verfehlt"],
-      ["critical", figure3.critical, 25, "Chance auf den doppelten Beitrag einer Angriffskarte"]
+      ["hp", figure4.hp, 100, "Maximale Lebenspunkte"],
+      ["attack", figure4.attack, 10, "Grundwert vor Angriffskarten"],
+      ["guard", figure4.guard, 10, "Grundwert vor Abwehrkarten"],
+      ["miss", figure4.miss, 25, "Chance, dass eine Angriffskarte verfehlt"],
+      ["critical", figure4.critical, 25, "Chance auf den doppelten Beitrag einer Angriffskarte"]
     ].map(([id, value, max, description], index) => ({
       value,
       max,
       description,
       scale: index < 3 ? max : null,
-      ...STAT_BADGES2[id]
+      ...STAT_BADGES3[id]
     }));
   }
   function radar(parent, axes) {
@@ -2140,13 +2641,13 @@ function figurenstimmeDatei(id) {
     previewVoice == null ? void 0 : previewVoice.pause();
     previewVoice = void 0;
   }
-  function previewSprite(parent, figure3, character) {
+  function previewSprite(parent, figure4, character) {
     var _a;
     const sprite = el(parent, "div", "", "fighter-sprite");
     sprite.setAttribute("aria-hidden", "true");
     const head = el(sprite, "div", "", "fighter-head");
     const fallback = el(head, "span", "", "portrait-placeholder");
-    if (figure3.portrait) {
+    if (figure4.portrait) {
       head.style.setProperty("--jaw", `${(_a = jawCuts[character]) != null ? _a : 73}%`);
       const face = el(head, "img", "", "head-face");
       const jaw = el(head, "img", "", "head-jaw");
@@ -2156,7 +2657,7 @@ function figurenstimmeDatei(id) {
         face.remove();
         jaw.remove();
       }, { once: true });
-      face.src = jaw.src = `./grafik/${figure3.portrait}-kopf.png`;
+      face.src = jaw.src = `./grafik/${figure4.portrait}-kopf.png`;
     }
     const body = el(sprite, "div", "", "stick-body");
     el(body, "span", "", "stick-arm stick-arm--left");
@@ -2261,7 +2762,7 @@ function figurenstimmeDatei(id) {
     const plot = el(values, "span", "", "office-stat-plot");
     const list = el(plot, "span", "", "office-stat-list");
     list.setAttribute("aria-hidden", "true");
-    const initialAxes = figureValues(FIGURES2[figureAt(0)]);
+    const initialAxes = figureValues(FIGURES3[figureAt(0)]);
     const stats = initialAxes.map(({ label, description: description2, color }) => {
       const row = el(list, "span", "", "office-stat-row");
       row.style.setProperty("--stat-bar", color);
@@ -2323,6 +2824,7 @@ function figurenstimmeDatei(id) {
     const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
     let startingBranch;
     const start2 = button(equipmentFooter, "Durchlauf starten", () => {
+      help.hide();
       cue();
       advance({ character: figureAt(0), item, talentBranch: startingBranch });
     }, { primary: true, disabled: true });
@@ -2348,15 +2850,15 @@ function figurenstimmeDatei(id) {
       npcTab.setAttribute("aria-pressed", !bosses);
       bossTab.setAttribute("aria-pressed", bosses);
       directoryEntries.textContent = "";
-      const ids = bosses ? Object.keys(BOSSES) : Object.keys(directoryNotes).filter((id) => !BOSSES[id]);
+      const ids = bosses ? Object.keys(BOSSES2) : Object.keys(directoryNotes).filter((id) => !BOSSES2[id]);
       for (const id of ids) {
-        const figure3 = id === "siggi" ? siggi : FIGURES2[id];
-        const entry = button(directoryEntries, "", () => showNote(entry, figure3.name, directoryNotes[id], directoryEffects[id]));
+        const figure4 = id === "siggi" ? siggi : FIGURES3[id];
+        const entry = button(directoryEntries, "", () => showNote(entry, figure4.name, directoryNotes[id], directoryEffects[id]));
         entry.className = "office-directory-entry";
         entry.setAttribute("aria-haspopup", "dialog");
-        portrait(entry, figure3);
-        el(entry, "strong", figure3.name);
-        if (bosses) showGroup(entry, el(entry, "span", "", "office-group-label"), figure3);
+        portrait(entry, figure4);
+        el(entry, "strong", figure4.name);
+        if (bosses) showGroup(entry, el(entry, "span", "", "office-group-label"), figure4);
       }
       fitSelectionContent(directoryContent, directoryLayout);
     }
@@ -2374,6 +2876,7 @@ function figurenstimmeDatei(id) {
       track.style.transform = `translateY(${offset}px)`;
     }
     function snapDeck(index, velocity = 0) {
+      if (help.step && index !== activeCard && !(help.step === "treeLink" && index === 1) && !(help.step === "aboLink" && index === 2)) return;
       deckHint == null ? void 0 : deckHint.cancel();
       const target = -cardOffsets[index];
       const distance = Math.abs(target - deckPosition());
@@ -2386,6 +2889,11 @@ function figurenstimmeDatei(id) {
       updateDeckAccess();
       fitSelection();
       [forward, skilltreeHeading, equipmentHeading, directoryHeading][index].focus({ preventScroll: true });
+      if (help.step === "treeLink" && index === 1) help.show("branch", loadoutContent, {
+        label: "Ast \xFCbernehmen",
+        proceed: () => help.show("aboLink", equipmentForward)
+      });
+      if (help.step === "aboLink" && index === 2) help.show("abo", equipmentContent);
     }
     function updateDeckAccess() {
       deck.classList.toggle("office-deck-specials", activeCard === 1);
@@ -2410,8 +2918,8 @@ function figurenstimmeDatei(id) {
     }
     function openNote() {
       deckHint == null ? void 0 : deckHint.cancel();
-      const figure3 = FIGURES2[figureAt(0)];
-      showNote(noteToggle, figure3.name, figure3.note);
+      const figure4 = FIGURES3[figureAt(0)];
+      showNote(noteToggle, figure4.name, figure4.note);
     }
     function showNote(trigger, name2, text, effects) {
       if (notePopup) return;
@@ -2491,12 +2999,12 @@ function figurenstimmeDatei(id) {
     function showFigure() {
       var _a2;
       const character = figureAt(0);
-      const figure3 = FIGURES2[character];
-      voiceId = (_a2 = voiceIds[character]) != null ? _a2 : figure3.portrait;
+      const figure4 = FIGURES3[character];
+      voiceId = (_a2 = voiceIds[character]) != null ? _a2 : figure4.portrait;
       stage.querySelectorAll(".office-preview-card").forEach((card) => card.remove());
       cards = [-1, 0, 1].map((offset) => {
         const id = figureAt(offset);
-        const neighbor = FIGURES2[id];
+        const neighbor = FIGURES3[id];
         const card = offset ? el(stage, "div") : button(stage, "", speak);
         card.className = "office-preview-card";
         card.dataset.group = neighbor.group;
@@ -2507,7 +3015,7 @@ function figurenstimmeDatei(id) {
         card.style.setProperty("--gesture-duration", `${12 + figureIndex * 0.38}s`);
         card.style.setProperty("--gesture-offset", `-${(figureIndex * 3.7 + 1.2) % 12}s`);
         if (offset) card.setAttribute("aria-hidden", "true");
-        else card.setAttribute("aria-label", `Signatursatz von ${figure3.name} abspielen`);
+        else card.setAttribute("aria-label", `Signatursatz von ${figure4.name} abspielen`);
         const puppet = previewSprite(card, neighbor, id);
         if (winter) {
           const hat = el(puppet, "span", "", "office-winter-hat");
@@ -2522,12 +3030,12 @@ function figurenstimmeDatei(id) {
       placeCards(0);
       quote.textContent = `\u201E${figurenstimmen[voiceId]}\u201C`;
       name.textContent = "";
-      el(name, "span", figure3.name);
-      skilltreeHeading.setAttribute("aria-label", "Skilltree von " + figure3.name);
-      showGroup(picker, group, figure3);
-      note.textContent = figure3.note;
-      noteToggle.setAttribute("aria-label", `Figureninfo zu ${figure3.name} \xF6ffnen`);
-      const axes = figureValues(figure3);
+      el(name, "span", figure4.name);
+      skilltreeHeading.setAttribute("aria-label", "Skilltree von " + figure4.name);
+      showGroup(picker, group, figure4);
+      note.textContent = figure4.note;
+      noteToggle.setAttribute("aria-label", `Figureninfo zu ${figure4.name} \xF6ffnen`);
+      const axes = figureValues(figure4);
       summary.textContent = axes.map(({ label, value, scale, description: description2 }, index) => `${label}: ${statValue(value, index)}${scale ? ` auf einer Skala bis ${scale}` : ""}, ${description2}.`).join(" ");
       axes.forEach(({ value, max, scale }, index) => {
         const { number, denominator, fill } = stats[index];
@@ -2539,6 +3047,7 @@ function figurenstimmeDatei(id) {
       skilltree.replaceChildren();
       showSkilltree(skilltree, character, startingBranch, (branch) => {
         startingBranch = branch;
+        if (help.step === "branch") help.show("aboLink", equipmentForward);
       });
       loadoutContent.scrollTop = 0;
       if (item !== void 0) showItemDescription(item);
@@ -2581,6 +3090,7 @@ function figurenstimmeDatei(id) {
     }
     function scheduleDeckHint(minimumDelay = 0) {
       window.clearTimeout(deckHintTimer);
+      if (help.active) return;
       const nextHint = nextDeckHintAt[activeCard];
       if (nextHint === void 0) return;
       deckHintTimer = window.setTimeout(hintAtNextCard, Math.max(minimumDelay, nextHint - performance.now()));
@@ -2597,6 +3107,7 @@ function figurenstimmeDatei(id) {
       ], { duration: 540, easing: "ease-in-out" });
     }
     function keydown(event) {
+      if (!help.allows(event.target) || event.target.closest("dialog")) return;
       if (notePopup) {
         if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
           event.preventDefault();
@@ -2613,7 +3124,7 @@ function figurenstimmeDatei(id) {
     function pointerdown(event) {
       deckHint == null ? void 0 : deckHint.cancel();
       dragged = false;
-      if (!event.isPrimary || event.pointerType !== "touch") return;
+      if (!event.isPrimary || event.pointerType !== "touch" || !deck.contains(event.target) || !help.allows(event.target)) return;
       if (notePopup || moving || event.target.closest("input, select, textarea")) return;
       if (event.target.closest(".office-skilltree-levels")) return;
       if (loadoutContent.contains(event.target) && loadoutContent.scrollHeight > loadoutContent.clientHeight) return;
@@ -2733,6 +3244,8 @@ function figurenstimmeDatei(id) {
     }
     const gestures = { keydown, pointerdown, pointermove, pointerup, pointercancel: resetCards, click: suppressSwipeClick };
     document.body.classList.add("office-choosing");
+    const helpSize = new ResizeObserver(resize);
+    helpSize.observe(panel.previousElementSibling);
     for (const [type, handler] of Object.entries(gestures)) document.addEventListener(type, handler, true);
     window.addEventListener("resize", resize);
     (_a = window.visualViewport) == null ? void 0 : _a.addEventListener("resize", resize);
@@ -2742,6 +3255,7 @@ function figurenstimmeDatei(id) {
       window.clearTimeout(startHintTimer);
       deckHint == null ? void 0 : deckHint.cancel();
       removeNote();
+      helpSize.disconnect();
       document.body.classList.remove("office-choosing");
       for (const [type, handler] of Object.entries(gestures)) document.removeEventListener(type, handler, true);
       window.removeEventListener("resize", resize);
@@ -2757,16 +3271,17 @@ function figurenstimmeDatei(id) {
         itemButtons.forEach((choice, index) => choice.setAttribute("aria-pressed", step.items[index] === item));
         showItemDescription(id);
         updateLoadoutSelection();
+        if (help.step === "abo") help.show("start", equipmentFooter);
       }, { pressed: false });
       const previewSlot = el(card, "span", "", "office-item-preview");
       previewSlot.setAttribute("aria-hidden", "true");
-      el(card, "span", START_CARDS2[id].name);
+      el(card, "span", START_CARDS3[id].name);
       return card;
     });
     for (let index = 0; index < 4; index++) {
-      const placeholder3 = el(itemChoices, "div", "", "office-item-placeholder");
-      placeholder3.setAttribute("aria-hidden", "true");
-      el(placeholder3, "span", "", "office-item-preview");
+      const placeholder4 = el(itemChoices, "div", "", "office-item-placeholder");
+      placeholder4.setAttribute("aria-hidden", "true");
+      el(placeholder4, "span", "", "office-item-preview");
     }
     const itemDetail = el(equipmentLayout, "div", "", "office-item-detail");
     itemDetail.setAttribute("aria-live", "polite");
@@ -2774,7 +3289,7 @@ function figurenstimmeDatei(id) {
     itemSummary.hidden = true;
     const description = el(itemDetail, "p", "Tippe eine Karte an, um ihre Wirkung f\xFCr deine Figur zu sehen.", "office-muted");
     function showItemDescription(id) {
-      const card = aboCardFor2(START_CARDS2[id], figureAt(0));
+      const card = aboCardFor3(START_CARDS3[id], figureAt(0));
       description.textContent = card.description + (card.aboHeal ? " Einmal pro Kampf, sobald LP fehlen." : "");
       itemSummary.replaceChildren();
       renderEffectSummary(itemSummary, [
@@ -2787,6 +3302,10 @@ function figurenstimmeDatei(id) {
     showFigure();
     updateDeckAccess();
     resize();
+    help.show("figure", preview, {
+      label: "Figur w\xE4hlen",
+      proceed: () => help.show("treeLink", forward)
+    });
   }
   function arena(parent, step, room) {
     const scene = el(parent, "div", "", `office-arena ${step.season === "Winter" ? "office-winter" : "office-summer"}`);
@@ -2794,9 +3313,9 @@ function figurenstimmeDatei(id) {
     if (path) scene.style.setProperty("--room", `url("./grafik/raeume/${path}.jpg")`);
     return scene;
   }
-  function showGroup(card, label, figure3) {
-    card.dataset.group = figure3.group;
-    const { name: groupName, code } = GROUPS2[figure3.group];
+  function showGroup(card, label, figure4) {
+    card.dataset.group = figure4.group;
+    const { name: groupName, code } = GROUPS3[figure4.group];
     label.title = groupName;
     label.textContent = "";
     el(label, "span", groupName, "office-group-name");
@@ -2822,12 +3341,9 @@ function figurenstimmeDatei(id) {
   function resultScreen(step) {
     const { result, player } = step;
     log.push(result);
-    const status2 = el(panel, "div", "", "office-result-status");
-    status2.setAttribute("role", "group");
-    status2.setAttribute("aria-label", "Kampfstatus");
-    el(status2, "time", step.time).dateTime = step.time;
-    el(status2, "span", officeRoomName(result.room));
-    el(status2, "span", `Runde ${Math.ceil(result.rounds.length / 2)}`);
+    const turns = result.rounds.length;
+    let guideContext = "result";
+    status(step.time, result.room, `Runde ${Math.ceil(turns / 2)} \xB7 Zug ${(turns - 1) % 2 + 1}/2`, () => guideContext);
     const deck = el(panel, "div", "", "office-result-deck");
     const overview = el(deck, "div", "", "office-result-overview");
     const scene = arena(overview, step, result.room);
@@ -2841,14 +3357,14 @@ function figurenstimmeDatei(id) {
     el(summary, "p", `${player.hp} LP \xFCbrig`);
     const defeated = el(scene, "div", "", "office-defeated");
     const defeatedId = result.won ? result.id : player.id;
-    const figure3 = FIGURES2[defeatedId];
-    const sprite = previewSprite(defeated, figure3, defeatedId);
+    const figure4 = FIGURES3[defeatedId];
+    const sprite = previewSprite(defeated, figure4, defeatedId);
     const head = sprite.querySelector(".fighter-head");
     for (const [index, star] of ["\u2726", "\u2727", "\u2726"].entries()) {
       const orbit = el(head, "span", star, "office-result-star");
       orbit.style.setProperty("--orbit-index", index);
     }
-    el(defeated, "strong", figure3.name);
+    el(defeated, "strong", figure4.name);
     const statement = el(overview, "section", "", "office-statement");
     el(statement, "h3", "\xDCberstundenabrechnung");
     const balance = el(statement, "p", `Kontostand vor dem Kampf ${hours(step.previousHours)} Std.`, "office-statement-balance");
@@ -2869,12 +3385,14 @@ function figurenstimmeDatei(id) {
     const count = el(totalRow, "strong", `${amount(0)} Std.`);
     const talents = result.won && player.talents ? el(deck, "section", "", "office-result-talents") : null;
     if (talents) talents.hidden = true;
+    if (help.active && !talents) help.finish();
     const footer = el(panel, "div", "", "office-result-footer");
     const after = el(footer, "div", "", "office-after");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let revealed = false;
     let openTalents;
     let closeTalents;
+    let teaser;
     let touchStart;
     deck.addEventListener("touchstart", (event) => {
       var _a;
@@ -2914,18 +3432,24 @@ function figurenstimmeDatei(id) {
         const title = editor.querySelector("h2");
         title.tabIndex = -1;
         const navigation = el(footer, "div", "", "office-result-navigation");
-        const teaser = deckLink(navigation, "Skilltree", () => openTalents());
+        teaser = deckLink(navigation, "Skilltree", () => openTalents());
         const back = deckLink(navigation, "\xDCberstundenabrechnung", () => closeTalents(), true);
         back.hidden = true;
         openTalents = () => {
+          guideContext = "skilltree";
           overview.hidden = true;
           talents.hidden = false;
           teaser.hidden = true;
           back.hidden = false;
           deck.scrollTop = 0;
           title.focus({ preventScroll: true });
+          if (help.step === "resultTree") help.show("point", talents);
         };
+        talents.addEventListener("click", (event) => {
+          if (help.step === "point" && event.target.closest(".office-skilltree-increase")) help.finish();
+        });
         closeTalents = () => {
+          guideContext = "result";
           talents.hidden = true;
           overview.hidden = false;
           back.hidden = true;
@@ -2941,6 +3465,11 @@ function figurenstimmeDatei(id) {
       );
     }
     const skip = step.result.won && !reduced ? button(after, "Animation \xFCberspringen", reveal) : void 0;
+    if (talents) help.show("statement", statement, { proceed: () => {
+      reveal();
+      help.show("resultTree", teaser);
+    } });
+    if (help.step === "statement") deck.scrollTop = statement.offsetTop - overview.offsetTop;
     if (!skip) {
       reveal();
       return;
@@ -2968,12 +3497,15 @@ function figurenstimmeDatei(id) {
     });
   }
   function routeScreen(step) {
-    heading(step, `Weiter ins ${step.branchName === "IT" ? "IT-B\xFCro" : "Lager"}`);
-    el(panel, "p", `N\xE4chster Kampf \xB7 ${FIGURES2[step.next.id].name} \xB7 ${officeRoomName(step.next.room)}`, "office-intent");
+    status(step.time, step.next.room, "B\xFCroweg", () => "route");
+    el(panel, "h2", `Weiter ins ${step.branchName === "IT" ? "IT-B\xFCro" : "Lager"}`, "office-heading");
+    el(panel, "p", `N\xE4chster Kampf \xB7 ${FIGURES3[step.next.id].name} \xB7 ${hours(step.player.hours)} \xDCberstunden`, "office-intent");
     button(panel, "Weitergehen", () => advance({}), { primary: true });
   }
   function pauseScreen(step) {
-    heading(step, "Pause", `N\xE4chster Kampf \xB7 ${FIGURES2[step.next.id].name}`);
+    status(step.time, "K\xFCche", "Pause", () => "pause");
+    el(panel, "h2", "Pause", "office-heading");
+    el(panel, "p", `N\xE4chster Kampf \xB7 ${FIGURES3[step.next.id].name}`, "office-muted");
     const scene = arena(panel, step, "K\xFCche");
     scene.classList.add("office-break");
     let acceptEvent = false;
@@ -2986,8 +3518,8 @@ function figurenstimmeDatei(id) {
       }, { pressed: false });
     }
     el(panel, "h3", "Regeneration");
-    const status2 = el(panel, "p", "", "office-muted");
-    status2.setAttribute("role", "status");
+    const regeneration = el(panel, "p", "", "office-muted");
+    regeneration.setAttribute("role", "status");
     const row = el(panel, "div", "", "office-choices");
     const offers = step.offers.map((offer, index) => {
       const buy = button(row, `${offer.name} \xB7 ${hours(offer.price)} Std.`, () => advance({ offer: index, acceptEvent }));
@@ -2998,7 +3530,7 @@ function figurenstimmeDatei(id) {
       const { hp, maxHP, hours: budget } = step.player;
       const healedHP = Math.min(maxHP, hp + (acceptEvent ? (_a = step.event.heal) != null ? _a : 0 : 0));
       const missing = maxHP - healedHP;
-      status2.textContent = `${healedHP} / ${maxHP} LP \xB7 ${hours(budget)} \xDCberstunden`;
+      regeneration.textContent = `${healedHP} / ${maxHP} LP \xB7 ${hours(budget)} \xDCberstunden`;
       for (const { offer, buy, effect } of offers) {
         effect.textContent = `+${Math.min(missing, offer.heal)} LP sofort`;
         buy.disabled = missing === 0 || budget < offer.price;
@@ -3013,7 +3545,7 @@ function figurenstimmeDatei(id) {
     el(dialog, "h2", "Kampfprotokoll");
     for (const fight2 of log) {
       const section = el(dialog, "details");
-      el(section, "summary", `${officeRoomName(fight2.room)} \xB7 ${FIGURES2[fight2.id].name} \xB7 ${fight2.won ? "Gewonnen" : "Ausgeschieden"}`);
+      el(section, "summary", `${officeRoomName(fight2.room)} \xB7 ${FIGURES3[fight2.id].name} \xB7 ${fight2.won ? "Gewonnen" : "Ausgeschieden"}`);
       for (const round of fight2.rounds) {
         const row = el(section, "div", "", "office-log-round");
         const combatRound = Math.ceil(round.round / 2);
@@ -3038,9 +3570,11 @@ function figurenstimmeDatei(id) {
     dialog.showModal();
   }
   function finished(run) {
-    heading(run.summary, run.summary.won ? "Feierabend!" : "Durchlauf beendet");
+    const last = run.fights[run.fights.length - 1];
+    status(run.summary.time, last.room, run.summary.won ? "Feierabend" : "Ende", () => "finished");
+    el(panel, "h2", run.summary.won ? "Feierabend!" : "Durchlauf beendet", "office-heading");
     el(panel, "p", run.summary.won ? "Geschafft ? der Arbeitstag ist vorbei!" : "Dein Durchlauf ist zu Ende. Du kannst es erneut versuchen.", "office-event");
-    el(panel, "p", `${FIGURES2[run.start.character].name} \xB7 ${run.fights.filter((entry) => entry.won).length}/${run.route.length} Siege`);
+    el(panel, "p", `${FIGURES3[run.start.character].name} \xB7 ${run.fights.filter((entry) => entry.won).length}/${run.route.length} Siege`);
     el(panel, "p", `${run.summary.remainingHP} LP \xB7 ${hours(run.summary.hours)} \xDCberstunden \xB7 Seed ${run.seed}`);
     button(panel, "Neuer Zufallsdurchlauf", () => start(randomSeed()), { primary: true });
     button(panel, "Gleichen Seed wiederholen", () => start(run.seed));
@@ -3050,13 +3584,15 @@ function figurenstimmeDatei(id) {
   function cardRoundScreen(step) {
     window.scrollTo(0, 0);
     const frame = el(panel, "iframe", "", "office-card-frame");
-    frame.title = "Kartenkampf gegen " + FIGURES2[step.enemy.id].name;
+    frame.title = "Kartenkampf gegen " + FIGURES3[step.enemy.id].name;
     const run = game;
+    let stopWatching;
     frame.addEventListener("load", () => {
       if (game !== run || !frame.isConnected) return;
       const cards = frame.contentWindow.wichtelKartenkampf;
       if (!cards) {
         frame.replaceWith(el(panel, "p", "Der Kartenkampf konnte nicht geladen werden.", "office-event"));
+        help.finish();
         return;
       }
       cards.start({
@@ -3064,7 +3600,7 @@ function figurenstimmeDatei(id) {
         startCard: step.player.startCard,
         room: paths[step.room],
         roomName: officeRoomName(step.room),
-        figures: { player: FIGURES2[step.player.id], enemy: FIGURES2[step.enemy.id] },
+        figures: { player: FIGURES3[step.player.id], enemy: FIGURES3[step.enemy.id] },
         enableAudio,
         typingAudio: () => sound.checked ? audio : void 0,
         random: randomSource((step.seed ^ Math.imul(step.position, 2654435769)) >>> 0),
@@ -3081,8 +3617,9 @@ function figurenstimmeDatei(id) {
           return null;
         }
       });
+      stopWatching = help.watchCombat(frame);
     }, { once: true });
-    frame.src = "./kartenkampf.html?bueroweg=66";
+    frame.src = "./kartenkampf.html?bueroweg=79";
     const viewport = window.visualViewport;
     const fitFrame = () => {
       const height = (viewport == null ? void 0 : viewport.scale) === 1 ? viewport.height : window.innerHeight;
@@ -3091,9 +3628,11 @@ function figurenstimmeDatei(id) {
     };
     const resize = new ResizeObserver(fitFrame);
     resize.observe(document.querySelector("main > header"));
+    resize.observe(panel.previousElementSibling);
     window.addEventListener("resize", fitFrame);
     viewport == null ? void 0 : viewport.addEventListener("resize", fitFrame);
     disposeCardRoundLayout = () => {
+      stopWatching == null ? void 0 : stopWatching();
       resize.disconnect();
       window.removeEventListener("resize", fitFrame);
       viewport == null ? void 0 : viewport.removeEventListener("resize", fitFrame);
@@ -3103,6 +3642,7 @@ function figurenstimmeDatei(id) {
   var screens = { setup, "card-round": cardRoundScreen, route: routeScreen, pause: pauseScreen, result: resultScreen };
   function showScreen() {
     var _a, _b, _c;
+    help.hide();
     disposeCardRoundLayout == null ? void 0 : disposeCardRoundLayout();
     disposeCardRoundLayout = void 0;
     panel.classList.toggle("office-card-mode", ((_a = screen.value) == null ? void 0 : _a.type) === "card-round");
@@ -3123,8 +3663,8 @@ function figurenstimmeDatei(id) {
   function titleScreen(seed2) {
     document.body.classList.add("office-title-screen");
     panel.textContent = "";
-    const heading2 = el(panel, "h1", "", "office-title-logo");
-    const logo = el(heading2, "img");
+    const heading = el(panel, "h1", "", "office-title-logo");
+    const logo = el(heading, "img");
     logo.src = "./grafik/showdown-startlogo.jpg";
     logo.alt = "Showdown unterm Weihnachtsbaum";
     logo.width = 1200;
@@ -3132,15 +3672,21 @@ function figurenstimmeDatei(id) {
     const play = button(panel, "Spielen", () => {
       enableAudio();
       start(seed2 != null ? seed2 : randomSeed());
+      if (help.active) return;
       const name = panel.querySelector(".office-figure-name");
       name.tabIndex = -1;
       name.focus({ preventScroll: true });
     });
     play.className = "office-title-play";
+    if (help.canReplay) button(panel, "Tutorial wiederholen", () => {
+      help.replay();
+      play.click();
+    }).className = "office-title-replay";
   }
-  function start(seed2, run = playOffice(seed2, { combat: "cards" })) {
+  function start(seed2, run) {
     document.body.classList.remove("office-title-screen");
-    game = run;
+    help.begin(run === void 0);
+    game = run != null ? run : playOffice(seed2, { combat: "cards" });
     log = [];
     seedInput.value = seed2;
     document.querySelector(".run-settings").open = false;

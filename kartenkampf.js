@@ -10,12 +10,12 @@ const cards = [
   { name: "Schreibtisch", attack: 0, defense: 5 },
   { name: "Firmenchat", attack: 3, defense: 1 },
   { name: "Thermoskanne", attack: 1, defense: 3 },
-  { name: "Volles Risiko", icon: "⚠", attack: 0, defense: 0, multiplier: 2 },
-  { name: "Keksdose", icon: "🍪", attack: 0, defense: -2, healOnAttackFace: 4 },
-  { name: "Drehstuhl", attack: 1, defense: -1, turnsNeighbors: true },
-  { name: "Locher", attack: 2, defense: 1, breaksCartonOnHit: true },
-  { name: "Whiteboard", attack: 1, defense: 2, emptyRightDefense: 3 },
-  { name: "Verstärker", attack: 0, defense: 1, rightMultiplier: 2 },
+  { name: "Volles Risiko", icon: "⚠", attack: 0, defense: 0, multiplier: 2, cardText: "**×2** auf die bisherige Summe" },
+  { name: "Keksdose", icon: "🍪", attack: 0, defense: -2, healOnAttackFace: 4, cardText: "**1× pro Kampf**" },
+  { name: "Drehstuhl", attack: 1, defense: -1, turnsNeighbors: true, cardText: "**−1 oben** dreht beide Nachbarn" },
+  { name: "Locher", attack: 2, defense: 1, breaksCartonOnHit: true, cardText: "**1 Karton extra** bei Treffer mit +2" },
+  { name: "Whiteboard", attack: 1, defense: 2, emptyRightDefense: 3, cardText: "In Abwehr **+3** wenn Slot frei →" },
+  { name: "Verstärker", attack: 0, defense: 1, rightMultiplier: 2, cardText: "**2× Karte** → nach dem Wurf" },
   { name: "Überlast", attack: 0, defense: 0, rightMultiplier: 2, risky: true },
 ];
 const robinCards = [
@@ -437,6 +437,11 @@ function whiteboardBonus(card, index, face, stat, layout) {
     ? card?.emptyRightDefense ?? 0 : 0;
 }
 
+const whiteboardHint = bonus => "**+" + bonus + "** wenn Slot frei →";
+const overloadHint = face => face === "attack"
+  ? "Überlast verdoppelt die Karte direkt rechts. Im Angriff trifft sie sicher. Nach dem Bonus bleibt Überlast im Slot und zieht im nächsten Zug rechts das Doppelte ab."
+  : "Überlast macht aus dem positiven Wert rechts einen doppelten Abzug. Ohne positiven Wert kostet sie 4 Punkte.";
+
 function coffeeBonus(side, layout, moves, turns) {
   if (statFor(side) !== "attack") return;
   const coffeeIndex = layout.indexOf(abo);
@@ -508,11 +513,14 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
     const multiplierHit = multiplying && likelihood ? 1 - likelihood * odds(card, side, index, true).miss / 100 : 1;
     if (multiplying) value += value * (card.multiplier - 1) * multiplierHit;
     let points = values[face];
-    if (stat === "defense" && face === "defense" && index === 0) points += card.firstSlotDefense ?? 0;
+    if (card.firstSlotDefense && stat === "defense" && face === "defense" && index === 0) {
+      points += card.firstSlotDefense;
+      effects.push({ index, text: signed(card.firstSlotDefense) + " Abwehr aktiv" });
+    }
     const emptyRightBonus = whiteboardBonus(card, index, face, stat, layout);
     if (emptyRightBonus) {
       points += emptyRightBonus;
-      effects.push({ index, text: "+" + emptyRightBonus + " frei rechts" });
+      effects.push({ index, text: "+" + emptyRightBonus + " · Slot frei →" });
     }
     if (stat === "attack" && face === "attack") nextDefensePenalty += values.nextDefensePenalty ?? 0;
     if (!rightFactorActive) points += cardValueModifier(card, moves);
@@ -547,7 +555,10 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
       comboUsed = true;
     }
     previousHit = hit;
-    if (stat === "attack" && face === "attack" && card.breaksCartonOnHit && hit && values[face] > 0) extraCartons++;
+    if (stat === "attack" && face === "attack" && card.breaksCartonOnHit && hit && values[face] > 0) {
+      extraCartons++;
+      if (state.cartons[side === "player" ? "robin" : "player"] > 0) effects.push({ index, text: "Karton extra" });
+    }
     value += applyRightEffect(index, points);
     if (index === layout.length - 1) value += applyRightEffect(index + 1, 0);
     steps.push({ value, outcome, attackRoll, triggered });
@@ -594,12 +605,28 @@ function makeCardExpression(value) {
   return expression;
 }
 
+function appendCardText(element, text) {
+  for (const part of text.split(/(\*\*[^*]+\*\*|[←→])/)) {
+    if (part === "←" || part === "→") {
+      const arrow = document.createElement("span");
+      arrow.className = "effect-arrow";
+      arrow.textContent = part;
+      element.append(arrow);
+    } else if (part.startsWith("**") && part.endsWith("**")) {
+      const key = document.createElement("b");
+      key.textContent = part.slice(2, -2);
+      element.append(key);
+    } else element.append(part);
+  }
+}
+
 function makeCombatCard(card, side, phase, index, labels, onClick, face = activeFace(card, statFor(side, phase)), modifier = 0, missReduction = 0, safeHit = false) {
   const button = makeCard(card.name, "", onClick);
   const values = cardForSide(card, side);
   button.classList.add("combat-card");
   if (isMultiplier(card)) button.classList.add("multiplier");
   if (card.rightMultiplier) button.classList.add("right-multiplier");
+  if (card.risky) button.classList.add("overload");
   const stat = statFor(side, phase);
   const multiplying = card.multiplier && face === "attack";
   const attackPreview = stat === "defense" && face === "defense";
@@ -613,6 +640,13 @@ function makeCombatCard(card, side, phase, index, labels, onClick, face = active
       arrow.textContent = "→";
       rendered.append(arrow);
     }
+    if (card.healOnAttackFace && face === "attack") {
+      const healing = document.createElement("span");
+      healing.className = "card-face-healing";
+      healing.classList.toggle("used", state.keksdoseUsed);
+      healing.textContent = "+" + card.healOnAttackFace + " LP";
+      rendered.append(healing);
+    }
     return rendered;
   };
   const top = document.createElement("span");
@@ -625,9 +659,16 @@ function makeCombatCard(card, side, phase, index, labels, onClick, face = active
     button.classList.add("special-effect");
     const mark = document.createElement("span");
     mark.className = "special-effect-mark";
+    mark.classList.toggle("empty-slot-mark", Boolean(card.emptyRightDefense));
     mark.setAttribute("role", "img");
-    mark.setAttribute("aria-label", "Sondereffekt");
-    activeValue.append(mark);
+    mark.setAttribute("aria-label", card.emptyRightDefense ? "Sondereffekt bei freiem Slot rechts" : "Sondereffekt");
+    const healing = activeValue.querySelector(".card-face-healing");
+    if (healing) {
+      const badges = document.createElement("span");
+      badges.className = "card-healing-badges";
+      healing.replaceWith(badges);
+      badges.append(mark, healing);
+    } else activeValue.append(mark);
   }
   top.append(activeValue);
   const bottom = document.createElement("span");
@@ -636,72 +677,84 @@ function makeCombatCard(card, side, phase, index, labels, onClick, face = active
   const rollsMultiplier = card.multiplier && displayedRollFace === "attack";
   const rollValue = values[displayedRollFace];
   const rollsAttack = stat === "attack" && rollValue > 0 && rollValue + modifier > 0;
+  let oddsDescription;
   if (rollsMultiplier || rollsAttack || attackPreview && rollValue > 0) {
     const rollSlot = attackPreview ? undefined : index;
     const { miss, critical } = odds(card, side, rollSlot, rollsMultiplier, missReduction);
     const risk = document.createElement("span");
     risk.className = "card-risk";
-    const missLabel = document.createElement("span");
-    missLabel.className = "card-odds";
-    missLabel.textContent = safeHit ? "Sicherer Treffer" : miss + "% MISS";
-    risk.append(missLabel);
-    if (rollsMultiplier && rollSlot !== undefined) {
-      const slotBonus = document.createElement("span");
-      slotBonus.className = "card-odds";
-      slotBonus.textContent = "(+" + multiplierSlotMiss[rollSlot] + ")";
-      risk.append(" ", slotBonus);
-    } else if (!rollsMultiplier && !safeHit) {
-      const criticalLabel = document.createElement("span");
-      criticalLabel.className = "card-odds";
-      criticalLabel.textContent = critical + "% CRIT";
-      risk.append(" ", criticalLabel);
+    const descriptions = [];
+    function addOdds(text, description, name, tone) {
+      const label = document.createElement("span");
+      label.className = "card-odds";
+      if (name) {
+        const chance = document.createElement("span");
+        chance.dataset.tone = tone;
+        chance.textContent = text;
+        const type = document.createElement("span");
+        type.className = "card-odds-type";
+        type.textContent = name;
+        label.append(chance, " ", type);
+      } else label.textContent = text;
+      risk.append(label);
+      descriptions.push(description);
     }
-    (attackPreview ? bottom : top).append(risk);
+    if (safeHit) addOdds("Sicher", "Sicherer Treffer");
+    else addOdds(miss + "%", miss + "% MISS", "MISS", miss <= 10 ? "green" : miss <= 25 ? "yellow" : "red");
+    if (rollsMultiplier && rollSlot !== undefined) {
+      const slotBonus = multiplierSlotMiss[rollSlot];
+      addOdds("+" + slotBonus, "+" + slotBonus + " Prozentpunkte für den Slot");
+    } else if (!rollsMultiplier && !safeHit) {
+      addOdds(critical + "%", critical + "% CRIT", "CRIT", critical < 10 ? "red" : critical < 20 ? "yellow" : "green");
+    }
+    oddsDescription = descriptions.join(" · ");
+    risk.setAttribute("role", "img");
+    risk.setAttribute("aria-label", oddsDescription);
+    bottom.append(risk);
   }
   bottom.append(expression(opposite(face)));
   const faceElement = document.createElement("span");
   faceElement.className = "card-face";
   const title = button.firstElementChild;
-  if (card.icon) {
-    const icon = document.createElement("span");
-    icon.className = "card-icon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = card.icon;
-    title.prepend(icon);
-  }
   const caption = document.createElement("span");
   caption.className = "card-caption";
   caption.append(title);
   faceElement.append(top, caption, bottom);
   button.append(faceElement);
   if (card === abo) title.append(" · Abo");
-  if (values.aboHeal && face === "attack" && stat === "attack" && !state.aboHealingUsed) {
-    labels.unshift("Bis +" + values.aboHeal + " LP");
-  }
-  if (values.nextAttackMissReduction && (face === "attack" && stat === "attack" || index === undefined)) {
-    labels.unshift("Rechts: −" + values.nextAttackMissReduction + " PP MISS");
-  }
-  if (missReduction) labels.push("Kaffee: −" + missReduction + " PP MISS");
-  if (card.healOnAttackFace && face === "attack" && !state.keksdoseUsed) labels.unshift("+4 LP am Zugende");
-  if (card.turnsNeighbors && face === "defense") labels.unshift("Dreht Nachbarn");
-  if (card.breaksCartonOnHit && face === "attack" && stat === "attack") labels.unshift("Karton extra bei Treffer");
-  if (card.emptyRightDefense && face === "defense" && stat === "defense") labels.unshift("+3 bei Platz rechts");
-  if (card.risky && face === "attack") labels.unshift("Danach fest");
-  if (values.effectLabel) labels.unshift(values.effectLabel);
+  const rules = [];
+  if (values.aboHeal) rules.push(state.aboHealingUsed ? "**Heilung verbraucht**" : "Bis **+" + values.aboHeal + " LP** im Angriff");
+  if (values.nextDefensePenalty) rules.push("Danach **−" + values.nextDefensePenalty + " Abwehr**");
+  if (values.nextAttackMissReduction) rules.push("**−" + values.nextAttackMissReduction + " PP MISS** für erste Karte rechts");
+  if (missReduction) labels.push("Kaffee **−" + missReduction + " PP MISS**");
+  if (card.healOnAttackFace && state.keksdoseUsed) rules.push("**Heilung verbraucht**");
+  if (card.turnsNeighbors && face === "defense") rules.push("Dreht **beide Nachbarn**");
+  if (card.breaksCartonOnHit && face === "attack" && stat === "attack") rules.push("**1 Karton extra** bei Treffer");
+  if (card.emptyRightDefense && face === "defense" && stat === "defense") rules.push(whiteboardHint(card.emptyRightDefense));
+  if (card.risky) rules.push(face === "attack" ? "**2×** Karte\u00a0→\n**Sicher im Angriff**" : "**−2×** Karte\u00a0→\nSonst **−4**");
+  if (values.keepFace) rules.push(values.description.replace("Klebt fest", "**Klebt fest**"));
+  if (values.firstSlotDefense) rules.push("**" + signed(values.firstSlotDefense) + " Abwehr** ganz links bei " + signed(values.defense) + " oben");
   if (multiplying && modifier) labels.unshift(signed(modifier));
-  if (labels.length) {
+  const ruleText = rules.length ? rules.join(" · ") : hasSpecialEffect ? values.cardText ?? values.description : "";
+  const statusText = [ruleText, ...labels].filter(Boolean).join(" · ");
+  if (statusText) {
     const status = document.createElement("small");
-    status.textContent = labels.join(" · ");
+    appendCardText(status, statusText);
     caption.append(status);
   }
-  button.title = [hasSpecialEffect ? card.name + " · Sondereffekt" : card.name, ...labels].join(" · ");
+  const plainStatus = statusText.replaceAll("**", "");
+  button.title = [hasSpecialEffect ? card.name + " · Sondereffekt" : card.name, plainStatus].filter(Boolean).join(" · ");
+  if (oddsDescription) button.title += " · " + oddsDescription;
+  if (card.healOnAttackFace && !state.keksdoseUsed) button.title += " · Bis zu +" + card.healOnAttackFace + " LP am Zugende, wenn der LP-Hinweis oben steht.";
+  if (hasSpecialEffect && values.description && !plainStatus.includes(values.description)) button.title += " · " + values.description;
+  if (card.risky) button.title += " · " + overloadHint(face);
   return button;
 }
 
 function chooseSlot(index) {
   const card = state.slots[index];
   if (state.riskyLocks.has(card)) {
-    typeCombatText("hint", "Der riskante Verstärker bleibt für diesen Zug im Slot.");
+    typeCombatText("hint", "Überlast bleibt für diesen Zug im Slot. Rechts gilt ×−2, ohne positiven Wert −4.");
     return;
   }
   if (state.step === "layout" && state.frozen.has(card)) {
@@ -974,19 +1027,28 @@ function renderBoard(side, planned = []) {
       const notice = document.createElement("small");
       notice.id = side + "-frozen-" + index;
       notice.className = "carry-limit frozen-notice";
-      notice.textContent = locked ? "1 Zug fest" : "Festgeklebt";
+      notice.textContent = locked ? "Slot-locked" : "Festgeklebt";
+      if (locked) notice.title = "Die Karte bleibt für diesen Zug im Slot.";
       descriptions.push(notice.id);
       slot.append(notice);
     }
     if (forecast?.riskyUsed.includes(card)) {
-      slotEffects.push({ text: "Danach fest", negative: true });
+      slotEffects.push({ text: "Danach **Slot-locked** · ×−2 →", negative: true });
+    }
+    if (forecast && card?.emptyRightDefense && face === "defense" && statFor(side) === "defense" &&
+        countsInLayout(card, moves) && !whiteboardBonus(card, index, face, "defense", layout)) {
+      slotEffects.push({ text: whiteboardHint(card.emptyRightDefense), conditional: true });
+    }
+    if (forecast && card?.firstSlotDefense && index > 0 && face === "defense" && statFor(side) === "defense" && countsInLayout(card, moves)) {
+      slotEffects.push({ text: card.effectLabel, conditional: true });
     }
     for (const [effectIndex, effect] of slotEffects.entries()) {
       const notice = document.createElement("small");
       notice.id = side + "-card-effect-" + index + "-" + effectIndex;
       notice.className = "slot-effect";
       notice.classList.toggle("negative", Boolean(effect.negative));
-      notice.textContent = effect.text;
+      notice.classList.toggle("conditional", Boolean(effect.conditional));
+      appendCardText(notice, effect.text);
       descriptions.push(notice.id);
       slot.append(notice);
     }
@@ -1187,6 +1249,11 @@ function drawLayoutHeading(side, owner) {
 }
 
 const statsDialog = byId("combat-stats");
+const combatGuideDialog = byId("combat-guide");
+const combatGuideButton = byId("combat-guide-open");
+combatGuideButton.addEventListener("click", () => combatGuideDialog.showModal());
+byId("combat-guide-close").addEventListener("click", () => combatGuideDialog.close());
+combatGuideDialog.addEventListener("close", () => combatGuideButton.focus({ preventScroll: true }));
 let statsSide;
 
 function renderCombatStats(side) {
@@ -1333,6 +1400,8 @@ function render() {
   byId("enemy-heading").hidden = finished;
   const carryRemaining = state.carryGoal - state.carried.length;
   const turns = displayedTurns("player", moves);
+  const selectedCard = state.slots[state.selected];
+  const selectedOverloadHint = selectedCard?.risky && overloadHint(activeFace(selectedCard, statFor("player"), moves, turns));
   const layoutReady = state.slots.every((card, index, layout) => {
     const left = layout[index - 1];
     return card || countsInLayout(left, moves) &&
@@ -1349,9 +1418,9 @@ function render() {
     carry: state.carryGoal === 0 ? "Tippe auf „Weiter“."
       : carryRemaining === 0 ? "Bestätige die Kartenmitnahme."
       : carryRemaining === 1 ? "Wähle noch eine Karte zum Behalten." : "Wähle zwei Karten zum Behalten.",
-    layout: state.selected !== null ? "Tippe zum Umsortieren auf einen anderen Slot."
+    layout: selectedOverloadHint || (state.selected !== null ? "Tippe zum Umsortieren auf einen anderen Slot."
       : layoutReady ? "Tippe auf „Karten festlegen“."
-      : attack ? "Lege Karten für deinen Angriff." : "Lege Karten für deine Abwehr.",
+      : attack ? "Lege Karten für deinen Angriff." : "Lege Karten für deine Abwehr."),
     manipulate: mpHint,
     reveal: "Warte kurz.",
     resolve: acknowledgeResult ? "Tippe auf „Weiter“." : "Warte kurz.",

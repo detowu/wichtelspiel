@@ -28,11 +28,10 @@ const aboCardCatalog = Object.freeze({
       samira: { nextAttackMissReduction: 12, description: "Für Samira ist der Kaffee ein Wachmacher. Die erste gewöhnliche Angriffskarte rechts davon hat in diesem Angriff 12 Prozentpunkte weniger MISS." },
     } },
   klebeband: { name: "Klebeband", icon: "🩹", attack: 1, defense: 4, keepFace: true,
-    effectLabel: "Mitnahme hält die Seite fest",
-    description: "Nimmst du die Karte mit, bleibt ihre zuletzt aktive Seite oben. So bleiben auch die schwachen +1 kleben, wenn du sie aus dem Angriff mitnimmst." },
+    description: "Klebt fest, dreht sich nicht." },
   aktentasche: { name: "Aktentasche", icon: "💼", attack: -2, defense: 4, firstSlotDefense: 2,
-    effectLabel: "Links: +2 Abwehr",
-    description: "Hältst du die Tasche im linken Slot mit der Abwehrseite nach vorn, gibt sie dir +2 Abwehr extra. Beim Angriff ist sie dir im Weg." },
+    effectLabel: "+2 Abwehr ganz links",
+    description: "Liegt die Aktentasche in deiner Abwehr ganz links und zeigt oben +4, gibt sie insgesamt +6 Abwehr." },
 });
 
 globalThis.wichtelStartkarten = aboCardCatalog;

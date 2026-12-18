@@ -1,6 +1,6 @@
 import "./figuren-basiswerte.js?v=2";
 import "./figurengruppen.js?v=4";
-import "./startkarten.js?v=2";
+import "./startkarten.js?v=5";
 import "./stat-tags.js?v=1";
 
 const { angi, robin } = (typeof globalThis === "object" ? globalThis : self).wichtelFigurenBasiswerte;

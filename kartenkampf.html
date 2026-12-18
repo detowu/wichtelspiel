@@ -26,7 +26,7 @@
   h2 { font-size: 1rem; }
   section { margin-top: 4px; }
   .combat-status {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 5px;
     font-size: .82rem; font-weight: 650; line-height: 1.2; color: #e1efdf;
   }
   .combat-status > * {
@@ -34,6 +34,22 @@
     border: 1px solid #6f8b78; border-radius: 6px; background: #20362e; text-align: center;
   }
   .combat-status time, #combat-progress { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #combat-room { overflow-wrap: anywhere; }
+  .combat-status > #combat-guide-open {
+    min-height: 44px; padding-inline: .5rem; border-color: #e3bd6a;
+    background: #f3cf80; color: #2a2115; font-weight: 750;
+  }
+  #combat-guide {
+    width: min(32rem, calc(100vw - 2rem)); max-height: calc(100vh - 1.5rem); padding: 1rem;
+    border: 1px solid #527362; border-radius: .7rem; background: #1e352a; color: #f9f2df;
+    font-size: .9rem; line-height: 1.35;
+  }
+  #combat-guide[open] { display: flex; flex-direction: column; }
+  #combat-guide::backdrop { background: #0c1717b8; }
+  #combat-guide .combat-guide-text { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: .65rem; }
+  #combat-guide ol { display: grid; gap: .45rem; margin: .65rem 0; padding-inline-start: 1.35rem; }
+  #combat-guide .office-quick-guide-actions { display: flex; justify-content: flex-end; margin-top: .65rem; }
+  #combat-guide-close { padding: .3rem .7rem; border: 1px solid #819e87; border-radius: .4rem; background: #284335; }
   .combat-board {
     display: flex; flex: 1 1 0; flex-direction: column; min-height: 0;
     gap: 6px;
@@ -120,12 +136,12 @@
   .fighter-group[data-group="management"] { background: #f1a7aa; }
   .combat-cartons {
     position: absolute; z-index: 1; bottom: 1px; pointer-events: none;
-    display: grid; grid-template-columns: repeat(2, clamp(12px, 5cqw, 24px));
-    grid-template-rows: repeat(2, clamp(9px, 3.8cqw, 18px)); gap: 1px;
+    display: grid; grid-template-columns: repeat(2, min(6.25cqw, 30px));
+    grid-template-rows: repeat(2, min(4.75cqw, 22.5px, 50cqh - 1px)); gap: 1px;
   }
   .combat-cartons[hidden] { display: none; }
-  #player-cartons { left: calc(25% + 4px); }
-  #robin-cartons { right: calc(25% + 4px); }
+  #player-cartons { left: 34%; }
+  #robin-cartons { right: 34%; }
   .combat-cartons i {
     grid-row: 2; border: 1px solid #392316; border-radius: 2px;
     background: linear-gradient(90deg, #b27b44 42%, #eed099 42% 60%, #c39561 60%);
@@ -403,54 +419,82 @@
     font-weight: 850; padding: 1px 0; overflow-wrap: anywhere;
   }
   .slot-effect.negative { color: #ffe2d9; background: #633332; }
-  .right-multiplier .card-expression[data-effect="multiplier"] { font-size: .65em; }
+  .slot-effect.conditional { color: #d3f0f3; background: #294a50; }
+  .right-multiplier .card-expression[data-effect="multiplier"] { font-size: .64em; }
   .right-multiplier .special-effect-mark { font-size: .52rem; margin-inline-start: 1px; padding-inline: 1px; }
   .card-value.inactive .card-direction { transform: rotate(180deg); }
+  .overload .card-expression[data-effect="multiplier"] { display: grid; grid-template-columns: repeat(2, max-content); }
+  .overload .active .card-expression[data-effect="multiplier"] {
+    grid-template-columns: repeat(3, max-content); grid-template-rows: auto 9px;
+    block-size: max(21px, calc(var(--active-value-size) * .96));
+  }
+  .overload .active .special-effect-mark { grid-row: 1; grid-column: 3; }
+  .overload .card-direction { font-size: .625rem; line-height: 9px; }
+  .overload .active .card-direction { grid-row: 2; grid-column: 1 / 3; }
+  .overload .inactive .card-expression[data-effect="multiplier"] { grid-template-rows: 8px auto; }
+  .overload .inactive .card-direction { grid-row: 1; grid-column: 1 / -1; justify-self: end; }
   .card-face {
     position: relative; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
-    flex: 1; width: 100%; min-width: 0; min-height: 0;
+    row-gap: 1px; flex: 1; width: 100%; min-width: 0; min-height: 0;
   }
   .card-caption {
-    display: flex; flex-direction: column; justify-content: safe center; min-height: 0; overflow: hidden;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden; text-align: left;
   }
   .card-face strong {
-    overflow-wrap: anywhere; border-top: 1px solid #79574485;
-    padding-top: 2px; font-size: clamp(.55rem, calc(var(--card-width) * .196), .71rem);
+    overflow-wrap: anywhere; font-size: clamp(.55rem, calc(var(--card-width) * .196), .71rem); line-height: 1.03;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none;
   }
-  .card-icon { margin-right: 3px; font-size: .9em; }
+  .special-effect .card-caption > strong { border-bottom: 1px solid #79574485; padding-bottom: 2px; }
   .card-value { display: flex; align-items: center; justify-content: flex-start; gap: 2px; line-height: 1; text-align: left; }
-  .card-value.active { flex-direction: column; align-items: flex-start; gap: 1px; font-weight: 900; font-size: clamp(.875rem, calc(var(--card-width) * .406), 2.6rem); }
-  .card-value.inactive { justify-content: flex-end; font-size: clamp(.66rem, calc(var(--card-width) * .294), 1.7rem); }
-  .card-value.inactive .card-expression { transform: rotate(180deg); }
-  .card-value.inactive:has(.card-risk) {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 1px;
-    font-size: clamp(.6rem, calc(var(--card-width) * .21), 1.25rem);
+  .card-value.active {
+    --active-value-size: clamp(.875rem, calc(var(--card-width) * .406), 2.6rem);
+    align-items: flex-start; font-weight: 900; font-size: var(--active-value-size);
   }
-  .card-value.inactive:has(.card-risk) .card-expression { margin-inline-start: auto; }
-  .card-value.inactive .card-risk {
-    flex: none;
-    flex-direction: column;
+  .card-value.active > .card-expression {
+    margin-inline-start: -2px; block-size: max(18px, calc(var(--active-value-size) * 1.08));
   }
-  .card-expression { display: inline-flex; align-items: baseline; gap: 1px; line-height: 1; color: #574e40; white-space: nowrap; }
+  .card-value.inactive {
+    display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: end; gap: 1px;
+    margin-inline: -1px; min-height: 1lh; font-size: clamp(.75rem, calc(var(--card-width) * .26), 1.3rem);
+  }
+  .card-value.inactive .card-expression {
+    grid-row: 1; grid-column: 2; gap: 0; transform: rotate(180deg);
+  }
+  .card-value.inactive :is(.card-expression[data-effect="multiplier"], .card-operator) { font-size: 1em; }
+  .card-expression { display: inline-flex; align-items: baseline; line-height: 1; color: #574e40; white-space: nowrap; }
   .card-expression[data-effect="positive"] { color: #145633; }
   .card-expression[data-effect="negative"] { color: #8f241f; }
   .card-expression[data-effect="multiplier"] { color: var(--multiplier-ink); }
-  .card-operator { font-size: 1.08em; font-weight: 900; }
+  .card-operator { margin-inline-end: -.08em; font-size: 1.08em; font-weight: 900; }
   .card-number { font-weight: 900; font-variant-numeric: tabular-nums; }
-  .card-risk {
-    display: flex; flex-wrap: wrap; column-gap: 3px;
-    max-width: 100%; overflow-wrap: anywhere;
-    font-size: clamp(.5rem, calc(var(--card-width) * .16), .6rem);
-    line-height: 1.05; font-weight: 650; color: #5c3025;
+  .card-face-healing {
+    align-self: center; margin-inline-start: 3px; color: #145633;
+    font-size: clamp(.52rem, calc(var(--card-width) * .17), .68rem); font-weight: 850;
   }
-  .card-odds { white-space: nowrap; }
+  .card-face-healing.used { color: #66584d; text-decoration: line-through; }
+  .card-healing-badges { display: grid; align-self: center; justify-items: start; gap: 1px; margin-inline-start: 2px; }
+  .card-healing-badges :is(.special-effect-mark, .card-face-healing) { margin-inline-start: 0; }
+  .card-healing-badges .special-effect-mark { font-size: .5rem; }
+  .card-value.active .card-expression:has(.card-healing-badges) { font-size: .86em; }
+  .card-risk {
+    grid-row: 1; grid-column: 1;
+    display: grid; grid-template-rows: repeat(2, 1lh); white-space: nowrap;
+    font-size: clamp(.44rem, calc(var(--card-width) * .126), .56rem); line-height: .96;
+    font-variant-numeric: tabular-nums; font-weight: 650; color: #5c3025;
+  }
+  .card-odds { display: flex; align-items: baseline; gap: 1px; }
+  .card-odds [data-tone="green"] { color: #155630; }
+  .card-odds [data-tone="yellow"] { color: #744b00; }
+  .card-odds [data-tone="red"] { color: #942b24; }
+  .card-odds-type { font-size: .85em; }
   .combat-card small {
-    margin-top: 2px; border-top: 1px solid #9a6b563d; padding-top: 2px; font-size: .63rem;
+    margin-top: 2px; font-size: clamp(.55rem, calc(var(--card-width) * .17), .63rem); line-height: 1.03;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
     overflow: hidden; overflow-wrap: anywhere;
   }
+  .overload .card-caption small { white-space: pre-line; font-size: clamp(.5rem, calc(var(--card-width) * .145), .63rem); }
+  .card-caption b, .slot-effect b { font-weight: 850; }
+  .card-direction, .effect-arrow, .empty-slot-mark::after { font-weight: 900; -webkit-text-stroke: .3px currentColor; }
   .card.empty { background: #293d34; border: 1px dashed #819386; color: inherit; align-items: center; }
   .card.selected { border-color: #9c381e; box-shadow: inset 0 0 0 1px #9c381e; }
   [data-step="layout"] #slots .combat-card.selected { outline: 2px solid #fff; outline-offset: -3px; }
@@ -463,6 +507,14 @@
     background: #155460; color: #fff; font-size: .625rem; line-height: 1;
   }
   .special-effect-mark::before { content: "◆"; }
+  .empty-slot-mark {
+    display: inline-grid; justify-items: center; grid-template-rows: 10px 10px;
+    min-width: 16px; font-size: .75rem;
+  }
+  .empty-slot-mark::before {
+    content: ""; width: 9px; height: 9px; border: 1px dashed currentColor; border-radius: 1px;
+  }
+  .empty-slot-mark::after { content: "→"; line-height: 10px; }
   .card.target { outline: 2px solid #fff; outline-offset: -3px; }
   .card.robin-target { border-color: #9c381e; }
   .card.board:disabled { opacity: 1; }
@@ -606,6 +658,7 @@
     <time id="combat-time"></time>
     <span id="combat-room"></span>
     <span id="combat-progress" role="status"></span>
+    <button type="button" id="combat-guide-open" aria-haspopup="dialog" aria-controls="combat-guide">Anleitung</button>
   </div>
   <div class="enemy-heading" id="enemy-heading">
     <h2 class="player-heading layout-heading" id="enemy-layout-title">
@@ -714,6 +767,23 @@
   <p id="office-round-talent" hidden></p>
   <button class="action" id="confirm"></button>
 </main>
+<dialog class="office-dialog office-quick-guide" id="combat-guide" aria-labelledby="combat-guide-title">
+  <h2 id="combat-guide-title">Kampfanleitung</h2>
+  <div class="combat-guide-text" tabindex="0">
+    <p><strong>Ziel.</strong> Senke die Lebenspunkte (LP) des Gegners auf 0, während dir selbst noch LP bleiben.</p>
+    <p><strong>Runde.</strong> In jeder Runde greifst du einmal an und wehrst einmal ab. Über deiner Auslage steht, welcher Zug gerade läuft.</p>
+    <ol>
+      <li><strong>Karten legen.</strong> Halte den Finger auf den Hand- oder Trickkarten und streiche seitlich, um sie aufzufächern und zu lesen. Tippe Handkarten kurz an, um die vier Slots zu füllen. Neben der Auslage siehst du deinen Angriffs- oder Abwehrwert. Tippe auf „Karten festlegen“.</li>
+      <li><strong>Tricks wählen.</strong> Tippe bei Bedarf eine Trickkarte und ihr Ziel an. Mit „Angreifen“ oder „Abwehren“ bestätigst du den Zug.</li>
+      <li><strong>Schaden ablesen.</strong> Die Abwehr fängt Angriffspunkte ab. Der Schaden, der durchkommt, zieht der verteidigenden Figur LP ab.</li>
+      <li><strong>Karten behalten.</strong> Wähle beim Zugwechsel bis zu zwei Karten. Mitgenommene Karten drehen sich normalerweise auf ihre andere Seite. Fülle danach die freien Slots wieder auf.</li>
+    </ol>
+    <p><strong>Abo-Karte.</strong> Du kannst sie einmal pro Kampf ausspielen und beim Zugwechsel behalten.</p>
+  </div>
+  <div class="office-quick-guide-actions">
+    <button type="button" class="office-primary" id="combat-guide-close" autofocus>Schließen</button>
+  </div>
+</dialog>
 <dialog class="combat-stats" id="combat-stats" aria-labelledby="combat-stats-title">
   <header>
     <h2 id="combat-stats-title"></h2>
@@ -730,9 +800,9 @@
 </dialog>
 <script src="figuren-basiswerte.js?v=2"></script>
 <script src="figurengruppen.js?v=4"></script>
-<script src="startkarten.js?v=2"></script>
+<script src="startkarten.js?v=5"></script>
 <script src="kartenkampf-ki.js?v=4"></script>
 <script src="stat-tags.js?v=1"></script>
-<script src="kartenkampf.js?v=63"></script>
+<script src="kartenkampf.js?v=74"></script>
 </body>
 </html>

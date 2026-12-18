@@ -1,11 +1,13 @@
 import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=46";
 import { button, el } from "./bueroweg-dom.mjs";
+import { createOfficeHelp } from "./bueroweg-hilfe.mjs";
 import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=9";
 import { statChange, statTag } from "./bueroweg-stat-tags.mjs?v=2";
 import { officeRoomName, randomSource } from "./kampf.mjs";
-import { aboCardFor, BOSSES, FIGURES, GROUPS, START_CARDS, STAT_BADGES } from "./spielwerte.mjs?v=21";
+import { aboCardFor, BOSSES, FIGURES, GROUPS, START_CARDS, STAT_BADGES } from "./spielwerte.mjs?v=24";
 
 const panel = document.querySelector("#game");
+const help = createOfficeHelp(panel);
 const seedInput = document.querySelector("#seed");
 const sound = document.querySelector("#speech-sound");
 const paths = {
@@ -85,16 +87,14 @@ function cue(reward = false) {
   }
 }
 
-function status(step, location) {
-  const row = el(panel, "div", "", "office-status");
-  el(row, "span", [officeRoomName(location), step.season].filter(Boolean).join(" · "));
-  el(row, "time", step.time);
-  if (step.player) el(row, "span", `${hours(step.player.hours)} Überstunden`);
-}
-
-function heading(step, title, location) {
-  status(step, location);
-  el(panel, "h2", title, "office-heading");
+function status(time, room, phase, guideContext) {
+  const row = el(panel, "div", "", "office-result-status");
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", "Spielstatus");
+  el(row, "time", time).dateTime = time;
+  el(row, "span", officeRoomName(room));
+  el(row, "span", phase);
+  help.addGuide(row, guideContext);
 }
 
 function deckLink(parent, title, action, isBack = false) {
@@ -418,6 +418,7 @@ function setup(step) {
   const equipmentFooter = el(equipment, "div", "", "office-loadout-footer");
   let startingBranch;
   const start = button(equipmentFooter, "Durchlauf starten", () => {
+    help.hide();
     cue();
     advance({ character: figureAt(0), item, talentBranch: startingBranch });
   }, { primary: true, disabled: true });
@@ -475,6 +476,9 @@ function setup(step) {
   }
 
   function snapDeck(index, velocity = 0) {
+    if (help.step && index !== activeCard &&
+        !(help.step === "treeLink" && index === 1) &&
+        !(help.step === "aboLink" && index === 2)) return;
     deckHint?.cancel();
     const target = -cardOffsets[index];
     const distance = Math.abs(target - deckPosition());
@@ -488,6 +492,11 @@ function setup(step) {
     updateDeckAccess();
     fitSelection();
     [forward, skilltreeHeading, equipmentHeading, directoryHeading][index].focus({ preventScroll: true });
+    if (help.step === "treeLink" && index === 1) help.show("branch", loadoutContent, {
+      label: "Ast übernehmen",
+      proceed: () => help.show("aboLink", equipmentForward),
+    });
+    if (help.step === "aboLink" && index === 2) help.show("abo", equipmentContent);
   }
 
   function updateDeckAccess() {
@@ -639,7 +648,10 @@ function setup(step) {
     });
     updateRadar(axes);
     skilltree.replaceChildren();
-    showSkilltree(skilltree, character, startingBranch, branch => { startingBranch = branch; });
+    showSkilltree(skilltree, character, startingBranch, branch => {
+      startingBranch = branch;
+      if (help.step === "branch") help.show("aboLink", equipmentForward);
+    });
     loadoutContent.scrollTop = 0;
     if (item !== undefined) showItemDescription(item);
     updateLoadoutSelection();
@@ -685,6 +697,7 @@ function setup(step) {
 
   function scheduleDeckHint(minimumDelay = 0) {
     window.clearTimeout(deckHintTimer);
+    if (help.active) return;
     const nextHint = nextDeckHintAt[activeCard];
     if (nextHint === undefined) return;
     deckHintTimer = window.setTimeout(hintAtNextCard, Math.max(minimumDelay, nextHint - performance.now()));
@@ -703,6 +716,7 @@ function setup(step) {
   }
 
   function keydown(event) {
+    if (!help.allows(event.target) || event.target.closest("dialog")) return;
     if (notePopup) {
       if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
         event.preventDefault();
@@ -719,7 +733,7 @@ function setup(step) {
   function pointerdown(event) {
     deckHint?.cancel();
     dragged = false;
-    if (!event.isPrimary || event.pointerType !== "touch") return;
+    if (!event.isPrimary || event.pointerType !== "touch" || !deck.contains(event.target) || !help.allows(event.target)) return;
     if (notePopup || moving || event.target.closest("input, select, textarea")) return;
     if (event.target.closest(".office-skilltree-levels")) return;
     if (loadoutContent.contains(event.target) && loadoutContent.scrollHeight > loadoutContent.clientHeight) return;
@@ -836,6 +850,8 @@ function setup(step) {
   }
   const gestures = { keydown, pointerdown, pointermove, pointerup, pointercancel: resetCards, click: suppressSwipeClick };
   document.body.classList.add("office-choosing");
+  const helpSize = new ResizeObserver(resize);
+  helpSize.observe(panel.previousElementSibling);
   for (const [type, handler] of Object.entries(gestures)) document.addEventListener(type, handler, true);
   window.addEventListener("resize", resize);
   window.visualViewport?.addEventListener("resize", resize);
@@ -844,6 +860,7 @@ function setup(step) {
     window.clearTimeout(startHintTimer);
     deckHint?.cancel();
     removeNote();
+    helpSize.disconnect();
     document.body.classList.remove("office-choosing");
     for (const [type, handler] of Object.entries(gestures)) document.removeEventListener(type, handler, true);
     window.removeEventListener("resize", resize);
@@ -859,6 +876,7 @@ function setup(step) {
       itemButtons.forEach((choice, index) => choice.setAttribute("aria-pressed", step.items[index] === item));
       showItemDescription(id);
       updateLoadoutSelection();
+      if (help.step === "abo") help.show("start", equipmentFooter);
     }, { pressed: false });
     const previewSlot = el(card, "span", "", "office-item-preview");
     previewSlot.setAttribute("aria-hidden", "true");
@@ -889,6 +907,10 @@ function setup(step) {
   showFigure();
   updateDeckAccess();
   resize();
+  help.show("figure", preview, {
+    label: "Figur wählen",
+    proceed: () => help.show("treeLink", forward),
+  });
 }
 
 function arena(parent, step, room) {
@@ -926,12 +948,9 @@ function roundReport(parent, step) {
 function resultScreen(step) {
   const { result, player } = step;
   log.push(result);
-  const status = el(panel, "div", "", "office-result-status");
-  status.setAttribute("role", "group");
-  status.setAttribute("aria-label", "Kampfstatus");
-  el(status, "time", step.time).dateTime = step.time;
-  el(status, "span", officeRoomName(result.room));
-  el(status, "span", `Runde ${Math.ceil(result.rounds.length / 2)}`);
+  const turns = result.rounds.length;
+  let guideContext = "result";
+  status(step.time, result.room, `Runde ${Math.ceil(turns / 2)} · Zug ${(turns - 1) % 2 + 1}/2`, () => guideContext);
 
   const deck = el(panel, "div", "", "office-result-deck");
   const overview = el(deck, "div", "", "office-result-overview");
@@ -974,12 +993,14 @@ function resultScreen(step) {
   const count = el(totalRow, "strong", `${amount(0)} Std.`);
   const talents = result.won && player.talents ? el(deck, "section", "", "office-result-talents") : null;
   if (talents) talents.hidden = true;
+  if (help.active && !talents) help.finish();
   const footer = el(panel, "div", "", "office-result-footer");
   const after = el(footer, "div", "", "office-after");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let revealed = false;
   let openTalents;
   let closeTalents;
+  let teaser;
   let touchStart;
   deck.addEventListener("touchstart", event => {
     if (event.touches.length !== 1 || event.target.closest("button")) { touchStart = undefined; return; }
@@ -1013,18 +1034,24 @@ function resultScreen(step) {
       const title = editor.querySelector("h2");
       title.tabIndex = -1;
       const navigation = el(footer, "div", "", "office-result-navigation");
-      const teaser = deckLink(navigation, "Skilltree", () => openTalents());
+      teaser = deckLink(navigation, "Skilltree", () => openTalents());
       const back = deckLink(navigation, "Überstundenabrechnung", () => closeTalents(), true);
       back.hidden = true;
       openTalents = () => {
+        guideContext = "skilltree";
         overview.hidden = true;
         talents.hidden = false;
         teaser.hidden = true;
         back.hidden = false;
         deck.scrollTop = 0;
         title.focus({ preventScroll: true });
+        if (help.step === "resultTree") help.show("point", talents);
       };
+      talents.addEventListener("click", event => {
+        if (help.step === "point" && event.target.closest(".office-skilltree-increase")) help.finish();
+      });
       closeTalents = () => {
+        guideContext = "result";
         talents.hidden = true;
         overview.hidden = false;
         back.hidden = true;
@@ -1036,6 +1063,11 @@ function resultScreen(step) {
       () => advance({ talents: draft }), { primary: true });
   }
   const skip = step.result.won && !reduced ? button(after, "Animation überspringen", reveal) : undefined;
+  if (talents) help.show("statement", statement, { proceed: () => {
+    reveal();
+    help.show("resultTree", teaser);
+  } });
+  if (help.step === "statement") deck.scrollTop = statement.offsetTop - overview.offsetTop;
   if (!skip) { reveal(); return; }
   let total = 0;
   step.awards.forEach((award, index) => later(160 + index * 220, () => {
@@ -1057,13 +1089,16 @@ function resultScreen(step) {
 }
 
 function routeScreen(step) {
-  heading(step, `Weiter ins ${step.branchName === "IT" ? "IT-Büro" : "Lager"}`);
-  el(panel, "p", `Nächster Kampf · ${FIGURES[step.next.id].name} · ${officeRoomName(step.next.room)}`, "office-intent");
+  status(step.time, step.next.room, "Büroweg", () => "route");
+  el(panel, "h2", `Weiter ins ${step.branchName === "IT" ? "IT-Büro" : "Lager"}`, "office-heading");
+  el(panel, "p", `Nächster Kampf · ${FIGURES[step.next.id].name} · ${hours(step.player.hours)} Überstunden`, "office-intent");
   button(panel, "Weitergehen", () => advance({}), { primary: true });
 }
 
 function pauseScreen(step) {
-  heading(step, "Pause", `Nächster Kampf · ${FIGURES[step.next.id].name}`);
+  status(step.time, "Küche", "Pause", () => "pause");
+  el(panel, "h2", "Pause", "office-heading");
+  el(panel, "p", `Nächster Kampf · ${FIGURES[step.next.id].name}`, "office-muted");
   const scene = arena(panel, step, "Küche");
   scene.classList.add("office-break");
   let acceptEvent = false;
@@ -1076,8 +1111,8 @@ function pauseScreen(step) {
     }, { pressed: false });
   }
   el(panel, "h3", "Regeneration");
-  const status = el(panel, "p", "", "office-muted");
-  status.setAttribute("role", "status");
+  const regeneration = el(panel, "p", "", "office-muted");
+  regeneration.setAttribute("role", "status");
   const row = el(panel, "div", "", "office-choices");
   const offers = step.offers.map((offer, index) => {
     const buy = button(row, `${offer.name} · ${hours(offer.price)} Std.`, () => advance({ offer: index, acceptEvent }));
@@ -1087,7 +1122,7 @@ function pauseScreen(step) {
     const { hp, maxHP, hours: budget } = step.player;
     const healedHP = Math.min(maxHP, hp + (acceptEvent ? step.event.heal ?? 0 : 0));
     const missing = maxHP - healedHP;
-    status.textContent = `${healedHP} / ${maxHP} LP · ${hours(budget)} Überstunden`;
+    regeneration.textContent = `${healedHP} / ${maxHP} LP · ${hours(budget)} Überstunden`;
     for (const { offer, buy, effect } of offers) {
       effect.textContent = `+${Math.min(missing, offer.heal)} LP sofort`;
       buy.disabled = missing === 0 || budget < offer.price;
@@ -1128,7 +1163,9 @@ function showLog() {
 }
 
 function finished(run) {
-  heading(run.summary, run.summary.won ? "Feierabend!" : "Durchlauf beendet");
+  const last = run.fights[run.fights.length - 1];
+  status(run.summary.time, last.room, run.summary.won ? "Feierabend" : "Ende", () => "finished");
+  el(panel, "h2", run.summary.won ? "Feierabend!" : "Durchlauf beendet", "office-heading");
   el(panel, "p", run.summary.won ? "Geschafft ? der Arbeitstag ist vorbei!" : "Dein Durchlauf ist zu Ende. Du kannst es erneut versuchen.", "office-event");
   el(panel, "p", `${FIGURES[run.start.character].name} · ${run.fights.filter(entry => entry.won).length}/${run.route.length} Siege`);
   el(panel, "p", `${run.summary.remainingHP} LP · ${hours(run.summary.hours)} Überstunden · Seed ${run.seed}`);
@@ -1144,11 +1181,13 @@ function cardRoundScreen(step) {
   const frame = el(panel, "iframe", "", "office-card-frame");
   frame.title = "Kartenkampf gegen " + FIGURES[step.enemy.id].name;
   const run = game;
+  let stopWatching;
   frame.addEventListener("load", () => {
     if (game !== run || !frame.isConnected) return;
     const cards = frame.contentWindow.wichtelKartenkampf;
     if (!cards) {
       frame.replaceWith(el(panel, "p", "Der Kartenkampf konnte nicht geladen werden.", "office-event"));
+      help.finish();
       return;
     }
     cards.start({
@@ -1172,8 +1211,9 @@ function cardRoundScreen(step) {
         return null;
       },
     });
+    stopWatching = help.watchCombat(frame);
   }, { once: true });
-  frame.src = "./kartenkampf.html?bueroweg=66";
+  frame.src = "./kartenkampf.html?bueroweg=79";
   const viewport = window.visualViewport;
   const fitFrame = () => {
     const height = viewport?.scale === 1 ? viewport.height : window.innerHeight;
@@ -1182,9 +1222,11 @@ function cardRoundScreen(step) {
   };
   const resize = new ResizeObserver(fitFrame);
   resize.observe(document.querySelector("main > header"));
+  resize.observe(panel.previousElementSibling);
   window.addEventListener("resize", fitFrame);
   viewport?.addEventListener("resize", fitFrame);
   disposeCardRoundLayout = () => {
+    stopWatching?.();
     resize.disconnect();
     window.removeEventListener("resize", fitFrame);
     viewport?.removeEventListener("resize", fitFrame);
@@ -1195,6 +1237,7 @@ function cardRoundScreen(step) {
 const screens = { setup, "card-round": cardRoundScreen, route: routeScreen, pause: pauseScreen, result: resultScreen };
 
 function showScreen() {
+  help.hide();
   disposeCardRoundLayout?.();
   disposeCardRoundLayout = undefined;
   panel.classList.toggle("office-card-mode", screen.value?.type === "card-round");
@@ -1226,16 +1269,22 @@ function titleScreen(seed) {
   const play = button(panel, "Spielen", () => {
     enableAudio();
     start(seed ?? randomSeed());
+    if (help.active) return;
     const name = panel.querySelector(".office-figure-name");
     name.tabIndex = -1;
     name.focus({ preventScroll: true });
   });
   play.className = "office-title-play";
+  if (help.canReplay) button(panel, "Tutorial wiederholen", () => {
+    help.replay();
+    play.click();
+  }).className = "office-title-replay";
 }
 
-export function start(seed, run = playOffice(seed, { combat: "cards" })) {
+export function start(seed, run) {
   document.body.classList.remove("office-title-screen");
-  game = run;
+  help.begin(run === undefined);
+  game = run ?? playOffice(seed, { combat: "cards" });
   log = [];
   seedInput.value = seed;
   document.querySelector(".run-settings").open = false;
