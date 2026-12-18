@@ -1213,7 +1213,7 @@ function cardRoundScreen(step) {
     });
     stopWatching = help.watchCombat(frame);
   }, { once: true });
-  frame.src = "./kartenkampf.html?bueroweg=79";
+  frame.src = "./kartenkampf.html?bueroweg=80";
   const viewport = window.visualViewport;
   const fitFrame = () => {
     const height = viewport?.scale === 1 ? viewport.height : window.innerHeight;

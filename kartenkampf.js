@@ -2043,9 +2043,10 @@ function fanIndex(x) {
     nearest < 0 || Math.abs(position - index) < Math.abs(nearest - index) ? position : nearest, -1);
 }
 
-function bindFanPointer(row, inspect, canInspect) {
+function bindFanPointer({ row, inspect, canInspect }, adjacent) {
   let finger = null;
   let suppressClick = false;
+  let scrubbingRow = null;
 
   row.addEventListener("pointerdown", event => {
     if (!event.isPrimary) return;
@@ -2058,19 +2059,44 @@ function bindFanPointer(row, inspect, canInspect) {
     if (event.pointerType === "mouse" && canInspect()) inspect(event.clientX);
   });
   row.addEventListener("pointermove", event => {
-    if (!canInspect() || (event.pointerType !== "mouse" && finger?.id !== event.pointerId)) return;
-    if (finger?.id === event.pointerId && Math.abs(event.clientX - finger.x) > 7 && !suppressClick) {
+    if (!canInspect()) return;
+    if (event.pointerType === "mouse") {
+      inspect(event.clientX);
+      return;
+    }
+    if (finger?.id !== event.pointerId) return;
+
+    // Pointer capture keeps the gesture on its starting row, even across the gap.
+    const { clientX, clientY } = event;
+    const overRow = candidate => {
+      const { left, right, top, bottom } = candidate.getBoundingClientRect();
+      return clientX >= left && clientX < right && clientY >= top && clientY < bottom;
+    };
+    const overAdjacent = adjacent?.canInspect() && overRow(adjacent.row);
+    if (!suppressClick && (overAdjacent || Math.abs(clientX - finger.x) > 7)) {
       suppressClick = true;
       row.setPointerCapture(event.pointerId);
-      row.setAttribute("data-scrubbing", "");
     }
-    inspect(event.clientX);
+    if (adjacent && !overAdjacent && !overRow(row)) return;
+    if (suppressClick) {
+      const nextRow = overAdjacent ? adjacent.row : row;
+      if (scrubbingRow !== nextRow) {
+        scrubbingRow?.removeAttribute("data-scrubbing");
+        scrubbingRow = nextRow;
+        scrubbingRow.setAttribute("data-scrubbing", "");
+      }
+    }
+    (overAdjacent ? adjacent.inspect : inspect)(clientX);
   });
+  const endGesture = () => {
+    finger = null;
+    scrubbingRow?.removeAttribute("data-scrubbing");
+    scrubbingRow = null;
+  };
   row.addEventListener("pointerup", event => {
     if (finger?.id !== event.pointerId) return;
     const tapped = !suppressClick && canInspect() ? finger.card : null;
-    finger = null;
-    row.removeAttribute("data-scrubbing");
+    endGesture();
     if (tapped) {
       suppressClick = true;
       tapped.click();
@@ -2078,8 +2104,7 @@ function bindFanPointer(row, inspect, canInspect) {
   });
   const cancel = event => {
     if (finger?.id !== event.pointerId) return;
-    finger = null;
-    row.removeAttribute("data-scrubbing");
+    endGesture();
   };
   row.addEventListener("pointercancel", cancel);
   row.addEventListener("lostpointercapture", event => {
@@ -2092,10 +2117,12 @@ function bindFanPointer(row, inspect, canInspect) {
   }, true);
 }
 
-bindFanPointer(fan, x => openFan(fanIndex(x)), () => Boolean(state));
-for (const row of [ownMps, opponentMps]) {
-  bindFanPointer(row, x => inspectMp(row, x), () => ["layout", "carry", "manipulate"].includes(state?.step));
-}
+const canInspectMps = () => ["layout", "carry", "manipulate"].includes(state?.step);
+const handFan = { row: fan, inspect: x => openFan(fanIndex(x)), canInspect: () => Boolean(state) };
+const ownMpFan = { row: ownMps, inspect: x => inspectMp(ownMps, x), canInspect: canInspectMps };
+bindFanPointer(handFan, ownMpFan);
+bindFanPointer(ownMpFan, handFan);
+bindFanPointer({ row: opponentMps, inspect: x => inspectMp(opponentMps, x), canInspect: canInspectMps });
 opponentMps.addEventListener("pointerleave", event => {
   if (event.pointerType === "mouse") highlightMp(opponentMps, null);
 });
