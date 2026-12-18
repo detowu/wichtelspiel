@@ -38,7 +38,7 @@ const manipulations = [
   { id: "weaken", name: "Abschwächen", description: "Kartenwert −2", weight: 2 },
   { id: "shield", name: "Versiegeln", cardText: "Blockt Tricks. Nächste Runde raus.", description: "Blockt gegnerische Tricks sowie deine Karten „Tausch“ und „Ersetzen“. Zu Beginn der nächsten Runde fällt die Karte aus der Auslage", weight: 1 },
   { id: "rotate", name: "Drehen", description: "Dreht die Karte um", weight: 1 },
-  { id: "swap", name: "Ersetzen", cardText: "Neue Zufallskarte auf dem Platz", description: "Eine Zufallskarte ersetzt die gewählte Karte auf ihrem Platz", weight: 2 },
+  { id: "swap", name: "Ersetzen", cardText: "Neue Zufallskarte auf dem Platz", description: "Eine Zufallskarte ersetzt die gewählte Karte auf ihrem Platz, auch bei Slot-locked", weight: 2 },
   { id: "ban", name: "Mitnahmesperre", cardText: "Sperrt die nächste Mitnahme", description: "Eine gegnerische Karte scheidet bei der nächsten Mitnahme aus", weight: 2 },
   { id: "exchange", name: "Tausch", cardText: "Zwei Karten tauschen Plätze", description: "Zwei Karten tauschen ihre Plätze in einer oder beiden Auslagen", weight: 1 },
 ];
@@ -439,7 +439,7 @@ function whiteboardBonus(card, index, face, stat, layout) {
 
 const whiteboardHint = bonus => "**+" + bonus + "** wenn Slot frei →";
 const overloadHint = face => face === "attack"
-  ? "Überlast verdoppelt die Karte direkt rechts. Im Angriff trifft sie sicher. Nach dem Bonus bleibt Überlast im Slot und zieht im nächsten Zug rechts das Doppelte ab."
+  ? "Überlast verdoppelt die Karte direkt rechts. Im Angriff trifft sie sicher. Behältst du Überlast, bleibt sie im selben Slot und zieht im nächsten Zug rechts das Doppelte ab."
   : "Überlast macht aus dem positiven Wert rechts einen doppelten Abzug. Ohne positiven Wert kostet sie 4 Punkte.";
 
 function coffeeBonus(side, layout, moves, turns) {
@@ -753,12 +753,8 @@ function makeCombatCard(card, side, phase, index, labels, onClick, face = active
 
 function chooseSlot(index) {
   const card = state.slots[index];
-  if (state.riskyLocks.has(card)) {
-    typeCombatText("hint", "Überlast bleibt für diesen Zug im Slot. Rechts gilt ×−2, ohne positiven Wert −4.");
-    return;
-  }
   if (state.step === "layout" && state.frozen.has(card)) {
-    typeCombatText("hint", "Festgeklebt. Diese Karte bleibt in ihrem Slot.");
+    typeCombatText("hint", "Festgeklebt. Wähle einen anderen Slot.");
     return;
   }
   if (state.step === "carry") {
@@ -770,8 +766,12 @@ function chooseSlot(index) {
     state.selected = null;
   } else if (state.selected !== null) {
     const selected = state.selected;
-    [state.slots[selected], state.slots[index]] = [state.slots[index], state.slots[selected]];
-    state.selected = null;
+    if (state.riskyLocks.has(card) || state.riskyLocks.has(state.slots[selected])) {
+      state.selected = card ? index : null;
+    } else {
+      [state.slots[selected], state.slots[index]] = [state.slots[index], state.slots[selected]];
+      state.selected = null;
+    }
   } else if (card) {
     state.selected = index;
   }
@@ -818,8 +818,8 @@ function playHandCard(card, source) {
   if (state.step !== "layout") return;
   const index = state.selected ?? state.slots.indexOf(null);
   if (index < 0) return;
-  if (state.riskyLocks.has(state.slots[index]) || state.carried.includes(state.slots[index])) {
-    typeCombatText("hint", "Wähle einen Platz ohne übernommene Karte.");
+  if (state.carried.includes(state.slots[index])) {
+    typeCombatText("hint", "Wähle einen Slot ohne mitgenommene Karte.");
     return;
   }
   moveIntoSlot(card, index, source);
@@ -835,7 +835,7 @@ function swapPool(side) {
 }
 
 function canCarry(card, side = cardSide(card)) {
-  return state.riskyLocks.has(card) || !state.carryBlocked.has(card) && withinCarryLimit(card, side);
+  return !state.carryBlocked.has(card) && withinCarryLimit(card, side);
 }
 
 function withinCarryLimit(card, side) {
@@ -868,10 +868,10 @@ function multiplierRoundsIncludingCurrent(card, side) {
 }
 
 function carryNotice(card, side, carryExpired) {
-  if (state.riskyLocks.has(card)) return null;
   if (carryExpired && state.carryBlocked.has(card)) {
     return ["Gesperrt", "Für diese Mitnahme gesperrt"];
   }
+  if (state.riskyLocks.has(card)) return null;
   const ownMultiplier = side === "player" && isMultiplier(card);
   if (carryExpired || ownMultiplier && !withinCarryLimit(card, side)) {
     return ["Limit erreicht", "Nach " + multiplierCarryCycles + " Einsatzrunden ist die Karte nicht mehr mitnehmbar."];
@@ -888,7 +888,7 @@ function carryNotice(card, side, carryExpired) {
 }
 
 function canTarget(mod, side, card) {
-  if (!mod || mod.spent || !card || state.riskyLocks.has(card)) return false;
+  if (!mod || mod.spent || !card || (mod.id !== "swap" && state.riskyLocks.has(card))) return false;
   if (state.mods.some(other => other !== mod && other.id === mod.id &&
       !other.spent && (other.target === card || other.partner === card))) return false;
   if (mod.id === "ban") return side === "robin" && !state.carryBlocked.has(card);
@@ -1016,8 +1016,8 @@ function renderBoard(side, planned = []) {
     if (targeting) button.classList.add("target");
     button.disabled = state.step === "manipulate" ? !targeting
       : !own || !["layout", "carry"].includes(state.step) ||
-        state.step === "carry" && Boolean(carryExpired || frozen || locked);
-    if (own && state.step === "layout" && (frozen || locked)) button.setAttribute("aria-disabled", "true");
+        state.step === "carry" && Boolean(carryExpired || frozen);
+    if (own && state.step === "layout" && frozen) button.setAttribute("aria-disabled", "true");
     if (own && state.step === "carry") button.setAttribute("aria-pressed", carried.includes(card));
     const slot = document.createElement("div");
     slot.className = "combat-slot";
@@ -1027,8 +1027,8 @@ function renderBoard(side, planned = []) {
       const notice = document.createElement("small");
       notice.id = side + "-frozen-" + index;
       notice.className = "carry-limit frozen-notice";
-      notice.textContent = locked ? "Slot-locked" : "Festgeklebt";
-      if (locked) notice.title = "Die Karte bleibt für diesen Zug im Slot.";
+      notice.textContent = frozen ? "Festgeklebt" : "Slot-locked";
+      if (!frozen) notice.title = "Bleibt beim Umsortieren in diesem Slot.";
       descriptions.push(notice.id);
       slot.append(notice);
     }
@@ -1401,33 +1401,32 @@ function render() {
   const carryRemaining = state.carryGoal - state.carried.length;
   const turns = displayedTurns("player", moves);
   const selectedCard = state.slots[state.selected];
-  const selectedOverloadHint = selectedCard?.risky && overloadHint(activeFace(selectedCard, statFor("player"), moves, turns));
   const layoutReady = state.slots.every((card, index, layout) => {
     const left = layout[index - 1];
     return card || countsInLayout(left, moves) &&
       whiteboardBonus(left, index - 1, activeFace(left, statFor("player"), moves, turns), statFor("player"), layout);
   });
   const mpHint = state.activeMod?.id === "exchange"
-    ? state.exchangeFirst ? "Wähle die zweite Karte für den Tausch."
-      : "Wähle die erste Karte in einer der beiden Auslagen."
+    ? state.exchangeFirst ? "Wähle die zweite Karte zum Tauschen."
+      : "Wähle die erste Karte zum Tauschen."
     : state.activeMod ? "Tippe eine markierte Karte an."
-      : attack ? "Wähle bei Bedarf Trickkarten und tippe auf „Angreifen“."
-        : "Wähle bei Bedarf Trickkarten und tippe auf „Abwehren“.";
+      : attack ? "Wähle Tricks oder tippe auf „Angreifen“."
+        : "Wähle Tricks oder tippe auf „Abwehren“.";
   typeCombatText("hint", {
     end: "Starte einen neuen Kampf.",
     carry: state.carryGoal === 0 ? "Tippe auf „Weiter“."
       : carryRemaining === 0 ? "Bestätige die Kartenmitnahme."
       : carryRemaining === 1 ? "Wähle noch eine Karte zum Behalten." : "Wähle zwei Karten zum Behalten.",
-    layout: selectedOverloadHint || (state.selected !== null ? "Tippe zum Umsortieren auf einen anderen Slot."
+    layout: state.riskyLocks.has(selectedCard) ? "Überlast bleibt in diesem Slot."
+      : state.selected !== null ? "Tippe zum Umsortieren auf einen anderen Slot."
       : layoutReady ? "Tippe auf „Karten festlegen“."
-      : attack ? "Lege Karten für deinen Angriff." : "Lege Karten für deine Abwehr."),
+      : attack ? "Lege Karten für deinen Angriff." : "Lege Karten für deine Abwehr.",
     manipulate: mpHint,
     reveal: "Warte kurz.",
     resolve: acknowledgeResult ? "Tippe auf „Weiter“." : "Warte kurz.",
   }[step]);
   renderBoard("player", planned);
   renderBoard("robin", planned);
-  byId("center-strip").scrollTop = 0;
 
   const handSection = byId("hand-section");
   const layingOut = step === "layout";
@@ -1556,7 +1555,7 @@ function beginCarry(facesBeforeSwitch) {
     .filter(({ card, side, face }) => face !== activeFace(card, statFor(side)))
     .map(({ card }) => card);
   state.step = "carry";
-  state.carried = state.slots.filter(card => state.frozen.has(card) || state.riskyLocks.has(card));
+  state.carried = state.slots.filter(card => state.frozen.has(card));
   state.carryGoal = Math.max(state.carried.length, Math.min(carryCount, state.slots.filter(card => canCarry(card)).length));
   state.selected = null;
   state.lastTotals = null;
@@ -1582,6 +1581,9 @@ function finishCarry() {
   state.carryBlocked.clear();
   state.hand.push(...state.carried.filter(card => cards.includes(card)));
   state.slots = state.slots.map(card => state.carried.includes(card) ? card : null);
+  for (const card of state.riskyLocks) {
+    if (!state.slots.includes(card) && !state.robin.includes(card)) state.riskyLocks.delete(card);
+  }
   for (const card of state.carryFaces.keys()) {
     if (!state.carried.includes(card) && !state.robinCarried.includes(card)) state.carryFaces.delete(card);
   }
@@ -1764,9 +1766,11 @@ function robinMoveLabel(move) {
 
 function replaceCard(side, slot, pool) {
   const layout = layoutFor(side);
+  const target = layout[slot];
   const [replacement] = draw(pool, 1);
-  state.carryFaces.delete(layout[slot]);
-  state.sealedForNextRound.delete(layout[slot]);
+  state.carryFaces.delete(target);
+  state.sealedForNextRound.delete(target);
+  state.riskyLocks.delete(target);
   layout[slot] = replacement;
   return replacement;
 }

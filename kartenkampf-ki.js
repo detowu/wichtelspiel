@@ -96,7 +96,7 @@ function chooseRobinMoves() {
     const baseline = opponentScore(moves, tactics, layouts);
     const difference = (move, forecast) => opponentScore([...moves, move], tactics, forecast) - baseline;
     const slots = ["robin", "player"].flatMap(side => layouts[side].map((target, slot) => ({ side, slot, target })))
-      .filter(({ side, slot, target }) => target && !state.riskyLocks.has(target) && !applied("shield", target) &&
+      .filter(({ side, slot, target }) => target && (mod.id === "swap" || !state.riskyLocks.has(target)) && !applied("shield", target) &&
         !moves.some(move => move.id === "swap" && move.side === side && move.slot === slot) &&
         !moves.some(move => move.id === mod.id && (move.target === target || move.partner === target)));
     const exchangeable = ({ side, slot, target }) => !state.frozen.has(target) && !applied("freeze", target) &&
@@ -171,7 +171,7 @@ function chooseRobinMoves() {
 function chooseRobinCarry() {
   const stat = statFor("robin");
   const tactics = currentOpponentTactics();
-  const pinned = state.robin.filter(card => state.frozen.has(card) || state.riskyLocks.has(card));
+  const pinned = state.robin.filter(card => state.frozen.has(card));
   const score = card => {
     if (state.muted.has(card)) return 0;
     const face = activeFace(card, stat);

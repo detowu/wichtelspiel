@@ -26,17 +26,17 @@
   h2 { font-size: 1rem; }
   section { margin-top: 4px; }
   .combat-status {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 5px;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 3px;
     font-size: .82rem; font-weight: 650; line-height: 1.2; color: #e1efdf;
   }
   .combat-status > * {
-    display: grid; place-items: center; min-height: 28px; padding: 4px 6px;
+    display: grid; place-items: center; min-height: 32px; padding: 1px 4px;
     border: 1px solid #6f8b78; border-radius: 6px; background: #20362e; text-align: center;
   }
   .combat-status time, #combat-progress { white-space: nowrap; font-variant-numeric: tabular-nums; }
   #combat-room { overflow-wrap: anywhere; }
   .combat-status > #combat-guide-open {
-    min-height: 44px; padding-inline: .5rem; border-color: #e3bd6a;
+    padding-inline: .5rem; border-color: #e3bd6a;
     background: #f3cf80; color: #2a2115; font-weight: 750;
   }
   #combat-guide {
@@ -81,7 +81,7 @@
   .side section + section { margin-top: 4px; }
   .combat-board > .arena-panel {
     display: grid; flex: 1 1 0; min-height: min-content;
-    grid-template-rows: 38px minmax(min-content, 1fr) 38px;
+    grid-template-rows: 38px minmax(min-content, 1fr) max-content;
     border: 1px solid #839b89; border-radius: 9px; overflow: clip;
   }
   .combat-text {
@@ -89,6 +89,7 @@
     background: #dae6ca; color: #23392d; font-size: .75rem; line-height: 1.25;
     overscroll-behavior-y: contain;
   }
+  #center-strip { margin-top: 0; padding-block: 3px; overflow: visible; }
   .typing-text { display: grid; }
   .typing-text > span { grid-area: 1 / 1; }
   .typing-full { opacity: 0; }
@@ -617,9 +618,12 @@
   .combat-stats [data-change="good"] { color: #a4eac3; }
   .combat-stats [data-change="bad"] { color: #ffaba2; }
   #office-round-talent { align-self: center; padding: 4px; font-size: .73rem; }
+  @media (max-width: 360px) {
+    .combat-status { font-size: .72rem; }
+    #combat-progress { max-inline-size: 10ch; white-space: normal; text-wrap: balance; }
+  }
   @media (max-height: 610px) {
     section { margin-top: 4px; }
-    #center-strip { margin-top: 0; }
     .side-robin { padding-bottom: 6px; }
     .side-player { padding-top: 6px; }
     main { padding-top: 4px; }
@@ -628,8 +632,7 @@
   }
   @media (max-height: calc(min(100vw, 470px) + 350px)) {
     main { padding-block: 2px max(2px, env(safe-area-inset-bottom)); }
-    .combat-status { gap: 3px; font-size: .72rem; }
-    .combat-status > * { min-height: 23px; padding: 2px 3px; }
+    .combat-status { font-size: .72rem; }
     .enemy-heading { margin-top: 2px; padding: 3px 4px 1px; }
     #enemy-layout-title { column-gap: 3px; padding-right: calc(var(--card-width) * 1.28); }
     #robin-mps { right: 2px; }
@@ -641,7 +644,7 @@
     .player-heading { margin-bottom: 1px; line-height: 1.15; }
     .layout-values { min-height: 20px; padding: 0 2px; }
     .hand { padding-top: 1px; }
-    .combat-board > .arena-panel { grid-template-rows: 23px minmax(min-content, 1fr) 23px; }
+    .combat-board > .arena-panel { grid-template-rows: 23px minmax(min-content, 1fr) max-content; }
     .combat-scene { grid-template-rows: minmax(28px, 1fr) auto; }
     .fighter-position { min-height: min(44px, 100cqh - 2px); }
     .combat-visitor img { width: min(36px, 10vw, 100cqh - 24px); height: min(36px, 10vw, 100cqh - 24px); }
@@ -735,7 +738,7 @@
           </div>
         </div>
       </div>
-      <section class="combat-text" id="center-strip" aria-label="Nächster Schritt" tabindex="0">
+      <section class="combat-text" id="center-strip" aria-label="Nächster Schritt">
         <p id="hint" role="status"></p>
       </section>
     </div>
@@ -801,8 +804,8 @@
 <script src="figuren-basiswerte.js?v=2"></script>
 <script src="figurengruppen.js?v=4"></script>
 <script src="startkarten.js?v=5"></script>
-<script src="kartenkampf-ki.js?v=4"></script>
+<script src="kartenkampf-ki.js?v=6"></script>
 <script src="stat-tags.js?v=1"></script>
-<script src="kartenkampf.js?v=75"></script>
+<script src="kartenkampf.js?v=79"></script>
 </body>
 </html>
