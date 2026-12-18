@@ -1,6 +1,7 @@
 import { button, el } from "./bueroweg-dom.mjs";
 
 const storageKey = "wichtelspiel:tutorial";
+const tutorialEnabled = false;
 const steps = {
   figure: ["Figur wählen", "Wische seitlich oder tippe auf die Pfeile. Mit deiner Figur bestreitest du acht Kämpfe bis zum Feierabend."],
   treeLink: ["Zum Skilltree", "Tippe unten auf „Skilltree“. Dort wählst du die erste Stärke deiner Figur."],
@@ -163,7 +164,7 @@ export function createOfficeHelp(panel) {
 
   function begin(isRegularRun) {
     hide();
-    active = isRegularRun && saved !== "gesehen";
+    active = tutorialEnabled && isRegularRun && saved !== "gesehen";
     bar.hidden = !active;
     if (active && saved === "erneut") remember("offen");
   }
@@ -276,7 +277,7 @@ export function createOfficeHelp(panel) {
   return {
     get active() { return active; },
     get step() { return step; },
-    get canReplay() { return saved === "gesehen"; },
+    get canReplay() { return tutorialEnabled && saved === "gesehen"; },
     replay: () => remember("offen"),
     addGuide, allows, begin, finish, hide, show, watchCombat,
   };

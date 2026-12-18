@@ -1655,8 +1655,9 @@ function figurenstimmeDatei(id) {
     return node;
   }
 
-  // prototyp/bueroweg-hilfe.mjs
+  // prototyp/bueroweg-hilfe.mjs?v=2
   var storageKey = "wichtelspiel:tutorial";
+  var tutorialEnabled = false;
   var steps = {
     figure: ["Figur w\xE4hlen", "Wische seitlich oder tippe auf die Pfeile. Mit deiner Figur bestreitest du acht K\xE4mpfe bis zum Feierabend."],
     treeLink: ["Zum Skilltree", "Tippe unten auf \u201ESkilltree\u201C. Dort w\xE4hlst du die erste St\xE4rke deiner Figur."],
@@ -1811,7 +1812,7 @@ function figurenstimmeDatei(id) {
     }
     function begin(isRegularRun) {
       hide();
-      active = isRegularRun && saved !== "gesehen";
+      active = tutorialEnabled && isRegularRun && saved !== "gesehen";
       bar.hidden = !active;
       if (active && saved === "erneut") remember("offen");
     }
@@ -1920,7 +1921,7 @@ function figurenstimmeDatei(id) {
         return step;
       },
       get canReplay() {
-        return saved === "gesehen";
+        return tutorialEnabled && saved === "gesehen";
       },
       replay: () => remember("offen"),
       addGuide,

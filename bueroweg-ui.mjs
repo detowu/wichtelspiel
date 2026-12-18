@@ -1,6 +1,6 @@
 import { officeCardPreview, playOffice } from "./bueroweg.mjs?v=46";
 import { button, el } from "./bueroweg-dom.mjs";
-import { createOfficeHelp } from "./bueroweg-hilfe.mjs";
+import { createOfficeHelp } from "./bueroweg-hilfe.mjs?v=2";
 import { showSkilltree, talentEditor } from "./bueroweg-skilltree.mjs?v=9";
 import { statChange, statTag } from "./bueroweg-stat-tags.mjs?v=2";
 import { officeRoomName, randomSource } from "./kampf.mjs";
