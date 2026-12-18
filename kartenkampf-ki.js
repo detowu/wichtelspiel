@@ -27,7 +27,7 @@ function forecastOpponentLayouts(moves) {
 
 function opponentCarryForecast(side, layout, moves, turns) {
   const stat = statFor(side);
-  const choices = layout.filter(card => card && canCarry(card) && (!state.second || canFreeze(card)) &&
+  const choices = layout.filter(card => card && canCarry(card, side) && (!state.second || canFreeze(card, side)) &&
     !robinApplied("ban", card, moves) &&
     !(applied("ban", card) && !robinApplied("shield", card, moves)) &&
     !(state.second && (state.sealedForNextRound.has(card) || applied("shield", card) || robinApplied("shield", card, moves))))
@@ -96,7 +96,7 @@ function chooseRobinMoves() {
     const baseline = opponentScore(moves, tactics, layouts);
     const difference = (move, forecast) => opponentScore([...moves, move], tactics, forecast) - baseline;
     const slots = ["robin", "player"].flatMap(side => layouts[side].map((target, slot) => ({ side, slot, target })))
-      .filter(({ side, slot, target }) => target && !applied("shield", target) &&
+      .filter(({ side, slot, target }) => target && !state.riskyLocks.has(target) && !applied("shield", target) &&
         !moves.some(move => move.id === "swap" && move.side === side && move.slot === slot) &&
         !moves.some(move => move.id === mod.id && (move.target === target || move.partner === target)));
     const exchangeable = ({ side, slot, target }) => !state.frozen.has(target) && !applied("freeze", target) &&
@@ -137,13 +137,13 @@ function chooseRobinMoves() {
           }
           break;
         case "freeze":
-          if ((side === "robin" || advanced) && canFreeze(target) &&
+          if ((side === "robin" || advanced) && canFreeze(target, side) &&
               layouts[side].filter(card => applied("freeze", card) || robinApplied("freeze", card, moves)).length < carryCount) {
             ranked.push({ move, value: difference(move, layouts) });
           }
           break;
         case "ban":
-          if (side === "player" && canCarry(target)) ranked.push({ move, value: difference(move, layouts) });
+          if (side === "player" && canCarry(target, side)) ranked.push({ move, value: difference(move, layouts) });
           break;
         default:
           if (mod.id === "mute" && state.muted.has(target)) break;
@@ -171,7 +171,7 @@ function chooseRobinMoves() {
 function chooseRobinCarry() {
   const stat = statFor("robin");
   const tactics = currentOpponentTactics();
-  const pinned = state.robin.filter(card => state.frozen.has(card));
+  const pinned = state.robin.filter(card => state.frozen.has(card) || state.riskyLocks.has(card));
   const score = card => {
     if (state.muted.has(card)) return 0;
     const face = activeFace(card, stat);
@@ -186,6 +186,6 @@ function chooseRobinCarry() {
     }
     return stat === "attack" && card[face] > 0 ? card[face] * (1 + (critical - miss) / 100) : card[face];
   };
-  const ranked = state.robin.filter(card => !state.frozen.has(card) && canCarry(card)).sort((a, b) => score(b) - score(a));
-  return [...pinned, ...ranked.slice(0, carryCount - pinned.length)];
+  const ranked = state.robin.filter(card => !pinned.includes(card) && canCarry(card)).sort((a, b) => score(b) - score(a));
+  return [...pinned, ...ranked.slice(0, Math.max(0, carryCount - pinned.length))];
 }

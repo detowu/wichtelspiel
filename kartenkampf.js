@@ -13,6 +13,10 @@ const cards = [
   { name: "Volles Risiko", icon: "⚠", attack: 0, defense: 0, multiplier: 2 },
   { name: "Keksdose", icon: "🍪", attack: 0, defense: -2, healOnAttackFace: 4 },
   { name: "Drehstuhl", attack: 1, defense: -1, turnsNeighbors: true },
+  { name: "Locher", attack: 2, defense: 1, breaksCartonOnHit: true },
+  { name: "Whiteboard", attack: 1, defense: 2, emptyRightDefense: 3 },
+  { name: "Verstärker", attack: 0, defense: 1, rightMultiplier: 2 },
+  { name: "Überlast", attack: 0, defense: 0, rightMultiplier: 2, risky: true },
 ];
 const robinCards = [
   { name: "Aktenstapel", attack: 0, defense: 3 },
@@ -79,6 +83,9 @@ const mpCount = 3;
 const carryCount = 2;
 const multiplierCarryCycles = 2;
 const multiplierSlotMiss = [0, 5, 15, 25];
+const emptyRiskPenalty = 4;
+const isMultiplier = card => Boolean(card?.multiplier || card?.rightMultiplier);
+const rightFactorFor = (card, face) => face === "attack" ? card.rightMultiplier : card.risky ? -card.rightMultiplier : 0;
 const cartonCover = { max: 3, attack: -1, defense: 2 };
 let maxHealth = { player: angi.hp, enemy: robin.hp };
 const byId = id => document.getElementById(id);
@@ -305,7 +312,9 @@ function start() {
   state = { ...maxHealth, round: 0, aboUsed: false, aboHealingUsed: false, keksdoseUsed: false,
     cartons: { player: cartonCount(), robin: cartonCount() },
     nextDefense: { player: { half: false, penalty: 0 }, robin: { half: false, penalty: 0 } },
-    chairTurns: null, frozen: new Map(), carryBlocked: new Set(), sealedForNextRound: new Set(), multiplierUse: new Map(),
+    chairTurns: null, frozen: new Map(), carryBlocked: new Set(), sealedForNextRound: new Set(),
+    riskyLocks: new Set(),
+    multiplierUse: { player: new Map(), robin: new Map() },
     mode: new URLSearchParams(location.search).get("mp") === "open" ? "open" : "hidden" };
   if (office) {
     state.player = office.round.player.hp;
@@ -359,6 +368,7 @@ const cardValueModifier = (card, moves) =>
   (applied("boost", card) ? 2 : 0) + (robinApplied("boost", card, moves) ? 2 : 0) -
   (applied("weaken", card) ? 2 : 0) - (robinApplied("weaken", card, moves) ? 2 : 0);
 function faceFor(card, stat) {
+  if (state.riskyLocks.has(card)) return "defense";
   const normalFace = state.frozen.get(card) ?? state.carryFaces.get(card) ?? stat;
   return applied("rotate", card) ? opposite(normalFace) : normalFace;
 }
@@ -393,7 +403,7 @@ function chairTurns(side, moves, layout = layoutFor(side)) {
     if (!card?.turnsNeighbors || state.muted.has(card) || applied("mute", card) || robinApplied("mute", card, moves) ||
         faceAfterMps(card, statFor(side), moves) !== "defense") continue;
     for (const neighbor of [layout[index - 1], layout[index + 1]]) {
-      if (!neighbor || state.frozen.has(neighbor) || applied("freeze", neighbor) || robinApplied("freeze", neighbor, moves)) continue;
+      if (!neighbor || state.riskyLocks.has(neighbor) || state.frozen.has(neighbor) || applied("freeze", neighbor) || robinApplied("freeze", neighbor, moves)) continue;
       if (turns.has(neighbor)) turns.delete(neighbor);
       else turns.add(neighbor);
     }
@@ -407,6 +417,7 @@ function displayedTurns(side, moves) {
 }
 
 function activeFace(card, stat, moves = state.robinMoves, turns = state.chairTurns) {
+  if (state.riskyLocks.has(card)) return "defense";
   const face = faceAfterMps(card, stat, moves);
   return turns?.has(card) ? opposite(face) : face;
 }
@@ -419,6 +430,11 @@ function startingValue(side, stat) {
 
 function countsInLayout(card, moves) {
   return card && !state.muted.has(card) && !applied("mute", card) && !robinApplied("mute", card, moves);
+}
+
+function whiteboardBonus(card, index, face, stat, layout) {
+  return stat === "defense" && face === "defense" && index + 1 < layout.length && !layout[index + 1]
+    ? card?.emptyRightDefense ?? 0 : 0;
 }
 
 function coffeeBonus(side, layout, moves, turns) {
@@ -440,6 +456,9 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
   const base = startingValue(side, stat);
   let value = base;
   const steps = [];
+  const effects = [];
+  const riskyUsed = [];
+  let extraCartons = 0;
   const attackTalent = side === "player" && stat === "attack" ? talent : undefined;
   let previousHit = false;
   let comboUsed = false;
@@ -447,8 +466,27 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
   let healingCard;
   let aboHeal = 0;
   const coffee = coffeeBonus(side, layout, moves, turns);
+  const rightFactors = layout.map(card => {
+    if (!card?.rightMultiplier || !countsInLayout(card, moves)) return 0;
+    return rightFactorFor(card, activeFace(card, stat, moves, turns));
+  });
+  function applyRightEffect(index, points) {
+    const factor = rightFactors[index - 1];
+    if (!factor) return points;
+    if (points > 0) {
+      const after = points * factor;
+      effects.push({ index, text: signed(points) + " → " + signed(after), negative: factor < 0,
+        safe: factor > 0 && layout[index - 1].risky && stat === "attack" });
+      if (factor > 0 && layout[index - 1].risky) riskyUsed.push(layout[index - 1]);
+      return after;
+    }
+    if (factor > 0) return points;
+    effects.push({ index: index - 1, text: "−" + emptyRiskPenalty + " ohne Ziel", negative: true });
+    return points - emptyRiskPenalty;
+  }
   for (const [index, card] of layout.entries()) {
     if (!countsInLayout(card, moves)) {
+      value += applyRightEffect(index, 0);
       steps.push({ value });
       previousHit = false;
       continue;
@@ -458,8 +496,11 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
     if (face === "attack" && card.healOnAttackFace && !state.keksdoseUsed) healingCard = card;
     if (stat === "attack" && face === "attack" && !state.aboHealingUsed) aboHeal += values.aboHeal ?? 0;
     const multiplying = card.multiplier && face === "attack";
+    const rightFactorActive = rightFactors[index] !== 0;
+    const safeHit = rightFactors[index - 1] > 0 && layout[index - 1].risky;
     let attackRoll = multiplying && roll ? Math.floor(roll() * 100) : undefined;
     if (multiplying && attackRoll < odds(card, side, index, true).miss) {
+      value += applyRightEffect(index, 0);
       steps.push({ value, outcome: "MISS", attackRoll });
       previousHit = false;
       continue;
@@ -468,17 +509,22 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
     if (multiplying) value += value * (card.multiplier - 1) * multiplierHit;
     let points = values[face];
     if (stat === "defense" && face === "defense" && index === 0) points += card.firstSlotDefense ?? 0;
+    const emptyRightBonus = whiteboardBonus(card, index, face, stat, layout);
+    if (emptyRightBonus) {
+      points += emptyRightBonus;
+      effects.push({ index, text: "+" + emptyRightBonus + " frei rechts" });
+    }
     if (stat === "attack" && face === "attack") nextDefensePenalty += values.nextDefensePenalty ?? 0;
-    points += cardValueModifier(card, moves);
+    if (!rightFactorActive) points += cardValueModifier(card, moves);
     if (multiplying) points *= multiplierHit;
     const missReduction = coffee?.target === card ? coffee.reduction : 0;
-    if (likelihood && stat === "attack" && values[face] > 0 && points > 0) {
+    if (!safeHit && likelihood && stat === "attack" && values[face] > 0 && points > 0) {
       const { miss, critical } = odds(card, side, index, false, missReduction);
       points *= 1 + likelihood * (critical - miss) / 100;
     }
     let outcome;
     let triggered;
-    if (roll && stat === "attack" && values[face] > 0 && points > 0) {
+    if (roll && !safeHit && stat === "attack" && values[face] > 0 && points > 0) {
       const { miss, critical } = odds(card, side, index, false, missReduction);
       attackRoll = Math.floor(roll() * 100);
       if (attackRoll < miss && !multiplying && index === layout.length - 1 && attackTalent?.id === "timing" &&
@@ -501,13 +547,16 @@ function total(side, roll, moves = state.robinMoves, turns = displayedTurns(side
       comboUsed = true;
     }
     previousHit = hit;
-    value += points;
+    if (stat === "attack" && face === "attack" && card.breaksCartonOnHit && hit && values[face] > 0) extraCartons++;
+    value += applyRightEffect(index, points);
+    if (index === layout.length - 1) value += applyRightEffect(index + 1, 0);
     steps.push({ value, outcome, attackRoll, triggered });
   }
   if (stat === "defense" && state.nextDefense[side].half) {
     value = Math.floor(value / 2);
   }
-  return { base, value: stat === "attack" ? Math.max(0, value) : value, steps, nextDefensePenalty, healingCard, aboHeal };
+  return { base, value: stat === "attack" ? Math.max(0, value) : value, steps, effects, riskyUsed, extraCartons,
+    nextDefensePenalty, healingCard, aboHeal };
 }
 
 function signed(value) {
@@ -545,37 +594,63 @@ function makeCardExpression(value) {
   return expression;
 }
 
-function makeCombatCard(card, side, phase, index, labels, onClick, face = activeFace(card, statFor(side, phase)), modifier = 0, missReduction = 0) {
+function makeCombatCard(card, side, phase, index, labels, onClick, face = activeFace(card, statFor(side, phase)), modifier = 0, missReduction = 0, safeHit = false) {
   const button = makeCard(card.name, "", onClick);
   const values = cardForSide(card, side);
   button.classList.add("combat-card");
-  if (card.multiplier) button.classList.add("multiplier");
+  if (isMultiplier(card)) button.classList.add("multiplier");
+  if (card.rightMultiplier) button.classList.add("right-multiplier");
   const stat = statFor(side, phase);
   const multiplying = card.multiplier && face === "attack";
-  const attackPreview = index === undefined && stat === "defense" && face === "defense";
-  const value = face => card.multiplier && face === "attack" ? "×" + card.multiplier : signed(values[face]);
+  const attackPreview = stat === "defense" && face === "defense";
+  const expression = (face, modifier = 0) => {
+    const rightFactor = rightFactorFor(card, face);
+    const rendered = makeCardExpression(rightFactor ? "×" + (rightFactor < 0 ? signed(rightFactor) : rightFactor)
+      : card.multiplier && face === "attack" ? "×" + card.multiplier : signed(values[face] + modifier));
+    if (rightFactor) {
+      const arrow = document.createElement("span");
+      arrow.className = "card-direction";
+      arrow.textContent = "→";
+      rendered.append(arrow);
+    }
+    return rendered;
+  };
   const top = document.createElement("span");
   top.className = "card-value active";
-  top.append(makeCardExpression(multiplying ? value(face) : signed(values[face] + modifier)));
+  const activeValue = expression(face, modifier);
+  const hasSpecialEffect = isMultiplier(card) || values.healOnAttackFace || values.turnsNeighbors ||
+    values.aboHeal || values.nextDefensePenalty || values.nextAttackMissReduction ||
+    values.keepFace || values.firstSlotDefense || card.breaksCartonOnHit || card.emptyRightDefense;
+  if (hasSpecialEffect) {
+    button.classList.add("special-effect");
+    const mark = document.createElement("span");
+    mark.className = "special-effect-mark";
+    mark.setAttribute("role", "img");
+    mark.setAttribute("aria-label", "Sondereffekt");
+    activeValue.append(mark);
+  }
+  top.append(activeValue);
   const bottom = document.createElement("span");
   bottom.className = "card-value inactive";
   const displayedRollFace = attackPreview ? "attack" : face;
   const rollsMultiplier = card.multiplier && displayedRollFace === "attack";
   const rollValue = values[displayedRollFace];
-  if (rollsMultiplier || (attackPreview || stat === "attack") && rollValue > 0 && rollValue + modifier > 0) {
-    const { miss, critical } = odds(card, side, index, rollsMultiplier, missReduction);
+  const rollsAttack = stat === "attack" && rollValue > 0 && rollValue + modifier > 0;
+  if (rollsMultiplier || rollsAttack || attackPreview && rollValue > 0) {
+    const rollSlot = attackPreview ? undefined : index;
+    const { miss, critical } = odds(card, side, rollSlot, rollsMultiplier, missReduction);
     const risk = document.createElement("span");
     risk.className = "card-risk";
     const missLabel = document.createElement("span");
     missLabel.className = "card-odds";
-    missLabel.textContent = miss + "% MISS";
+    missLabel.textContent = safeHit ? "Sicherer Treffer" : miss + "% MISS";
     risk.append(missLabel);
-    if (rollsMultiplier && index !== undefined) {
+    if (rollsMultiplier && rollSlot !== undefined) {
       const slotBonus = document.createElement("span");
       slotBonus.className = "card-odds";
-      slotBonus.textContent = "(+" + multiplierSlotMiss[index] + ")";
+      slotBonus.textContent = "(+" + multiplierSlotMiss[rollSlot] + ")";
       risk.append(" ", slotBonus);
-    } else if (!rollsMultiplier) {
+    } else if (!rollsMultiplier && !safeHit) {
       const criticalLabel = document.createElement("span");
       criticalLabel.className = "card-odds";
       criticalLabel.textContent = critical + "% CRIT";
@@ -583,7 +658,7 @@ function makeCombatCard(card, side, phase, index, labels, onClick, face = active
     }
     (attackPreview ? bottom : top).append(risk);
   }
-  bottom.append(makeCardExpression(value(opposite(face))));
+  bottom.append(expression(opposite(face)));
   const faceElement = document.createElement("span");
   faceElement.className = "card-face";
   const title = button.firstElementChild;
@@ -609,21 +684,30 @@ function makeCombatCard(card, side, phase, index, labels, onClick, face = active
   if (missReduction) labels.push("Kaffee: −" + missReduction + " PP MISS");
   if (card.healOnAttackFace && face === "attack" && !state.keksdoseUsed) labels.unshift("+4 LP am Zugende");
   if (card.turnsNeighbors && face === "defense") labels.unshift("Dreht Nachbarn");
+  if (card.breaksCartonOnHit && face === "attack" && stat === "attack") labels.unshift("Karton extra bei Treffer");
+  if (card.emptyRightDefense && face === "defense" && stat === "defense") labels.unshift("+3 bei Platz rechts");
+  if (card.risky && face === "attack") labels.unshift("Danach fest");
   if (values.effectLabel) labels.unshift(values.effectLabel);
   if (multiplying && modifier) labels.unshift(signed(modifier));
-  if (multiplying && stat === "attack" && index !== undefined) labels.push("Danach ½ Abwehr");
   if (labels.length) {
     const status = document.createElement("small");
     status.textContent = labels.join(" · ");
     caption.append(status);
   }
-  button.title = [card.name, ...labels].join(" · ");
+  button.title = [hasSpecialEffect ? card.name + " · Sondereffekt" : card.name, ...labels].join(" · ");
   return button;
 }
 
 function chooseSlot(index) {
   const card = state.slots[index];
-  if (state.step === "layout" && state.frozen.has(card)) return;
+  if (state.riskyLocks.has(card)) {
+    typeCombatText("hint", "Der riskante Verstärker bleibt für diesen Zug im Slot.");
+    return;
+  }
+  if (state.step === "layout" && state.frozen.has(card)) {
+    typeCombatText("hint", "Festgeklebt. Diese Karte bleibt in ihrem Slot.");
+    return;
+  }
   if (state.step === "carry") {
     if (!canCarry(card) || state.frozen.has(card)) return;
     if (state.carried.includes(card)) state.carried = state.carried.filter(kept => kept !== card);
@@ -681,7 +765,7 @@ function playHandCard(card, source) {
   if (state.step !== "layout") return;
   const index = state.selected ?? state.slots.indexOf(null);
   if (index < 0) return;
-  if (state.carried.includes(state.slots[index])) {
+  if (state.riskyLocks.has(state.slots[index]) || state.carried.includes(state.slots[index])) {
     typeCombatText("hint", "Wähle einen Platz ohne übernommene Karte.");
     return;
   }
@@ -697,41 +781,66 @@ function swapPool(side) {
   return deck.filter(card => !state.slots.includes(card) && !state.robin.includes(card) && !state.hand.includes(card));
 }
 
-function canCarry(card) {
-  return !state.carryBlocked.has(card) && withinCarryLimit(card);
+function canCarry(card, side = cardSide(card)) {
+  return state.riskyLocks.has(card) || !state.carryBlocked.has(card) && withinCarryLimit(card, side);
 }
 
-function withinCarryLimit(card) {
+function withinCarryLimit(card, side) {
   if (!card) return false;
-  const usage = state.multiplierUse.get(card);
+  const usage = state.multiplierUse[side].get(card);
   return !usage || usage.cycles < multiplierCarryCycles ||
     (usage.cycles === multiplierCarryCycles && usage.round === state.round);
 }
 
 function recordMultiplierUse() {
-  for (const card of [...state.slots, ...state.robin]) {
-    if (!card?.multiplier) continue;
-    const usage = state.multiplierUse.get(card);
-    if (usage?.round !== state.round) {
-      state.multiplierUse.set(card, { round: state.round, cycles: (usage?.cycles ?? 0) + 1 });
+  for (const [side, usageByCard] of Object.entries(state.multiplierUse)) {
+    for (const card of layoutFor(side)) {
+      if (!isMultiplier(card)) continue;
+      const usage = usageByCard.get(card);
+      if (usage?.round !== state.round) {
+        usageByCard.set(card, { round: state.round, cycles: (usage?.cycles ?? 0) + 1 });
+      }
     }
   }
 }
 
-function canFreeze(card) {
-  if (!state.second || !card.multiplier) return withinCarryLimit(card);
-  const usage = state.multiplierUse.get(card);
-  const cyclesPlayed = (usage?.cycles ?? 0) + Number(usage?.round !== state.round);
-  return cyclesPlayed < multiplierCarryCycles;
+function canFreeze(card, side = cardSide(card)) {
+  if (!state.second || !isMultiplier(card)) return withinCarryLimit(card, side);
+  return multiplierRoundsIncludingCurrent(card, side) < multiplierCarryCycles;
+}
+
+function multiplierRoundsIncludingCurrent(card, side) {
+  const usage = state.multiplierUse[side].get(card);
+  return (usage?.cycles ?? 0) + Number(usage?.round !== state.round);
+}
+
+function carryNotice(card, side, carryExpired) {
+  if (state.riskyLocks.has(card)) return null;
+  if (carryExpired && state.carryBlocked.has(card)) {
+    return ["Gesperrt", "Für diese Mitnahme gesperrt"];
+  }
+  const ownMultiplier = side === "player" && isMultiplier(card);
+  if (carryExpired || ownMultiplier && !withinCarryLimit(card, side)) {
+    return ["Limit erreicht", "Nach " + multiplierCarryCycles + " Einsatzrunden ist die Karte nicht mehr mitnehmbar."];
+  }
+  if (!ownMultiplier) return null;
+  const remaining = multiplierCarryCycles - multiplierRoundsIncludingCurrent(card, side);
+  if (remaining === 0) {
+    return ["Letzte Runde", "Letzte Einsatzrunde. Beim nächsten Rundenwechsel endet die Mitnahme."];
+  }
+  if (remaining === 1) {
+    return ["Noch 1 Runde", "Nach dieser Runde kann die Karte noch eine Runde mitgenommen werden."];
+  }
+  return null;
 }
 
 function canTarget(mod, side, card) {
-  if (!mod || mod.spent || !card) return false;
+  if (!mod || mod.spent || !card || state.riskyLocks.has(card)) return false;
   if (state.mods.some(other => other !== mod && other.id === mod.id &&
       !other.spent && (other.target === card || other.partner === card))) return false;
   if (mod.id === "ban") return side === "robin" && !state.carryBlocked.has(card);
   if (mod.id === "exchange") {
-    const movable = target => target && !state.frozen.has(target) && !applied("freeze", target) &&
+    const movable = target => target && !state.riskyLocks.has(target) && !state.frozen.has(target) && !applied("freeze", target) &&
       !applied("swap", target) && !state.mods.some(other => other !== mod && other.id === "exchange" &&
         !other.spent && (other.target === target || other.partner === target));
     if (!movable(card)) return false;
@@ -743,7 +852,7 @@ function canTarget(mod, side, card) {
   if (mod.id === "swap") return swapPool(side).length > 0;
   if (mod.id === "freeze") {
     if (layoutFor(side).filter(target => applied("freeze", target)).length >= carryCount) return false;
-    return canFreeze(card);
+    return canFreeze(card, side);
   }
   if (mod.id === "mute") return !state.muted.has(card);
   if (mod.id === "weaken") return !state.muted.has(card);
@@ -800,15 +909,19 @@ function renderBoard(side, planned = []) {
   const moves = state.step === "manipulate" && state.mode === "open" ? planned : state.robinMoves;
   const turns = displayedTurns(side, moves);
   const coffee = coffeeBonus(side, layout, moves, turns);
+  const forecast = state.step === "resolve" || state.step === "end" ? null : total(side, undefined, moves, turns, layout);
   const board = byId(own ? "slots" : "enemy-slots");
   board.replaceChildren();
   for (const [index, card] of layout.entries()) {
     const targeting = canTarget(state.activeMod, side, card);
     const assigned = card ? state.mods.filter(mod => !mod.spent && (mod.target === card || mod.partner === card)) : [];
     const firstExchangeTarget = Boolean(card && card === state.exchangeFirst);
+    const frozen = state.frozen.has(card);
+    const locked = state.riskyLocks.has(card);
+    const slotEffects = forecast?.effects.filter(effect => effect.index === index) ?? [];
     const labels = [];
     if (card && (state.muted.has(card) || assigned.some(mod => mod.id === "mute"))) labels.push("Stumm");
-    if (assigned.some(mod => mod.id === "freeze") || state.frozen.has(card)) labels.push("Fest");
+    if (assigned.some(mod => mod.id === "freeze")) labels.push("Festkleben geplant");
     if (assigned.some(mod => mod.id === "shield")) labels.push("Versiegelt");
     if (assigned.some(mod => mod.id === "rotate")) labels.push("Gedreht");
     if (state.carryBlocked.has(card)) labels.push("Mitnahme gesperrt");
@@ -829,11 +942,14 @@ function renderBoard(side, planned = []) {
     for (const move of resolved) labels.push(robinMoveLabel(move));
     const carried = own ? state.carried : state.robinCarried;
     const kept = card && carried.includes(card) && state.step !== "carry";
-    const carryExpired = state.step === "carry" && card && !canCarry(card);
+    const carryExpired = state.step === "carry" && card && !canCarry(card, side);
     const onClick = () => state.step === "manipulate" ? assign(side, card) : chooseSlot(index);
     const face = card ? activeFace(card, statFor(side), moves, turns) : null;
+    if (card?.multiplier && face === "attack" && statFor(side) === "attack" && countsInLayout(card, moves)) {
+      labels.push("Danach ½ Abwehr");
+    }
     const button = card ? makeCombatCard(card, side, state.phase, index, labels, onClick,
-      face, cardValueModifier(card, moves), coffee?.target === card ? coffee.reduction : 0)
+      face, cardValueModifier(card, moves), coffee?.target === card ? coffee.reduction : 0, slotEffects.some(effect => effect.safe))
       : makeCard("Slot " + (index + 1), "", onClick);
     button.classList.add("board");
     if (!own) button.classList.add("enemy");
@@ -847,13 +963,33 @@ function renderBoard(side, planned = []) {
     if (targeting) button.classList.add("target");
     button.disabled = state.step === "manipulate" ? !targeting
       : !own || !["layout", "carry"].includes(state.step) ||
-        state.step === "layout" && state.frozen.has(card) ||
-        state.step === "carry" && Boolean(carryExpired || state.frozen.has(card));
+        state.step === "carry" && Boolean(carryExpired || frozen || locked);
+    if (own && state.step === "layout" && (frozen || locked)) button.setAttribute("aria-disabled", "true");
     if (own && state.step === "carry") button.setAttribute("aria-pressed", carried.includes(card));
     const slot = document.createElement("div");
     slot.className = "combat-slot";
     slot.append(button);
     const descriptions = [];
+    if (frozen || locked) {
+      const notice = document.createElement("small");
+      notice.id = side + "-frozen-" + index;
+      notice.className = "carry-limit frozen-notice";
+      notice.textContent = locked ? "1 Zug fest" : "Festgeklebt";
+      descriptions.push(notice.id);
+      slot.append(notice);
+    }
+    if (forecast?.riskyUsed.includes(card)) {
+      slotEffects.push({ text: "Danach fest", negative: true });
+    }
+    for (const [effectIndex, effect] of slotEffects.entries()) {
+      const notice = document.createElement("small");
+      notice.id = side + "-card-effect-" + index + "-" + effectIndex;
+      notice.className = "slot-effect";
+      notice.classList.toggle("negative", Boolean(effect.negative));
+      notice.textContent = effect.text;
+      descriptions.push(notice.id);
+      slot.append(notice);
+    }
     if (own && card?.multiplier && face === "attack") {
       const risk = document.createElement("small");
       risk.id = "slot-risk-" + index;
@@ -863,30 +999,34 @@ function renderBoard(side, planned = []) {
       descriptions.push(risk.id);
       slot.append(risk);
     }
-    if (carryExpired) {
+    const carryStatus = carryNotice(card, side, carryExpired);
+    if (carryStatus) {
       const notice = document.createElement("small");
       notice.id = side + "-carry-limit-" + index;
       notice.className = "carry-limit";
-      const blocked = state.carryBlocked.has(card);
-      notice.textContent = blocked ? "Gesperrt" : "2 Runden";
-      notice.title = blocked ? "Für diese Mitnahme gesperrt" : "Nach zwei Runden nicht mehr mitnehmbar";
+      notice.classList.toggle("carry-warning", !carryExpired && withinCarryLimit(card, side));
+      const [label, description] = carryStatus;
+      notice.textContent = label;
+      notice.title = description;
+      notice.setAttribute("aria-label", description);
       button.title += " · " + notice.title;
-      button.classList.add("unavailable");
+      if (carryExpired) button.classList.add("unavailable");
       descriptions.push(notice.id);
       slot.append(notice);
     }
-    if (kept) {
+    if (kept) slot.classList.add("carried-slot");
+    if (kept && !locked) {
       const mark = document.createElement("span");
       mark.id = side + "-carry-" + index;
       mark.className = "carry-mark";
+      mark.classList.toggle("locked", frozen);
       const description = document.createElement("span");
       description.className = "visually-hidden";
       description.textContent = "Aus der vorherigen Phase übernommen.";
-      if (own) description.textContent += " Bleibt beim Kartenlegen in der Auslage.";
+      if (own && !frozen) description.textContent += " Kann in einen anderen Slot verschoben werden.";
       mark.append(description);
       button.title += " · " + description.textContent;
       descriptions.push(mark.id);
-      slot.classList.add("carried-slot");
       slot.append(mark);
     }
     const planning = state.step === "manipulate";
@@ -896,7 +1036,6 @@ function renderBoard(side, planned = []) {
       const strip = document.createElement("div");
       strip.className = "attached-mps";
       strip.classList.toggle("pending-tricks", planning);
-      strip.classList.toggle("compact", attachments.length > (planning ? 1 : 2));
       strip.id = side + "-tricks-" + index;
       for (const mp of attachments) {
         const tag = document.createElement("span");
@@ -1136,6 +1275,30 @@ for (const [fighter, side] of [["player", "player"], ["enemy", "robin"]]) {
 }
 statsDialog.addEventListener("click", () => statsDialog.close());
 
+function renderPhaseValues(moves) {
+  const { phase, step, lastTotals } = state;
+  const attack = phase === "attack";
+  const own = lastTotals?.player ?? total("player", undefined, moves).value;
+  const robin = lastTotals?.robin ?? total("robin", undefined, moves).value;
+  drawScore("player", own);
+  drawScore("robin", robin);
+  const forecast = ["layout", "manipulate", "reveal"].includes(step);
+  const defender = attack ? robin : own;
+  const attacker = attack ? own : robin;
+  const defenseHealth = step === "resolve" ? { block: defender, settled: true }
+    : forecast ? { block: defender, incoming: attacker } : {};
+  if (forecast && !attack) {
+    const healing = shieldReserveHealing(attacker, defender, state.player);
+    const canHealMore = attacker > 0 && healing < Math.min(maxShieldHealing, maxHealth.player - state.player);
+    defenseHealth.shieldForecast = {
+      healing,
+      missing: canHealMore ? attacker + (healing + 1) * shieldPerLP - defender : undefined,
+    };
+  }
+  drawHealth("player", attack ? {} : defenseHealth);
+  drawHealth("enemy", attack ? defenseHealth : {});
+}
+
 function render() {
   const { phase, step } = state;
   const progress = byId("combat-progress");
@@ -1164,30 +1327,17 @@ function render() {
   main.toggleAttribute("data-targeting", step === "manipulate" && Boolean(state.activeMod));
   const planned = step === "manipulate" && state.mode === "open" ? plannedRobinMoves() : [];
   const moves = step === "manipulate" ? planned : state.robinMoves;
-  const own = state.lastTotals?.player ?? total("player", undefined, moves).value;
-  const robin = state.lastTotals?.robin ?? total("robin", undefined, moves).value;
-  drawScore("player", own);
-  drawScore("robin", robin);
-  const forecast = ["layout", "manipulate", "reveal"].includes(step);
-  const defender = attack ? robin : own;
-  const attacker = attack ? own : robin;
-  const defenseHealth = step === "resolve" ? { block: defender, settled: true }
-    : forecast ? { block: defender, incoming: attacker } : {};
-  if (forecast && !attack) {
-    const healing = shieldReserveHealing(attacker, defender, state.player);
-    const canHealMore = attacker > 0 && healing < Math.min(maxShieldHealing, maxHealth.player - state.player);
-    defenseHealth.shieldForecast = {
-      healing,
-      missing: canHealMore ? attacker + (healing + 1) * shieldPerLP - defender : undefined,
-    };
-  }
-  drawHealth("player", attack ? {} : defenseHealth);
-  drawHealth("enemy", attack ? defenseHealth : {});
+  renderPhaseValues(moves);
   byId("enemy-section").hidden = finished;
   byId("robin-side").hidden = finished;
   byId("enemy-heading").hidden = finished;
   const carryRemaining = state.carryGoal - state.carried.length;
-  const layoutReady = !state.slots.includes(null);
+  const turns = displayedTurns("player", moves);
+  const layoutReady = state.slots.every((card, index, layout) => {
+    const left = layout[index - 1];
+    return card || countsInLayout(left, moves) &&
+      whiteboardBonus(left, index - 1, activeFace(left, statFor("player"), moves, turns), statFor("player"), layout);
+  });
   const mpHint = state.activeMod?.id === "exchange"
     ? state.exchangeFirst ? "Wähle die zweite Karte für den Tausch."
       : "Wähle die erste Karte in einer der beiden Auslagen."
@@ -1199,7 +1349,8 @@ function render() {
     carry: state.carryGoal === 0 ? "Tippe auf „Weiter“."
       : carryRemaining === 0 ? "Bestätige die Kartenmitnahme."
       : carryRemaining === 1 ? "Wähle noch eine Karte zum Behalten." : "Wähle zwei Karten zum Behalten.",
-    layout: layoutReady ? "Tippe auf „Karten festlegen“."
+    layout: state.selected !== null ? "Tippe zum Umsortieren auf einen anderen Slot."
+      : layoutReady ? "Tippe auf „Karten festlegen“."
       : attack ? "Lege Karten für deinen Angriff." : "Lege Karten für deine Abwehr.",
     manipulate: mpHint,
     reveal: "Warte kurz.",
@@ -1246,7 +1397,7 @@ function render() {
   confirm.textContent = {
     end: "Neuer Kampf",
     carry: state.carried.length !== state.carryGoal ? state.carried.length + " von " + state.carryGoal + " gewählt"
-      : ["Weiter", "1 Karte behalten", "2 Karten behalten"][state.carryGoal],
+      : state.carryGoal === 0 ? "Weiter" : state.carryGoal + (state.carryGoal === 1 ? " Karte behalten" : " Karten behalten"),
     layout: "Karten festlegen",
     manipulate: attack ? "Angreifen" : "Abwehren",
     reveal: "Trickkarten werden aufgedeckt …",
@@ -1336,8 +1487,8 @@ function beginCarry(facesBeforeSwitch) {
     .filter(({ card, side, face }) => face !== activeFace(card, statFor(side)))
     .map(({ card }) => card);
   state.step = "carry";
-  state.carried = state.slots.filter(card => state.frozen.has(card));
-  state.carryGoal = Math.min(carryCount, state.slots.filter(card => canCarry(card)).length);
+  state.carried = state.slots.filter(card => state.frozen.has(card) || state.riskyLocks.has(card));
+  state.carryGoal = Math.max(state.carried.length, Math.min(carryCount, state.slots.filter(card => canCarry(card)).length));
   state.selected = null;
   state.lastTotals = null;
   const retained = state.second ? reserveCards() : [];
@@ -1370,22 +1521,24 @@ function finishCarry() {
 
 async function animateResolution(own, robin, attack, damage) {
   const defendingScore = attack ? "robin" : "player";
+  const attackingScore = attack ? "player" : "robin";
   const defender = attack ? robin : own;
-  state.lastTotals = { [defendingScore]: defender.value };
+  const attacker = attack ? own : robin;
+  state.lastTotals = { [defendingScore]: defender.value, [attackingScore]: Math.max(0, attacker.base) };
   state.step = "resolve";
   render();
   for (const [index, step] of defender.steps.entries()) {
     if (step.outcome) boardCard(layoutFor(defendingScore)[index]).dataset.result = step.outcome;
   }
   const defendingSide = attack ? "enemy" : "player";
-  const attackingScore = attack ? "player" : "robin";
   const defendingFighter = byId(defendingSide + "-fighter");
   const attackingFighter = byId((attack ? "player" : "enemy") + "-fighter");
-  const attacker = attack ? own : robin;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const attackerSlots = byId(attack ? "slots" : "enemy-slots");
   function showAttack(value, previousValue, outcome) {
+    state.lastTotals[attackingScore] = Math.max(0, value);
+    drawScore(attackingScore, state.lastTotals[attackingScore]);
     drawHealth(defendingSide, { block: defender.value, incoming: value, settled: true });
     const remaining = Math.max(0, defender.value - Math.max(0, value));
     defendingFighter.toggleAttribute("data-guarding", remaining > 0);
@@ -1452,8 +1605,9 @@ async function animateResolution(own, robin, attack, damage) {
   }
   if (enemyHealing) boardCard(robin.healingCard).dataset.heal = "+" + enemyHealing + " LP";
   if (aboHealing) boardCard(abo).dataset.heal = "+" + aboHealing + " LP";
-  if (attacker.value > 0 && state.cartons[defendingScore] > 0) {
-    state.cartons[defendingScore]--;
+  const destroyedCartons = Math.min(state.cartons[defendingScore], Number(attacker.value > 0) + attacker.extraCartons);
+  if (destroyedCartons > 0) {
+    state.cartons[defendingScore] -= destroyedCartons;
     drawCartons(defendingScore);
   }
   typeCombatText("hint", "Tippe auf „Weiter“.");
@@ -1481,7 +1635,8 @@ function clearMpSource(source, enemy) {
 async function flyMp(source, target, name, enemy) {
   const origin = source.getBoundingClientRect();
   const destination = target.getBoundingClientRect();
-  const slot = target.parentElement.getBoundingClientRect();
+  const slot = target.parentElement;
+  const badges = slot.querySelector(".attached-mps") ?? slot.querySelector(".carry-limit") ?? slot.querySelector(".slot-risk");
   const clipped = enemy ? Math.max(0, byId("robin-side").getBoundingClientRect().top - origin.top) : 0;
   const startClip = "inset(" + Math.min(origin.height, clipped) + "px 0 0)";
   const flight = document.createElement("div");
@@ -1506,13 +1661,12 @@ async function flyMp(source, target, name, enemy) {
   flight.append(token);
   const width = Math.min(innerWidth, document.documentElement.clientWidth);
   const side = destination.left + destination.width / 2 < width / 2 ? 1 : -1;
-  const miniWidth = Math.min(42, origin.width * 0.55);
+  const miniWidth = Math.min(42, destination.width);
   const scale = miniWidth / origin.width;
   const miniatureHeight = origin.height * scale;
-  const alreadyAttached = target.parentElement.querySelector(".attached-mps")?.children.length ?? 0;
-  const x = slot.right - miniWidth / 2 - origin.left - origin.width / 2;
-  const y = slot.top + slot.height * 0.16 + (miniatureHeight + 2) * Math.min(alreadyAttached, 1) +
-    miniatureHeight / 2 - origin.top - origin.height / 2;
+  const x = destination.left + destination.width / 2 - origin.left - origin.width / 2;
+  const bottom = badges?.getBoundingClientRect().bottom ?? destination.bottom;
+  const y = bottom + 2 + miniatureHeight / 2 - origin.top - origin.height / 2;
   const arrival = "translate(" + x + "px, " + y + "px) scale(" + scale + ")";
   clearMpSource(source, enemy);
   document.body.append(flight);
@@ -1647,7 +1801,7 @@ async function resolvePhase() {
       } else if (move.id === "ban" && !move.blocked) {
         state.carryBlocked.add(move.target);
       } else if (move.id === "freeze" && !move.blocked) {
-        move.blocked = !canFreeze(move.target) || layoutFor(move.side).filter(card =>
+        move.blocked = !canFreeze(move.target, move.side) || layoutFor(move.side).filter(card =>
           applied("freeze", card) || robinApplied("freeze", card, state.robinMoves)).length >= carryCount;
       }
       state.robinSpent[move.index] = true;
@@ -1681,6 +1835,7 @@ async function resolvePhase() {
     } else {
       renderBoard("player");
       renderBoard("robin");
+      renderPhaseValues(state.robinMoves);
     }
     for (const card of state.chairTurns) animateTurn(card);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -1697,7 +1852,7 @@ async function resolvePhase() {
   const attackingSide = attack ? "player" : "robin";
   const defendingSide = attack ? "robin" : "player";
   state.nextDefense[attackingSide].half ||= layoutFor(attackingSide)
-    .some(card => card.multiplier && activeFace(card, "attack") === "attack");
+    .some(card => card?.multiplier && countsInLayout(card, state.robinMoves) && activeFace(card, "attack") === "attack");
   state.nextDefense[attackingSide].penalty += attacker.nextDefensePenalty;
   state.nextDefense[defendingSide] = { half: false, penalty: 0 };
   if (attack) {
@@ -1718,6 +1873,7 @@ async function resolvePhase() {
   state.frozen = new Map(facesBeforeSwitch.filter(({ card }) => applied("freeze", card) ||
     robinApplied("freeze", card, state.robinMoves))
     .map(({ card, face }) => [card, face]));
+  state.riskyLocks = new Set([...own.riskyUsed, ...robin.riskyUsed]);
   for (const { card } of facesBeforeSwitch) {
     if (robinApplied("mute", card, state.robinMoves)) state.muted.add(card);
   }

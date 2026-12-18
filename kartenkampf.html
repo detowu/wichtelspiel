@@ -11,7 +11,7 @@
   body { margin: 0; overflow-x: clip; background: #172922; color: #fff5dc; font: 16px system-ui, sans-serif; }
   main {
     --card-width: 54px;
-    --card-height: calc(var(--card-width) * 7 / 5);
+    --card-height: calc(var(--card-width) * 8 / 5);
     --multiplier-face: #e8defc;
     --multiplier-ink: #3b2666;
     --multiplier-line: #ad93e7;
@@ -293,7 +293,7 @@
   }
   .card.mp-card {
     width: var(--card-width); height: var(--card-height); min-height: 0;
-    aspect-ratio: 5 / 7; padding: 3px; font-size: .72rem; overflow-wrap: anywhere; hyphens: auto;
+    padding: 3px; font-size: .72rem; overflow-wrap: anywhere; hyphens: auto;
   }
   .mp-card::before { content: ""; position: absolute; inset: 0 -2px; }
   .mp-card small { margin-top: 2px; font-size: .66rem; }
@@ -334,7 +334,7 @@
   .combat-card {
     display: flex; flex-direction: column; justify-content: center;
     width: min(100%, var(--card-width)); height: var(--card-height); min-height: 0;
-    aspect-ratio: 5 / 7; justify-self: center; overflow: clip;
+    justify-self: center; overflow: clip;
     padding: 4px; border-radius: 7px; box-shadow: inset 0 0 0 1px #88684d45;
   }
   .combat-slot { display: grid; align-content: start; position: relative; min-width: 0; }
@@ -368,35 +368,44 @@
     background: #193d35; color: var(--carry-marker); pointer-events: none;
   }
   .carry-mark::before, .carry-mark::after { content: ""; position: absolute; }
-  .carry-mark::before {
+  .carry-mark:not(.locked)::after {
+    top: 2px; left: 5px; width: 4px; height: 7px;
+    border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .carry-mark.locked::before {
     inset: 2px 4px auto; height: 7px; border: 1px solid currentColor; border-radius: 4px 4px 1px 1px;
   }
-  .carry-mark::after {
+  .carry-mark.locked::after {
     inset: auto 3px 3px; height: 6px; border-radius: 1px; background: currentColor;
   }
   .carry-limit {
     background: #4a2d2c; color: #ffd1c2; text-align: center; border-radius: 3px 3px 6px 6px;
     font-size: clamp(.48rem, calc(var(--card-height) * .11), .66rem); line-height: 1.15;
   }
+  .carry-warning { background: #533a24; color: #ffe1a3; }
+  .frozen-notice { font-weight: 750; }
   .attached-mps {
-    position: absolute; z-index: 1; inset-inline-end: 0; top: 16%; display: grid; gap: 2px;
-    width: min(42px, calc(var(--card-width) * .55)); pointer-events: none;
+    display: grid; gap: 2px; margin-top: 2px; pointer-events: none;
   }
   .attached-mps span {
-    display: grid; place-items: center; aspect-ratio: 5 / 7;
     padding: 2px; border: 1px solid #fff9; border-radius: 4px; background: #d3ffe4; color: #173c2c;
     font-size: .54rem; font-weight: 750; line-height: 1.05; text-align: center; overflow-wrap: anywhere;
   }
   .attached-mps .robin-mp { background: #553b78; color: #fff3ff; }
-  .attached-mps.compact { top: 3px; width: min(52px, 100%); }
-  .attached-mps.compact span { aspect-ratio: auto; }
-  .attached-mps.pending-tricks {
-    inset-inline-end: max(1px, calc((100% - var(--card-width)) / 2 + 1px)); opacity: .7;
-  }
+  .attached-mps.pending-tricks { opacity: .7; }
   .slot-risk {
     color: var(--multiplier-face); text-align: center; white-space: nowrap; font-weight: 750;
     font-size: clamp(.5rem, calc(var(--card-height) * .12), .65rem); line-height: 1.2;
   }
+  .slot-effect {
+    color: #d3ffe4; background: #204638; text-align: center; border-radius: 3px;
+    font-size: clamp(.625rem, calc(var(--card-width) * .17), .75rem); line-height: 1.2;
+    font-weight: 850; padding: 1px 0; overflow-wrap: anywhere;
+  }
+  .slot-effect.negative { color: #ffe2d9; background: #633332; }
+  .right-multiplier .card-expression[data-effect="multiplier"] { font-size: .65em; }
+  .right-multiplier .special-effect-mark { font-size: .52rem; margin-inline-start: 1px; padding-inline: 1px; }
+  .card-value.inactive .card-direction { transform: rotate(180deg); }
   .card-face {
     position: relative; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
     flex: 1; width: 100%; min-width: 0; min-height: 0;
@@ -406,22 +415,24 @@
   }
   .card-face strong {
     overflow-wrap: anywhere; border-top: 1px solid #79574485;
-    padding-top: 2px; font-size: clamp(.55rem, calc(var(--card-height) * .14), .71rem);
+    padding-top: 2px; font-size: clamp(.55rem, calc(var(--card-width) * .196), .71rem);
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none;
   }
   .card-icon { margin-right: 3px; font-size: .9em; }
   .card-value { display: flex; align-items: center; justify-content: flex-start; gap: 2px; line-height: 1; text-align: left; }
-  .card-value.active { flex-direction: column; align-items: flex-start; gap: 1px; font-weight: 900; font-size: clamp(.875rem, calc(var(--card-height) * .29), 2.6rem); }
-  .card-value.inactive { justify-content: flex-end; font-size: clamp(.66rem, calc(var(--card-height) * .21), 1.7rem); }
+  .card-value.active { flex-direction: column; align-items: flex-start; gap: 1px; font-weight: 900; font-size: clamp(.875rem, calc(var(--card-width) * .406), 2.6rem); }
+  .card-value.inactive { justify-content: flex-end; font-size: clamp(.66rem, calc(var(--card-width) * .294), 1.7rem); }
   .card-value.inactive .card-expression { transform: rotate(180deg); }
   .card-value.inactive:has(.card-risk) {
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 1px;
-    font-size: clamp(.6rem, calc(var(--card-height) * .15), 1.25rem);
+    font-size: clamp(.6rem, calc(var(--card-width) * .21), 1.25rem);
   }
+  .card-value.inactive:has(.card-risk) .card-expression { margin-inline-start: auto; }
   .card-value.inactive .card-risk {
+    flex: none;
     flex-direction: column;
-    font-size: clamp(.4rem, calc(var(--card-height) * .09), .55rem);
   }
   .card-expression { display: inline-flex; align-items: baseline; gap: 1px; line-height: 1; color: #574e40; white-space: nowrap; }
   .card-expression[data-effect="positive"] { color: #145633; }
@@ -432,7 +443,7 @@
   .card-risk {
     display: flex; flex-wrap: wrap; column-gap: 3px;
     max-width: 100%; overflow-wrap: anywhere;
-    font-size: clamp(.4rem, calc(var(--card-height) * .11), .58rem);
+    font-size: clamp(.5rem, calc(var(--card-width) * .16), .6rem);
     line-height: 1.05; font-weight: 650; color: #5c3025;
   }
   .card-odds { white-space: nowrap; }
@@ -442,9 +453,16 @@
   }
   .card.empty { background: #293d34; border: 1px dashed #819386; color: inherit; align-items: center; }
   .card.selected { border-color: #9c381e; box-shadow: inset 0 0 0 1px #9c381e; }
+  [data-step="layout"] #slots .combat-card.selected { outline: 2px solid #fff; outline-offset: -3px; }
   .card.abo { background: #f0c279; }
   .card.enemy { background: #ecd3c6; }
   .card.multiplier { background: var(--multiplier-face); color: var(--multiplier-ink); }
+  .card.special-effect:not(.abo, .multiplier) { background: #d3f0f3; }
+  .special-effect-mark {
+    align-self: center; margin-inline-start: 2px; padding: 1px 2px; border-radius: 3px;
+    background: #155460; color: #fff; font-size: .625rem; line-height: 1;
+  }
+  .special-effect-mark::before { content: "◆"; }
   .card.target { outline: 2px solid #fff; outline-offset: -3px; }
   .card.robin-target { border-color: #9c381e; }
   .card.board:disabled { opacity: 1; }
@@ -713,8 +731,8 @@
 <script src="figuren-basiswerte.js?v=2"></script>
 <script src="figurengruppen.js?v=4"></script>
 <script src="startkarten.js?v=2"></script>
-<script src="kartenkampf-ki.js?v=2"></script>
+<script src="kartenkampf-ki.js?v=4"></script>
 <script src="stat-tags.js?v=1"></script>
-<script src="kartenkampf.js?v=57"></script>
+<script src="kartenkampf.js?v=63"></script>
 </body>
 </html>
